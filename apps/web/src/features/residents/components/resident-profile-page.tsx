@@ -17,6 +17,11 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { residentQueries } from '../queries';
 import { getRouteApi, Link } from '@tanstack/react-router';
+import { useState } from 'react';
+import { Button } from '@/components/ui/button';
+import { Pencil } from 'lucide-react';
+import { EditResidentDialog } from './edit-resident-dialog';
+
 const route = getRouteApi('/dashboard/_app/residents/$residentId');
 
 export function ResidentProfilePage() {
@@ -24,7 +29,7 @@ export function ResidentProfilePage() {
   const { data, isPending, isError, refetch } = useQuery(
     residentQueries.detail(residentId),
   );
-
+  const [editing, setEditing] = useState(false);
   if (isPending) return <Skeleton className="h-64 w-full" />;
   if (isError) {
     return <LoadError what="this resident" onRetry={() => void refetch()} />;
@@ -49,7 +54,13 @@ export function ResidentProfilePage() {
             </BreadcrumbItem>
           </BreadcrumbList>
         </Breadcrumb>
-        <h1 className="text-xl font-semibold">{name}</h1>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h1 className="text-xl font-semibold">{name}</h1>
+          <Button variant="outline" onClick={() => setEditing(true)}>
+            <Pencil data-icon="inline-start" />
+            Edit profile
+          </Button>
+        </div>
       </div>
       <Card>
         <CardHeader>
@@ -86,6 +97,11 @@ export function ResidentProfilePage() {
           </dl>
         </CardContent>
       </Card>
+      <EditResidentDialog
+        resident={data}
+        open={editing}
+        onOpenChange={setEditing}
+      />
     </div>
   );
 }
