@@ -35,7 +35,7 @@ export function ResidentProfilePage() {
     return <LoadError what="this resident" onRetry={() => void refetch()} />;
   }
   if (!data) return <p>Resident not found.</p>;
-  const home = formatLocation(data.locationText, data.barangay);
+  const home = data.locationText;
   const name = data.name ?? 'Unnamed resident';
 
   return (
@@ -81,19 +81,21 @@ export function ResidentProfilePage() {
               label="Sex"
               value={data.sex && <SexLabel sex={data.sex} />}
             />
+            <DetailItem
+              label="Preferred language"
+              value={LANGUAGE_LABELS[data.languagePreference]}
+            />
+            <DetailItem label="Barangay" value={data.barangay} />
             {/* No link: a resident's address has no point on the map. */}
             <DetailItem
               label="Home address"
               value={home && <LocationLabel text={home} />}
             />
             <DetailItem
-              label="Preferred language"
-              value={LANGUAGE_LABELS[data.languagePreference]}
-            />
-            <DetailItem
               label="Broadcasts"
               value={data.broadcastsOptIn ? 'Opted in' : 'Opted out'}
             />
+            <DetailItem label="Reports" value={data.reportCount.toString()} />
           </dl>
         </CardContent>
       </Card>
