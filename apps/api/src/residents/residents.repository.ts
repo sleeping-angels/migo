@@ -8,6 +8,7 @@ import {
   resident,
   residentChannel,
 } from '../database/schema/index.js';
+import { ResidentUpdate } from '../../../../packages/shared/dist/residents/index.js';
 
 /** Columns the directory and the profile share, so they don't drift. */
 const listColumns = {
@@ -52,6 +53,15 @@ export class ResidentsRepository {
       .leftJoin(residentChannel, eq(residentChannel.residentId, resident.id))
       .where(eq(resident.id, id))
       .groupBy(resident.id, barangay.name);
+    return row ?? null;
+  }
+
+  async update(id: string, values: ResidentUpdate) {
+    const [row] = await this.db
+      .update(resident)
+      .set(values)
+      .where(eq(resident.id, id))
+      .returning({ id: resident.id });
     return row ?? null;
   }
 }

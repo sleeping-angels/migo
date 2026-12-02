@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { stringToDate } from '../codecs.js';
 import { languageSchema, sexSchema } from '../enums.js';
+import { contactNumberSchema } from '../index.js';
 
 export const residentListItemSchema = z.object({
   id: z.uuid(),
@@ -25,4 +26,15 @@ export const residentProfileSchema = residentListItemSchema.extend({
 
 export const residentIdParamsSchema = z.object({ id: z.uuid() });
 
+export const residentUpdateSchema = z.object({
+  name: z.string().trim().max(100).nullable(),
+  contactNumber: contactNumberSchema.nullable(),
+  age: z.number().int().min(0).max(120).nullable(),
+  sex: sexSchema.nullable(),
+  locationText: z.string().trim().max(200).nullable(),
+  languagePreference: languageSchema,
+  broadcastsOptIn: z.boolean(),
+});
+
+export type ResidentUpdate = z.infer<typeof residentUpdateSchema>;
 export type ResidentProfile = z.infer<typeof residentProfileSchema>;
