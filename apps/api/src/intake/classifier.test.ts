@@ -2,7 +2,9 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   type ClassifiedMessage,
   FallbackClassifier,
+  firstOf,
   type MessageClassifier,
+  UnavailableClassifier,
 } from './classifier.js';
 
 const result = {
@@ -27,6 +29,16 @@ describe('FallbackClassifier', () => {
   it('returns null when every classifier fails', async () => {
     await expect(
       new FallbackClassifier(classifier(null), classifier(null)).classify('x'),
+    ).resolves.toBeNull();
+  });
+});
+
+describe('firstOf', () => {
+  it('skips unavailable classifiers', async () => {
+    const only = classifier(result);
+    expect(firstOf([new UnavailableClassifier(), only])).toBe(only);
+    await expect(
+      firstOf([new UnavailableClassifier()]).classify('x'),
     ).resolves.toBeNull();
   });
 });

@@ -56,3 +56,16 @@ export class FallbackClassifier implements MessageClassifier {
     return null;
   }
 }
+
+/**
+ * The classifiers as one, tried in order. An unavailable one is skipped, so
+ * tiers with nothing configured drop out.
+ */
+export function firstOf(classifiers: MessageClassifier[]): MessageClassifier {
+  const available = classifiers.filter(
+    (classifier) => !(classifier instanceof UnavailableClassifier),
+  );
+  if (available.length === 0) return new UnavailableClassifier();
+  if (available.length === 1) return available[0]!;
+  return new FallbackClassifier(...available);
+}

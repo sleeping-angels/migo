@@ -163,14 +163,14 @@ if (!classified) {
 
 `classify` resolves to a `ClassifiedMessage` (`{ intent, fields }`), or null when classification fails, times out or is unavailable. `intent` is `{ value, confidence }`, where `value` is `incident`, `question` or `unclear`; only a `question` at or above `ACCEPT_CONFIDENCE` is answered. `fields` is a `ParsedReport`.
 
-Two classifiers are configured by env, and `IntakeModule` picks:
+`IntakeModule` wires classifiers in two tiers, each enabled by env, and joins them with `firstOf`, which drops a tier with nothing set:
 
-| Set                                              | Classifier                                                  |
-| ------------------------------------------------ | ----------------------------------------------------------- |
-| `CLOUDFLARE_ACCOUNT_ID` + `CLOUDFLARE_API_TOKEN` | `ClairicClassifier`                                         |
-| `GOOGLE_GENERATIVE_AI_API_KEY`                   | `GeminiClassifier`                                          |
-| Both                                             | `FallbackClassifier`: Clairic, then Gemini if Clairic fails |
-| Neither                                          | `UnavailableClassifier`, which always returns null          |
+| Tier                                                      | Classifier          | Enabled by                                       |
+| --------------------------------------------------------- | ------------------- | ------------------------------------------------ |
+| System 1: typed models that answer in under a second      | `ClairicClassifier` | `CLOUDFLARE_ACCOUNT_ID` + `CLOUDFLARE_API_TOKEN` |
+| System 2: LLMs, only when every System 1 classifier fails | `GeminiClassifier`  | `GOOGLE_GENERATIVE_AI_API_KEY`                   |
+
+Within a tier and across tiers, `FallbackClassifier` tries each classifier in order and returns the first result. With nothing set, `UnavailableClassifier` always returns null. The next tier runs only on failure, not on low confidence: a field the first classifier isn't sure of is asked, since a resident answers faster than an LLM.
 
 `ClairicClassifier` (`clairic-classifier.ts`) posts the message to Cloudflare's Clairic on Workers AI over REST (it isn't in the AI SDK). Clairic is a typed extraction model: it answers each field in a forward pass instead of generating text, usually in under a second. The request asks for `intent` and each report field as a typed field: enums of the active incident type codes, the barangay names and the severities; `locationText` as text; `incidentAt` as a datetime anchored to today's Manila date, read as Manila time when it has no offset; and `victims` as a list of people with sex, age range and one of `COMMON_CONDITIONS`. A value Clairic leaves null takes its `p_null` as its confidence. Clairic returns an empty victim list both when no one is hurt and when it misses the people, so `victims` is `[]` only when a separate `noOneHurt` field says the message states it; otherwise it stays null and the resident is asked. Calls time out after `CLAIRIC_TIMEOUT_MS` (3s), so the Gemini fallback still fits. `CLAIRIC_MODEL` picks the model (default `@cf/cloudflare/clairic-flash`; `@cf/cloudflare/clairic` is the larger one).
 
