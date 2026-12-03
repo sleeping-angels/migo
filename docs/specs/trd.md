@@ -32,6 +32,7 @@ flowchart LR
     end
 
     DB[("Postgres + PostGIS")]
+    CLA["Clairic (Workers AI)"]
     GEM["Gemini"]
     GEO["Nominatim, map tiles"]
 
@@ -45,6 +46,7 @@ flowchart LR
     DASH -->|REST| MOD
     RT -->|Socket.IO| DASH
     API --> DB
+    JOBS --> CLA
     JOBS --> GEM
     MOD --> GEO
 ```
@@ -78,16 +80,17 @@ Platform modules serve the others:
 
 ## Integrations
 
-| Integration               | Called by                | Purpose                                                                                    |
-| ------------------------- | ------------------------ | ------------------------------------------------------------------------------------------ |
-| Messenger Platform        | `channels`               | Receive resident messages by webhook and send replies                                      |
-| Gemini API (Flash tier)   | `intake`, `info`         | Classify reports (incident type, severity, barangay, proxy), extract free text, KB answers |
-| Nominatim (OpenStreetMap) | `geo`                    | Geocode location text                                                                      |
-| OpenFreeMap / OSM tiles   | web (`map`)              | Map tiles for MapLibre                                                                     |
-| Weather provider          | `info`                   | Current conditions and forecasts (Stretch)                                                 |
-| Google Sheets API         | `compliance`             | Spreadsheet sync (Stretch)                                                                 |
-| SMTP provider             | `admin`                  | Invite emails (Stretch)                                                                    |
-| Web Push                  | `broadcasts`, `feedback` | Notify web chat residents (Stretch)                                                        |
+| Integration               | Called by                | Purpose                                                                                |
+| ------------------------- | ------------------------ | -------------------------------------------------------------------------------------- |
+| Messenger Platform        | `channels`               | Receive resident messages by webhook and send replies                                  |
+| Cloudflare Workers AI     | `intake`                 | Clairic: classify and extract report fields in one typed pass, without generating text |
+| Gemini API (Flash tier)   | `intake`, `info`         | Classifier fallback when Clairic fails, KB answers                                     |
+| Nominatim (OpenStreetMap) | `geo`                    | Geocode location text                                                                  |
+| OpenFreeMap / OSM tiles   | web (`map`)              | Map tiles for MapLibre                                                                 |
+| Weather provider          | `info`                   | Current conditions and forecasts (Stretch)                                             |
+| Google Sheets API         | `compliance`             | Spreadsheet sync (Stretch)                                                             |
+| SMTP provider             | `admin`                  | Invite emails (Stretch)                                                                |
+| Web Push                  | `broadcasts`, `feedback` | Notify web chat residents (Stretch)                                                    |
 
 ## Interactions
 
@@ -100,7 +103,7 @@ sequenceDiagram
     participant CH as channels
     participant IN as intake
     participant J as jobs
-    participant G as Gemini
+    participant G as Clairic, then Gemini
     participant RT as realtime
     participant D as Dashboard
 
@@ -259,7 +262,7 @@ sequenceDiagram
 - HTTPS comes from Cloudflare Pages and Render. Postgres requires TLS, and its credentials live only in the API's environment.
 - Secrets live in GitHub Actions secrets and Render environment variables, never in the repo.
 - Every correction is logged in `ReportEdit`, and rows retire through status. Nothing is hard-deleted.
-- Report text goes to Gemini, so its data terms must satisfy NFR3 before go-live.
+- Report text goes to Cloudflare Workers AI (Clairic) and, as a fallback, Gemini, so both data terms must satisfy NFR3 before go-live. Clairic is listed with zero data retention.
 - If object storage is added (Stretch), buckets stay private and files are served through signed URLs.
 
 ## Non-functional requirements approach
@@ -310,27 +313,27 @@ sequenceDiagram
 
 ### Backend
 
-| Concern         | Choice                                                                         |
-| --------------- | ------------------------------------------------------------------------------ |
-| Framework       | NestJS 11, modular monolith                                                    |
-| ORM             | Drizzle 0.45.x, a global NestJS provider                                       |
-| Validation      | nestjs-zod with schemas from `@repo/shared`                                    |
-| Auth            | Better Auth (admin plugin, Drizzle adapter) via `@thallesp/nestjs-better-auth` |
-| Background jobs | pg-boss                                                                        |
-| Realtime        | Socket.IO through a NestJS gateway                                             |
-| Chat            | Vercel Chat SDK with the Messenger adapter and `@chat-adapter/state-pg`        |
-| LLM             | Gemini Flash through the Vercel AI SDK (`generateText` + `Output.object`, Zod) |
-| PDF             | pdfmake (Stretch)                                                              |
-| Spreadsheets    | googleapis for Google Sheets, exceljs for .xlsx (Stretch)                      |
-| Email           | Nodemailer over SMTP (Stretch)                                                 |
-| Push            | Web Push (Stretch)                                                             |
+| Concern         | Choice                                                                                    |
+| --------------- | ----------------------------------------------------------------------------------------- |
+| Framework       | NestJS 11, modular monolith                                                               |
+| ORM             | Drizzle 0.45.x, a global NestJS provider                                                  |
+| Validation      | nestjs-zod with schemas from `@repo/shared`                                               |
+| Auth            | Better Auth (admin plugin, Drizzle adapter) via `@thallesp/nestjs-better-auth`            |
+| Background jobs | pg-boss                                                                                   |
+| Realtime        | Socket.IO through a NestJS gateway                                                        |
+| Chat            | Vercel Chat SDK with the Messenger adapter and `@chat-adapter/state-pg`                   |
+| Classifier      | Clairic-flash on Workers AI over REST; Gemini Flash through the Vercel AI SDK as fallback |
+| PDF             | pdfmake (Stretch)                                                                         |
+| Spreadsheets    | googleapis for Google Sheets, exceljs for .xlsx (Stretch)                                 |
+| Email           | Nodemailer over SMTP (Stretch)                                                            |
+| Push            | Web Push (Stretch)                                                                        |
 
 ### Data
 
 - Drizzle owns every table, including Better Auth's, so drizzle-kit is the only migration tool. Better Auth's tables are generated into the Drizzle schema by its CLI.
 - PostGIS columns are `geometry` in SRID 4326 through a `customType`, since Drizzle's built-in type drops the SRID. Distances in meters cast to `geography`, and spatial queries use the `sql` template.
 - Chat SDK keeps dedup, locks and subscriptions in `chat_state_*` tables on the same database. They're outside the Drizzle schema, hold no records and are safe to wipe. Thread history and LLM context come from the Message table, never from SDK state.
-- A `MessageClassifier` interface in `intake` hides the classifier, so a failed or missing classifier falls back to the guided questions.
+- A `MessageClassifier` interface in `intake` hides the classifier. Clairic, a non-generative extraction model, reads messages first because it answers in under a second, where an LLM can take several; Gemini runs only when it fails, and the guided questions when both do.
 - No file storage in committed scope: PDFs and spreadsheets are generated on request.
 
 ## Deployment
