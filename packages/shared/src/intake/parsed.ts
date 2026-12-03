@@ -1,6 +1,5 @@
 import { z } from 'zod';
-import { severityLevelSchema } from '../enums.js';
-import { victimInputSchema } from './victim.js';
+import { anyoneHurtSchema, severityLevelSchema } from '../enums.js';
 
 /**
  * What a resident's message is: an incident to report, a general question
@@ -26,17 +25,23 @@ export const parsedReportSchema = z.object({
   locationText: parsed(z.string()),
   incidentAt: parsed(z.iso.datetime()),
   isProxy: parsed(z.boolean()),
-  /** Null when the message doesn't say; `[]` when it says no one is hurt. */
-  victims: parsed(z.array(victimInputSchema)),
+  /**
+   * Whether the message says someone is hurt; null when it doesn't say. Who
+   * they are is always asked, person by person.
+   */
+  anyoneHurt: parsed(anyoneHurtSchema.exclude(['unknown'])),
 });
 export type ParsedReport = z.infer<typeof parsedReportSchema>;
 
 export const parsedFieldSchema = parsedReportSchema.keyof();
 export type ParsedField = z.infer<typeof parsedFieldSchema>;
 
-/** `report.parse_confidence`: confidence per parsed field. */
+/**
+ * `report.parse_confidence`: confidence per parsed field. `victims` is kept
+ * for reports parsed before `anyoneHurt` replaced it.
+ */
 export const parseConfidenceSchema = z.partialRecord(
-  parsedFieldSchema,
+  z.enum([...parsedFieldSchema.options, 'victims']),
   z.number().min(0).max(1),
 );
 export type ParseConfidence = z.infer<typeof parseConfidenceSchema>;

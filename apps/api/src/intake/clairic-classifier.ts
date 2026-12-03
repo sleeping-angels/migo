@@ -80,12 +80,6 @@ function toClairic(field: FieldSpec): Record<string, unknown> {
       };
     case 'integer':
       return { type: 'number', integer: true, instructions };
-    case 'list':
-      return {
-        type: 'list',
-        instructions,
-        items: { type: 'object', properties: toClairicFields(field.item) },
-      };
     default:
       return { type: field.type, instructions };
   }

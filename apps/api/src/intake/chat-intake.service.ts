@@ -241,8 +241,10 @@ export class ChatIntakeService implements OnModuleInit {
     const severity = sure('severity');
     if (severity && missing.includes('severity')) answers.severity = severity;
 
-    const victims = missing.includes('anyoneHurt') ? sure('victims') : null;
-    if (victims) answers.anyoneHurt = victims.length ? 'yes' : 'no';
+    const anyoneHurt = sure('anyoneHurt');
+    if (anyoneHurt && missing.includes('anyoneHurt')) {
+      answers.anyoneHurt = anyoneHurt;
+    }
 
     if (!Object.values(answers).some((value) => value != null)) return false;
 
@@ -252,15 +254,11 @@ export class ChatIntakeService implements OnModuleInit {
       const incidentAt = sure('incidentAt');
       if (incidentAt) answers.incidentAt = new Date(incidentAt);
     }
-    await intake.saveParse(
-      turn.reportId,
-      {
-        ...answers,
-        parsedAutomatically: true,
-        parseConfidence: confidenceOf(parsed),
-      },
-      victims ?? [],
-    );
+    await intake.saveParse(turn.reportId, {
+      ...answers,
+      parsedAutomatically: true,
+      parseConfidence: confidenceOf(parsed),
+    });
     return true;
   }
 

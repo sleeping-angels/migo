@@ -69,7 +69,7 @@ describe('ChatIntakeService', () => {
     locationText: { value: null, confidence: 1 },
     incidentAt: { value: null, confidence: 1 },
     isProxy: { value: null, confidence: 1 },
-    victims: { value: null, confidence: 1 },
+    anyoneHurt: { value: null, confidence: 1 },
     ...fields,
   });
 
@@ -273,8 +273,8 @@ describe('ChatIntakeService', () => {
 
     /** What the first message's classification saved. */
     const saved = () => {
-      const [reportId, answers, victims] = intake.saveParse.mock.calls[0]!;
-      return { reportId, answers, victims };
+      const [reportId, answers] = intake.saveParse.mock.calls[0]!;
+      return { reportId, answers };
     };
 
     it('saves the fields it is sure of, then asks what is missing', async () => {
@@ -293,7 +293,7 @@ describe('ChatIntakeService', () => {
       await service.handle('messenger', recorded, 'may sunog sa Sapa', thread);
 
       expect(classifier.classify).toHaveBeenCalledWith('may sunog sa Sapa');
-      const { reportId, answers, victims } = saved();
+      const { reportId, answers } = saved();
       expect(reportId).toBe('report-1');
       expect(answers).toEqual({
         parsedAutomatically: true,
@@ -304,14 +304,13 @@ describe('ChatIntakeService', () => {
           locationText: 1,
           incidentAt: 0.7,
           isProxy: 0.9,
-          victims: 1,
+          anyoneHurt: 1,
         },
         incidentTypeId: 'type-fire',
         barangayId: 'brgy-sapa',
         incidentAt: new Date(at),
         isProxy: true,
       });
-      expect(victims).toEqual([]);
       expect(sent()).toEqual([RECEIVED_REPLY, QUESTIONS.severity.ask]);
     });
 
@@ -382,21 +381,14 @@ describe('ChatIntakeService', () => {
       expect(saved().answers.location).toBeUndefined();
     });
 
-    it.each([
-      { hurt: [], anyoneHurt: 'no' },
-      {
-        hurt: [{ sex: 'female', ageMin: 60, ageMax: null }],
-        anyoneHurt: 'yes',
-      },
-    ] as const)(
-      'saves anyoneHurt $anyoneHurt from $hurt.length victims',
-      async ({ hurt, anyoneHurt }) => {
+    it.each(['yes', 'no'] as const)(
+      'saves anyoneHurt %s when it is missing',
+      async (anyoneHurt) => {
         classifier.classify.mockResolvedValue(
-          classified({ victims: { value: [...hurt], confidence: 0.9 } }),
+          classified({ anyoneHurt: { value: anyoneHurt, confidence: 0.9 } }),
         );
         await service.handle('messenger', recorded, 'may napaso', thread);
         expect(saved().answers.anyoneHurt).toBe(anyoneHurt);
-        expect(saved().victims).toEqual(hurt);
       },
     );
 
@@ -478,7 +470,7 @@ describe('ChatIntakeService', () => {
       followUp(['anyoneHurt'], []);
       classifier.classify.mockResolvedValue(
         classified({
-          victims: { value: [], confidence: 1 },
+          anyoneHurt: { value: 'no', confidence: 1 },
           incidentAt: { value: '2026-11-29T09:00:00Z', confidence: 1 },
           isProxy: { value: false, confidence: 1 },
         }),

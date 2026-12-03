@@ -1,16 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import {
-  messageIntentSchema,
-  type ParsedReport,
-  severityLevelSchema,
-  sexSchema,
-  type VictimInput,
-} from '@repo/shared';
+import { messageIntentSchema, severityLevelSchema } from '@repo/shared';
 import { z } from 'zod';
 import { BarangayService } from '../geo/barangay.service.js';
 import type { ClassifiedMessage } from './classifier.js';
 import { IntakeService } from './intake.service.js';
-import { COMMON_CONDITIONS } from './questions.js';
 
 /**
  * One field to read from a message, in no vendor's format. Each classifier
@@ -26,12 +19,6 @@ export type FieldSpec =
     }
   | {
       type: 'text' | 'datetime' | 'boolean' | 'integer';
-      instructions?: string;
-    }
-  | {
-      type: 'list';
-      /** One object per entry. */
-      item: Record<string, FieldSpec>;
       instructions?: string;
     };
 
@@ -57,13 +44,6 @@ const answerSchema = z.object({
 });
 export const answersSchema = z.record(z.string(), answerSchema);
 export type Answers = z.infer<typeof answersSchema>;
-
-const extractedVictimSchema = z.object({
-  sex: sexSchema.nullish(),
-  ageMin: z.int().min(0).nullish(),
-  ageMax: z.int().min(0).nullish(),
-  condition: z.string().nullish(),
-});
 
 /** Builds the {@link ExtractionSpec} from the active incident types and barangays. */
 @Injectable()
@@ -119,21 +99,10 @@ export class ExtractionSpecService {
           instructions:
             'True when the sender reports for someone else, false when it happened to them.',
         },
-        noOneHurt: {
-          type: 'boolean',
+        hurtCount: {
+          type: 'integer',
           instructions:
-            'True only when the message says that nobody is hurt or injured.',
-        },
-        victims: {
-          type: 'list',
-          instructions:
-            'One entry per hurt or injured person the message mentions, never their names. Age is a range in years, equal for an exact age: a child or "bata" is 0 to 17, an adult 18 to 59, a senior, "lolo" or "lola" 60 with no ageMax.',
-          item: {
-            sex: { type: 'enum', values: sexSchema.options },
-            ageMin: { type: 'integer' },
-            ageMax: { type: 'integer' },
-            condition: { type: 'enum', values: COMMON_CONDITIONS },
-          },
+            "How many people the message says are hurt or injured: 0 only when it says nobody is, null when it doesn't say.",
         },
       },
     };
@@ -142,10 +111,8 @@ export class ExtractionSpecService {
 
 /**
  * Turns a classifier's answers into its result. A missing value takes the
- * model's confidence that the message doesn't say. An empty victim list only
- * means no one is hurt when `noOneHurt` says so: models also return `[]` when
- * they miss the people, so otherwise victims stay unknown and the resident is
- * asked.
+ * model's confidence that the message doesn't say. The number hurt only
+ * answers whether anyone is; chat asks about each person.
  */
 export function toClassified(answers: Answers): ClassifiedMessage {
   const field = <T>(name: string, schema: z.ZodType<T>) => {
@@ -163,17 +130,7 @@ export function toClassified(answers: Answers): ClassifiedMessage {
   };
 
   const intent = field('intent', messageIntentSchema);
-  const noOneHurt = field('noOneHurt', z.boolean());
-  const listed = field('victims', z.array(extractedVictimSchema));
-  let victims: ParsedReport['victims'] = { value: null, confidence: 0 };
-  if (listed.value?.length) {
-    victims = {
-      value: listed.value.map(toVictim),
-      confidence: listed.confidence,
-    };
-  } else if (noOneHurt.value) {
-    victims = { value: [], confidence: noOneHurt.confidence };
-  }
+  const hurt = field('hurtCount', z.int().min(0));
 
   return {
     intent: intent.value
@@ -186,20 +143,11 @@ export function toClassified(answers: Answers): ClassifiedMessage {
       locationText: field('locationText', z.string().trim().min(1)),
       incidentAt: field('incidentAt', manilaDateTimeSchema),
       isProxy: field('isProxy', z.boolean()),
-      victims,
+      anyoneHurt: {
+        value: hurt.value == null ? null : hurt.value > 0 ? 'yes' : 'no',
+        confidence: hurt.confidence,
+      },
     },
-  };
-}
-
-function toVictim(victim: z.infer<typeof extractedVictimSchema>): VictimInput {
-  const { ageMin, ageMax } = victim;
-  return {
-    sex: victim.sex ?? null,
-    ageMin: ageMin ?? null,
-    // A reversed range is dropped rather than failing the whole report.
-    ageMax:
-      ageMax != null && (ageMin == null || ageMax >= ageMin) ? ageMax : null,
-    medicalCondition: victim.condition ?? null,
   };
 }
 

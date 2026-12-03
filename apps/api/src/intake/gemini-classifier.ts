@@ -62,12 +62,6 @@ function describe(field: FieldSpec): string {
       `One of: ${field.values.join(', ')}${field.required ? '.' : ', or null.'}`,
     );
   }
-  if (field.type === 'list') {
-    const item = Object.entries(field.item).map(
-      ([name, property]) => `${name} (${describe(property)})`,
-    );
-    parts.push(`Each entry has ${item.join('; ')}.`);
-  }
   return parts.filter(Boolean).join(' ') || field.type;
 }
 
@@ -100,17 +94,6 @@ function toValue(field: FieldSpec): z.ZodType {
       return z.boolean();
     case 'integer':
       return z.int();
-    case 'list':
-      return z.array(
-        z.object(
-          Object.fromEntries(
-            Object.entries(field.item).map(([name, property]) => [
-              name,
-              toValue(property).nullable(),
-            ]),
-          ),
-        ),
-      );
     default:
       return z.string();
   }

@@ -41,25 +41,15 @@ describe('toClassified', () => {
     expect(fields.severity).toEqual({ value: null, confidence: 0 });
   });
 
-  it('keeps victims unknown on an empty list unless the message says no one is hurt', () => {
-    const missed = toClassified({ victims: sure([]), noOneHurt: sure(false) });
-    expect(missed.fields.victims.value).toBeNull();
-
-    const none = toClassified({ victims: sure([]), noOneHurt: sure(true) });
-    expect(none.fields.victims).toEqual({ value: [], confidence: 0.9 });
-  });
-
-  it('maps listed people to victims, dropping a reversed age range', () => {
-    const { fields } = toClassified({
-      victims: sure([
-        { sex: 'female', ageMin: 60, ageMax: null, condition: 'Burns' },
-        { sex: null, ageMin: 30, ageMax: 20, condition: null },
-      ]),
-    });
-
-    expect(fields.victims.value).toEqual([
-      { sex: 'female', ageMin: 60, ageMax: null, medicalCondition: 'Burns' },
-      { sex: null, ageMin: 30, ageMax: null, medicalCondition: null },
-    ]);
-  });
+  it.each([
+    { count: 0, anyoneHurt: 'no' },
+    { count: 3, anyoneHurt: 'yes' },
+    { count: null, anyoneHurt: null },
+  ])(
+    'answers anyoneHurt $anyoneHurt from $count people hurt',
+    ({ count, anyoneHurt }) => {
+      const { fields } = toClassified({ hurtCount: sure(count) });
+      expect(fields.anyoneHurt.value).toBe(anyoneHurt);
+    },
+  );
 });

@@ -39,8 +39,7 @@ describe('GeminiClassifier', () => {
       result({
         intent: { value: 'incident', confidence: 0.9 },
         barangay: { value: 'Tacas', confidence: 0.8 },
-        victims: { value: [], confidence: 0.9 },
-        noOneHurt: { value: true, confidence: 0.85 },
+        hurtCount: { value: 0, confidence: 0.85 },
       }),
     );
 
@@ -53,7 +52,10 @@ describe('GeminiClassifier', () => {
       value: 'Tacas',
       confidence: 0.8,
     });
-    expect(classified?.fields.victims).toEqual({ value: [], confidence: 0.85 });
+    expect(classified?.fields.anyoneHurt).toEqual({
+      value: 'no',
+      confidence: 0.85,
+    });
   });
 
   it('prompts with the context and every field’s instructions and choices', async () => {

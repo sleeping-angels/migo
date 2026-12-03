@@ -61,9 +61,6 @@ describe('ClairicClassifier', () => {
     expect(fields.intent.instructions).toContain('choose incident');
     expect(fields.incidentType.enum).toEqual(['fire']);
     expect(fields.barangay.enum).toEqual(['Tacas']);
-    expect(fields.victims.items.properties.ageMin).toEqual({
-      type: 'number',
-      integer: true,
-    });
+    expect(fields.hurtCount).toMatchObject({ type: 'number', integer: true });
   });
 });

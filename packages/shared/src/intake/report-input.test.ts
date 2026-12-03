@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   confidenceOf,
   type ParsedReport,
-  parsedReportSchema,
+  parseConfidenceSchema,
 } from './parsed.js';
 import { reportInputSchema } from './report-input.js';
 
@@ -17,10 +17,7 @@ describe('confidenceOf', () => {
       locationText: { value: null, confidence: 0 },
       incidentAt: { value: null, confidence: 0 },
       isProxy: { value: true, confidence: 0.7 },
-      victims: {
-        value: [{ sex: 'female', ageMin: 80, ageMax: 80 }],
-        confidence: 0.6,
-      },
+      anyoneHurt: { value: 'yes', confidence: 0.6 },
     };
     expect(confidenceOf(parsed)).toEqual({
       incidentType: 0.9,
@@ -29,27 +26,16 @@ describe('confidenceOf', () => {
       locationText: 0,
       incidentAt: 0,
       isProxy: 0.7,
-      victims: 0.6,
+      anyoneHurt: 0.6,
     });
   });
 });
 
-describe('parsedReportSchema', () => {
-  it('drops victim names the classifier returns', () => {
-    const none = { value: null, confidence: 0 };
-    const { victims } = parsedReportSchema.parse({
-      incidentType: none,
-      severity: none,
-      barangay: none,
-      locationText: none,
-      incidentAt: none,
-      isProxy: none,
-      victims: {
-        value: [{ name: 'Juan dela Cruz', ageMin: 40, ageMax: 40 }],
-        confidence: 1,
-      },
+describe('parseConfidenceSchema', () => {
+  it('reads reports parsed before anyoneHurt replaced victims', () => {
+    expect(parseConfidenceSchema.parse({ victims: 0.6 })).toEqual({
+      victims: 0.6,
     });
-    expect(victims.value).toEqual([{ ageMin: 40, ageMax: 40 }]);
   });
 });
 
