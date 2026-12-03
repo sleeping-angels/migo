@@ -12,6 +12,7 @@ import {
   MESSAGE_CLASSIFIER,
   type MessageClassifier,
 } from './classifier.js';
+import { ExtractionSpecService } from './extraction.js';
 import { GeminiClassifier } from './gemini-classifier.js';
 import { IntakeController } from './intake.controller.js';
 import { IntakeRepository } from './intake.repository.js';
@@ -30,6 +31,7 @@ import { IntakeService } from './intake.service.js';
     IntakeService,
     IntakeRepository,
     ChatIntakeService,
+    ExtractionSpecService,
     ClairicClassifier,
     GeminiClassifier,
     {

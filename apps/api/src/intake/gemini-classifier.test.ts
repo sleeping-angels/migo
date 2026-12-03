@@ -1,7 +1,7 @@
-import type { ParsedReport } from '@repo/shared';
 import { generateText } from 'ai';
 import { describe, expect, it, vi } from 'vitest';
 import type { BarangayService } from '../geo/barangay.service.js';
+import { ExtractionSpecService } from './extraction.js';
 import { GeminiClassifier } from './gemini-classifier.js';
 import type { IntakeService } from './intake.service.js';
 
@@ -13,50 +13,58 @@ vi.mock('ai', async (importOriginal) => ({
   generateText: vi.fn(),
 }));
 
-const fields: ParsedReport = {
-  incidentType: { value: null, confidence: 1 },
-  severity: { value: null, confidence: 1 },
-  barangay: { value: null, confidence: 1 },
-  locationText: { value: null, confidence: 1 },
-  incidentAt: { value: null, confidence: 1 },
-  isProxy: { value: null, confidence: 1 },
-  victims: { value: null, confidence: 1 },
-};
-
 /** generateText's result is much larger than the output a test needs. */
 const result = (output: unknown) =>
   ({ output }) as Awaited<ReturnType<typeof generateText>>;
 
 describe('GeminiClassifier', () => {
   const classifier = new GeminiClassifier(
-    { incidentTypes: () => Promise.resolve([]) } as unknown as IntakeService,
-    { list: () => Promise.resolve([]) } as unknown as BarangayService,
+    new ExtractionSpecService(
+      {
+        incidentTypes: () => Promise.resolve([{ code: 'fire', name: 'Fire' }]),
+      } as unknown as IntakeService,
+      {
+        list: () => Promise.resolve([{ name: 'Tacas' }]),
+      } as unknown as BarangayService,
+    ),
   );
 
   it('returns null when the model call fails or times out', async () => {
-    vi.mocked(generateText).mockRejectedValue(new Error('timeout'));
+    vi.mocked(generateText).mockRejectedValueOnce(new Error('timeout'));
     await expect(classifier.classify('may sunog')).resolves.toBeNull();
   });
 
-  it('returns the intent apart from the report fields', async () => {
-    const intent = { value: 'question', confidence: 0.9 };
-    vi.mocked(generateText).mockResolvedValue(result({ intent, ...fields }));
+  it('reads the answers the same way as every classifier', async () => {
+    vi.mocked(generateText).mockResolvedValueOnce(
+      result({
+        intent: { value: 'incident', confidence: 0.9 },
+        barangay: { value: 'Tacas', confidence: 0.8 },
+        victims: { value: [], confidence: 0.9 },
+        noOneHurt: { value: true, confidence: 0.85 },
+      }),
+    );
 
-    await expect(classifier.classify('Saan ang opisina?')).resolves.toEqual({
-      intent,
-      fields,
+    const classified = await classifier.classify(
+      'sunog sa Tacas, wala nasakitan',
+    );
+
+    expect(classified?.intent).toEqual({ value: 'incident', confidence: 0.9 });
+    expect(classified?.fields.barangay).toEqual({
+      value: 'Tacas',
+      confidence: 0.8,
     });
+    expect(classified?.fields.victims).toEqual({ value: [], confidence: 0.85 });
   });
 
-  it('asks the model to choose incident when a message is unclear', async () => {
-    vi.mocked(generateText).mockResolvedValue(
-      result({ intent: { value: 'incident', confidence: 0.9 }, ...fields }),
-    );
+  it('prompts with the context and every field’s instructions and choices', async () => {
+    vi.mocked(generateText).mockResolvedValueOnce(result({}));
 
     await classifier.classify('may sunog');
 
-    const [{ system }] = vi.mocked(generateText).mock.calls[0]!;
-    expect(system).toContain('"question"');
+    const [{ system }] = vi.mocked(generateText).mock.calls.at(-1)!;
+    expect(system).toContain('Miagao, Iloilo');
     expect(system).toContain('choose incident');
+    expect(system).toContain('- incidentType: The kind of incident');
+    expect(system).toContain('One of: Tacas, or null.');
   });
 });
