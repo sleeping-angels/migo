@@ -172,7 +172,7 @@ if (!classified) {
 
 Within a tier and across tiers, `FallbackClassifier` tries each classifier in order and returns the first result. With nothing set, `UnavailableClassifier` always returns null. The next tier runs only on failure, not on low confidence: a field the first classifier isn't sure of is asked, since a resident answers faster than an LLM.
 
-What every classifier reads is defined once, in no vendor's format, by `ExtractionSpecService` (`extraction.ts`). Its `FieldSpec`s ask for `intent` and each report field: enums of the active incident type codes, the barangay names and the severities; `locationText` as text; `incidentAt` as a datetime; `isProxy` as a boolean; and `hurtCount`, how many people are hurt, as an integer. Each field carries its own instructions, which tell every classifier to choose `incident` when a message could be either, so an emergency never waits. The spec also holds context for models that take it, and today's Manila date.
+What every classifier reads is defined once, in no vendor's format, by `ExtractionSpecService` (`extraction.ts`). Its `FieldSpec`s ask for `intent` and each report field: enums of the active incident type codes and the severities; `locationText` as text, keeping a barangay the message names; `incidentAt` as a datetime; `isProxy` as a boolean; and `hurtCount`, how many people are hurt, as an integer. Each field carries its own instructions, which tell every classifier to choose `incident` when a message could be either, so an emergency never waits. The spec also holds context for models that take it, and today's Manila date.
 
 Each classifier translates the spec into its own request and returns answers by field name as `{ value, confidence, p_null? }`, which `toClassified` turns into a `ClassifiedMessage`. A time without an offset is Manila time. A null value takes the model's confidence that the message doesn't say (Clairic's `p_null`), and an invalid value gets 0. `hurtCount` only answers `anyoneHurt` (`yes` above 0, `no` at 0): who is hurt is always asked person by person, since a list of people costs about three quarters of a Clairic call and models miscounted them. To add a vendor, write a classifier that translates the spec and add it to its tier.
 
@@ -183,7 +183,7 @@ Each classifier translates the spec into its own request and returns answers by 
 `ChatIntakeService` classifies a conversation's first message before `receiveMessage`, so a `question` at or above `ACCEPT_CONFIDENCE` is answered by the info module and starts no report (`ChatIntakeService.answerQuestion`). Everything else, including a failed, unclear or unsure classification, starts a report. The first message is not classified again after `RECEIVED_REPLY`: its `fields` are saved directly. A later message that doesn't fit the question asked, such as a description typed after "New report", is classified then (`ChatIntakeService.fillFromParse`). "New report" itself is never classified. Only fields still missing are filled, so a parse never overwrites an answer. Fields at or above `ACCEPT_CONFIDENCE` (0.7) are saved through `IntakeService.saveParse`, along with `parsed_automatically = true` and `parse_confidence` for every field:
 
 - `incidentType`: the code resolved to an active type; an unknown code is dropped
-- `barangay` / `locationText`: the name through `findByName`, then the place through `geocode`, the same order as the location question. The place is saved as `location_text` even if it doesn't geocode. Its point is saved only when it falls in the named barangay, or no barangay was named.
+- `barangay` / `locationText`: the barangay named in the place through `BarangayService.findIn`, then the place through `geocode`. The barangay isn't a classifier field: residents rarely name it, and listing all 119 was a third of a Clairic call. `findIn` only finds names written in the place, so it reads `locationText` at any confidence; the place itself is saved and geocoded only at `ACCEPT_CONFIDENCE`. It's saved as `location_text` even if it doesn't geocode. Its point is saved only when it falls in the named barangay, or no barangay was named.
 - `severity` as given
 - `anyoneHurt` as given; after a `yes`, chat asks about each person
 
@@ -203,7 +203,7 @@ Each classifier translates the spec into its own request and returns answers by 
 | `reportDetailSchema`                                   | One report as a responder reviews it, with the contact number; see triage.md  |
 | `reportCreatedEventSchema`, `reportUpdatedEventSchema` | Feed item payloads of `report:created` and `report:updated` (`REPORT_EVENTS`) |
 
-Victims have no name field (FR9). A `ParsedReport` carries `anyoneHurt`, never victims; `parse_confidence` may still have a `victims` key on reports parsed before that. `createReport` sets `anyoneHurt` to `yes` when given victims.
+Victims have no name field (FR9). A `ParsedReport` carries `anyoneHurt`, never victims; `parse_confidence` may still have `victims` and `barangay` keys on reports parsed before those fields were dropped. `createReport` sets `anyoneHurt` to `yes` when given victims.
 
 Emit feed items encoded (`reportFeedItemSchema.encode(item)`) so dates go out as ISO strings, and decode them on the client. Intake loads them through triage's exported `ReportsService.findFeedItem(id)`; see [triage.md](triage.md).
 

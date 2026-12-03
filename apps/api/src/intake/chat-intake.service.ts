@@ -219,12 +219,14 @@ export class ChatIntakeService implements OnModuleInit {
       answers.incidentTypeId = types.find((t) => t.code === code)?.id;
     }
 
-    // A barangay name first, then the place geocoded, as QUESTIONS.barangay.
-    // The place is kept even if it doesn't geocode; responders can still read
-    // it. Its point is kept only if it agrees with the named barangay.
+    // A barangay named in the place first, then the place geocoded. `findIn`
+    // only finds names written in the text, so it reads the place even when
+    // the classifier is unsure where the place starts and ends. The place is
+    // kept even if it doesn't geocode; responders can still read it. Its point
+    // is kept only if it agrees with the named barangay.
     if (missing.includes('barangay')) {
-      const name = sure('barangay');
-      const barangay = name ? await barangays.findByName(name) : null;
+      const written = parsed.locationText.value;
+      const barangay = written ? await barangays.findIn(written) : null;
       answers.barangayId = barangay?.id;
       const place = sure('locationText');
       if (place) {

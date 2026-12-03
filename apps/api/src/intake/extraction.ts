@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { messageIntentSchema, severityLevelSchema } from '@repo/shared';
 import { z } from 'zod';
-import { BarangayService } from '../geo/barangay.service.js';
 import type { ClassifiedMessage } from './classifier.js';
 import { IntakeService } from './intake.service.js';
 
@@ -45,19 +44,13 @@ const answerSchema = z.object({
 export const answersSchema = z.record(z.string(), answerSchema);
 export type Answers = z.infer<typeof answersSchema>;
 
-/** Builds the {@link ExtractionSpec} from the active incident types and barangays. */
+/** Builds the {@link ExtractionSpec} from the active incident types. */
 @Injectable()
 export class ExtractionSpecService {
-  constructor(
-    private readonly intake: IntakeService,
-    private readonly barangays: BarangayService,
-  ) {}
+  constructor(private readonly intake: IntakeService) {}
 
   async spec(now = new Date()): Promise<ExtractionSpec> {
-    const [types, barangays] = await Promise.all([
-      this.intake.incidentTypes(),
-      this.barangays.list(),
-    ]);
+    const types = await this.intake.incidentTypes();
     return {
       context: `Messages are sent by residents of Miagao, Iloilo, Philippines to the MDRRMO, in English, Tagalog, Hiligaynon, Kinaray-a or a mix. It is now ${manilaDateTime(now)} in the Philippines (UTC+8).`,
       today: manilaDate(now),
@@ -79,15 +72,12 @@ export class ExtractionSpecService {
           values: severityLevelSchema.options,
           instructions: 'How serious it is, from danger to life and property.',
         },
-        barangay: {
-          type: 'enum',
-          values: barangays.map((b) => b.name),
-          instructions: 'The barangay of Miagao where it happened.',
-        },
         locationText: {
           type: 'text',
+          // The barangay is matched in this text, not asked for: residents
+          // rarely name it, and a list of all 119 was a third of a Clairic call.
           instructions:
-            'The street, landmark or place where it happened, as written.',
+            'Where it happened, as written: the barangay, sitio, street or landmark, keeping the barangay if the message names one.',
         },
         incidentAt: {
           type: 'datetime',
@@ -139,7 +129,6 @@ export function toClassified(answers: Answers): ClassifiedMessage {
     fields: {
       incidentType: field('incidentType', z.string()),
       severity: field('severity', severityLevelSchema),
-      barangay: field('barangay', z.string()),
       locationText: field('locationText', z.string().trim().min(1)),
       incidentAt: field('incidentAt', manilaDateTimeSchema),
       isProxy: field('isProxy', z.boolean()),

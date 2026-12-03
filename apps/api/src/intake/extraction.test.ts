@@ -22,12 +22,12 @@ describe('toClassified', () => {
   it("gives a missing value the model's confidence that the message doesn't say", () => {
     const { fields } = toClassified({
       // Clairic: a separate probability of absence.
-      barangay: { value: null, confidence: null, p_null: 0.95 },
+      locationText: { value: null, confidence: null, p_null: 0.95 },
       // An LLM: its confidence in the null.
       severity: { value: null, confidence: 0.8 },
     });
 
-    expect(fields.barangay).toEqual({ value: null, confidence: 0.95 });
+    expect(fields.locationText).toEqual({ value: null, confidence: 0.95 });
     expect(fields.severity).toEqual({ value: null, confidence: 0.8 });
   });
 

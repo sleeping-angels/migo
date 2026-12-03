@@ -20,8 +20,7 @@ export const parsedReportSchema = z.object({
   /** `incident_type.code` */
   incidentType: parsed(z.string()),
   severity: parsed(severityLevelSchema),
-  /** Barangay name as written; resolve it through the geo module. */
-  barangay: parsed(z.string()),
+  /** The place as written; its barangay is found in it through the geo module. */
   locationText: parsed(z.string()),
   incidentAt: parsed(z.iso.datetime()),
   isProxy: parsed(z.boolean()),
@@ -37,11 +36,11 @@ export const parsedFieldSchema = parsedReportSchema.keyof();
 export type ParsedField = z.infer<typeof parsedFieldSchema>;
 
 /**
- * `report.parse_confidence`: confidence per parsed field. `victims` is kept
- * for reports parsed before `anyoneHurt` replaced it.
+ * `report.parse_confidence`: confidence per parsed field. `victims` and
+ * `barangay` are kept for reports parsed before they were dropped.
  */
 export const parseConfidenceSchema = z.partialRecord(
-  z.enum([...parsedFieldSchema.options, 'victims']),
+  z.enum([...parsedFieldSchema.options, 'victims', 'barangay']),
   z.number().min(0).max(1),
 );
 export type ParseConfidence = z.infer<typeof parseConfidenceSchema>;

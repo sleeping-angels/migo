@@ -1,6 +1,5 @@
 import { generateText } from 'ai';
 import { describe, expect, it, vi } from 'vitest';
-import type { BarangayService } from '../geo/barangay.service.js';
 import { ExtractionSpecService } from './extraction.js';
 import { GeminiClassifier } from './gemini-classifier.js';
 import type { IntakeService } from './intake.service.js';
@@ -19,14 +18,9 @@ const result = (output: unknown) =>
 
 describe('GeminiClassifier', () => {
   const classifier = new GeminiClassifier(
-    new ExtractionSpecService(
-      {
-        incidentTypes: () => Promise.resolve([{ code: 'fire', name: 'Fire' }]),
-      } as unknown as IntakeService,
-      {
-        list: () => Promise.resolve([{ name: 'Tacas' }]),
-      } as unknown as BarangayService,
-    ),
+    new ExtractionSpecService({
+      incidentTypes: () => Promise.resolve([{ code: 'fire', name: 'Fire' }]),
+    } as unknown as IntakeService),
   );
 
   it('returns null when the model call fails or times out', async () => {
@@ -38,7 +32,7 @@ describe('GeminiClassifier', () => {
     vi.mocked(generateText).mockResolvedValueOnce(
       result({
         intent: { value: 'incident', confidence: 0.9 },
-        barangay: { value: 'Tacas', confidence: 0.8 },
+        locationText: { value: 'Tacas', confidence: 0.8 },
         hurtCount: { value: 0, confidence: 0.85 },
       }),
     );
@@ -48,7 +42,7 @@ describe('GeminiClassifier', () => {
     );
 
     expect(classified?.intent).toEqual({ value: 'incident', confidence: 0.9 });
-    expect(classified?.fields.barangay).toEqual({
+    expect(classified?.fields.locationText).toEqual({
       value: 'Tacas',
       confidence: 0.8,
     });
@@ -67,6 +61,6 @@ describe('GeminiClassifier', () => {
     expect(system).toContain('Miagao, Iloilo');
     expect(system).toContain('choose incident');
     expect(system).toContain('- incidentType: The kind of incident');
-    expect(system).toContain('One of: Tacas, or null.');
+    expect(system).toContain('One of: fire, or null.');
   });
 });

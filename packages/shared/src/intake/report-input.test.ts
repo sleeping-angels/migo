@@ -13,7 +13,6 @@ describe('confidenceOf', () => {
     const parsed: ParsedReport = {
       incidentType: { value: 'fire', confidence: 0.9 },
       severity: { value: null, confidence: 0.2 },
-      barangay: { value: 'Tacas', confidence: 0.8 },
       locationText: { value: null, confidence: 0 },
       incidentAt: { value: null, confidence: 0 },
       isProxy: { value: true, confidence: 0.7 },
@@ -22,7 +21,6 @@ describe('confidenceOf', () => {
     expect(confidenceOf(parsed)).toEqual({
       incidentType: 0.9,
       severity: 0.2,
-      barangay: 0.8,
       locationText: 0,
       incidentAt: 0,
       isProxy: 0.7,

@@ -46,7 +46,7 @@ describe('ChatIntakeService', () => {
     saveContactNumber: vi.fn(),
     incidentTypes: vi.fn(),
   };
-  const barangays = { findByName: vi.fn() };
+  const barangays = { findByName: vi.fn(), findIn: vi.fn() };
   const geocoding = { geocode: vi.fn() };
   const classifier = { classify: vi.fn() };
   const info = { answer: vi.fn() };
@@ -65,7 +65,6 @@ describe('ChatIntakeService', () => {
   const parsed = (fields: Partial<ParsedReport> = {}): ParsedReport => ({
     incidentType: { value: null, confidence: 1 },
     severity: { value: null, confidence: 1 },
-    barangay: { value: null, confidence: 1 },
     locationText: { value: null, confidence: 1 },
     incidentAt: { value: null, confidence: 1 },
     isProxy: { value: null, confidence: 1 },
@@ -278,21 +277,23 @@ describe('ChatIntakeService', () => {
     };
 
     it('saves the fields it is sure of, then asks what is missing', async () => {
-      barangays.findByName.mockResolvedValue({ id: 'brgy-sapa' });
+      barangays.findIn.mockResolvedValue({ id: 'brgy-tacas' });
+      geocoding.geocode.mockResolvedValue(null);
       const at = '2026-11-29T09:00:00Z';
       classifier.classify.mockResolvedValue(
         classified({
           incidentType: { value: 'fire', confidence: 0.9 },
           severity: { value: 'high', confidence: 0.5 },
-          barangay: { value: 'Sapa', confidence: 0.8 },
+          locationText: { value: 'Tacas', confidence: 0.8 },
           incidentAt: { value: at, confidence: 0.7 },
           isProxy: { value: true, confidence: 0.9 },
         }),
       );
 
-      await service.handle('messenger', recorded, 'may sunog sa Sapa', thread);
+      await service.handle('messenger', recorded, 'may sunog sa Tacas', thread);
 
-      expect(classifier.classify).toHaveBeenCalledWith('may sunog sa Sapa');
+      expect(classifier.classify).toHaveBeenCalledWith('may sunog sa Tacas');
+      expect(barangays.findIn).toHaveBeenCalledWith('Tacas');
       const { reportId, answers } = saved();
       expect(reportId).toBe('report-1');
       expect(answers).toEqual({
@@ -300,14 +301,14 @@ describe('ChatIntakeService', () => {
         parseConfidence: {
           incidentType: 0.9,
           severity: 0.5,
-          barangay: 0.8,
-          locationText: 1,
+          locationText: 0.8,
           incidentAt: 0.7,
           isProxy: 0.9,
           anyoneHurt: 1,
         },
         incidentTypeId: 'type-fire',
-        barangayId: 'brgy-sapa',
+        barangayId: 'brgy-tacas',
+        locationText: 'Tacas',
         incidentAt: new Date(at),
         isProxy: true,
       });
@@ -322,8 +323,8 @@ describe('ChatIntakeService', () => {
       expect(intake.saveParse).not.toHaveBeenCalled();
     });
 
-    it('geocodes the place when the barangay is unknown', async () => {
-      barangays.findByName.mockResolvedValue(null);
+    it('geocodes the place when it names no barangay', async () => {
+      barangays.findIn.mockResolvedValue(null);
       const point = { lng: 122.23, lat: 10.64 };
       geocoding.geocode.mockResolvedValue({
         point,
@@ -344,6 +345,7 @@ describe('ChatIntakeService', () => {
     });
 
     it('keeps a place that does not geocode', async () => {
+      barangays.findIn.mockResolvedValue(null);
       geocoding.geocode.mockResolvedValue(null);
       classifier.classify.mockResolvedValue(
         classified({
@@ -359,24 +361,38 @@ describe('ChatIntakeService', () => {
       expect(saved().answers.location).toBeUndefined();
     });
 
+    it('finds the barangay in a place the classifier is unsure of', async () => {
+      barangays.findIn.mockResolvedValue({ id: 'brgy-tacas' });
+      classifier.classify.mockResolvedValue(
+        classified({
+          locationText: { value: 'Tacas, malapit sa chapel', confidence: 0.2 },
+        }),
+      );
+
+      await service.handle('messenger', recorded, 'sunog sa Tacas', thread);
+
+      expect(saved().answers.barangayId).toBe('brgy-tacas');
+      expect(saved().answers.locationText).toBeUndefined();
+      expect(geocoding.geocode).not.toHaveBeenCalled();
+    });
+
     it('drops a point outside the named barangay', async () => {
-      barangays.findByName.mockResolvedValue({ id: 'brgy-sapa' });
+      barangays.findIn.mockResolvedValue({ id: 'brgy-tacas' });
       geocoding.geocode.mockResolvedValue({
         point: { lng: 122.2, lat: 10.6 },
         barangay: { id: 'brgy-other' },
       });
       classifier.classify.mockResolvedValue(
         classified({
-          barangay: { value: 'Sapa', confidence: 1 },
-          locationText: { value: 'church', confidence: 1 },
+          locationText: { value: 'church sa Tacas', confidence: 1 },
         }),
       );
 
-      await service.handle('messenger', recorded, 'sunog sa Sapa', thread);
+      await service.handle('messenger', recorded, 'sunog sa Tacas', thread);
 
       expect(saved().answers).toMatchObject({
-        barangayId: 'brgy-sapa',
-        locationText: 'church',
+        barangayId: 'brgy-tacas',
+        locationText: 'church sa Tacas',
       });
       expect(saved().answers.location).toBeUndefined();
     });

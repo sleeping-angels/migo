@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { BarangayService } from '../geo/barangay.service.js';
 import { ClairicClassifier } from './clairic-classifier.js';
 import { ExtractionSpecService } from './extraction.js';
 import type { IntakeService } from './intake.service.js';
@@ -19,14 +18,9 @@ const response = (answers: unknown, ok = true) =>
 
 describe('ClairicClassifier', () => {
   const classifier = new ClairicClassifier(
-    new ExtractionSpecService(
-      {
-        incidentTypes: () => Promise.resolve([{ code: 'fire', name: 'Fire' }]),
-      } as unknown as IntakeService,
-      {
-        list: () => Promise.resolve([{ name: 'Tacas' }]),
-      } as unknown as BarangayService,
-    ),
+    new ExtractionSpecService({
+      incidentTypes: () => Promise.resolve([{ code: 'fire', name: 'Fire' }]),
+    } as unknown as IntakeService),
   );
   const fetch = vi.spyOn(globalThis, 'fetch');
   afterEach(() => fetch.mockReset());
@@ -60,7 +54,7 @@ describe('ClairicClassifier', () => {
     expect(fields.intent).toMatchObject({ type: 'enum', nullable: false });
     expect(fields.intent.instructions).toContain('choose incident');
     expect(fields.incidentType.enum).toEqual(['fire']);
-    expect(fields.barangay.enum).toEqual(['Tacas']);
+    expect(fields).not.toHaveProperty('barangay');
     expect(fields.hurtCount).toMatchObject({ type: 'number', integer: true });
   });
 });
