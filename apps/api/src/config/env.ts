@@ -20,6 +20,10 @@ const EnvSchema = z.object({
   /** Gemini key for the report parser; parsing is disabled when unset. */
   GOOGLE_GENERATIVE_AI_API_KEY: z.string().optional(),
   GEMINI_MODEL: z.string().default('gemini-2.5-flash'),
+  /** Cloudflare Workers AI, for Clairic; it classifies first when both are set. */
+  CLOUDFLARE_ACCOUNT_ID: z.string().optional(),
+  CLOUDFLARE_API_TOKEN: z.string().optional(),
+  CLAIRIC_MODEL: z.string().default('@cf/cloudflare/clairic-flash'),
 });
 
 export const env = EnvSchema.parse(process.env);

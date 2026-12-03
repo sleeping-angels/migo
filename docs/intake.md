@@ -163,7 +163,20 @@ if (!classified) {
 
 `classify` resolves to a `ClassifiedMessage` (`{ intent, fields }`), or null when classification fails, times out or is unavailable. `intent` is `{ value, confidence }`, where `value` is `incident`, `question` or `unclear`; only a `question` at or above `ACCEPT_CONFIDENCE` is answered. `fields` is a `ParsedReport`.
 
-`GeminiClassifier` (`gemini-classifier.ts`) sends the message to Gemini through the AI SDK (`generateText` with `Output.object` and a schema that extends `parsedReportSchema` with `intent`). The prompt lists the active incident type codes and barangay names and gives the current Manila time, so the model can resolve phrases like "kanina". It is told to choose `incident` when a message could be either, so an emergency never waits. Calls time out after `CLASSIFY_TIMEOUT_MS` (10s). Set `GOOGLE_GENERATIVE_AI_API_KEY` to enable it, and `GEMINI_MODEL` to change the model (default `gemini-2.5-flash`). Without a key, `UnavailableClassifier` always returns null.
+Two classifiers are configured by env, and `IntakeModule` picks:
+
+| Set                                              | Classifier                                                  |
+| ------------------------------------------------ | ----------------------------------------------------------- |
+| `CLOUDFLARE_ACCOUNT_ID` + `CLOUDFLARE_API_TOKEN` | `ClairicClassifier`                                         |
+| `GOOGLE_GENERATIVE_AI_API_KEY`                   | `GeminiClassifier`                                          |
+| Both                                             | `FallbackClassifier`: Clairic, then Gemini if Clairic fails |
+| Neither                                          | `UnavailableClassifier`, which always returns null          |
+
+`ClairicClassifier` (`clairic-classifier.ts`) posts the message to Cloudflare's Clairic on Workers AI over REST (it isn't in the AI SDK). Clairic is a typed extraction model: it answers each field in a forward pass instead of generating text, usually in under a second. The request asks for `intent` and each report field as a typed field: enums of the active incident type codes, the barangay names and the severities; `locationText` as text; `incidentAt` as a datetime anchored to today's Manila date, read as Manila time when it has no offset; and `victims` as a list of people with sex, age range and one of `COMMON_CONDITIONS`. A value Clairic leaves null takes its `p_null` as its confidence. Clairic returns an empty victim list both when no one is hurt and when it misses the people, so `victims` is `[]` only when a separate `noOneHurt` field says the message states it; otherwise it stays null and the resident is asked. Calls time out after `CLAIRIC_TIMEOUT_MS` (3s), so the Gemini fallback still fits. `CLAIRIC_MODEL` picks the model (default `@cf/cloudflare/clairic-flash`; `@cf/cloudflare/clairic` is the larger one).
+
+`GeminiClassifier` (`gemini-classifier.ts`) sends the message to Gemini through the AI SDK (`generateText` with `Output.object` and a schema that extends `parsedReportSchema` with `intent`). The prompt lists the active incident type codes and barangay names and gives the current Manila time, so the model can resolve phrases like "kanina". Calls time out after `CLASSIFY_TIMEOUT_MS` (10s). `GEMINI_MODEL` changes the model (default `gemini-2.5-flash`).
+
+Both are told to choose `incident` when a message could be either, so an emergency never waits.
 
 `ChatIntakeService` classifies a conversation's first message before `receiveMessage`, so a `question` at or above `ACCEPT_CONFIDENCE` is answered by the info module and starts no report (`ChatIntakeService.answerQuestion`). Everything else, including a failed, unclear or unsure classification, starts a report. The first message is not classified again after `RECEIVED_REPLY`: its `fields` are saved directly. A later message that doesn't fit the question asked, such as a description typed after "New report", is classified then (`ChatIntakeService.fillFromParse`). "New report" itself is never classified. Only fields still missing are filled, so a parse never overwrites an answer. Fields at or above `ACCEPT_CONFIDENCE` (0.7) are saved through `IntakeService.saveParse`, along with `parsed_automatically = true` and `parse_confidence` for every field:
 

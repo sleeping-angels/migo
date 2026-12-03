@@ -6,7 +6,13 @@ import { InfoModule } from '../info/info.module.js';
 import { RealtimeModule } from '../realtime/realtime.module.js';
 import { TriageModule } from '../triage/triage.module.js';
 import { ChatIntakeService } from './chat-intake.service.js';
-import { MESSAGE_CLASSIFIER, UnavailableClassifier } from './classifier.js';
+import { ClairicClassifier } from './clairic-classifier.js';
+import {
+  FallbackClassifier,
+  MESSAGE_CLASSIFIER,
+  type MessageClassifier,
+  UnavailableClassifier,
+} from './classifier.js';
 import { GeminiClassifier } from './gemini-classifier.js';
 import { IntakeController } from './intake.controller.js';
 import { IntakeRepository } from './intake.repository.js';
@@ -25,11 +31,22 @@ import { IntakeService } from './intake.service.js';
     IntakeService,
     IntakeRepository,
     ChatIntakeService,
+    ClairicClassifier,
+    GeminiClassifier,
     {
       provide: MESSAGE_CLASSIFIER,
-      useClass: env.GOOGLE_GENERATIVE_AI_API_KEY
-        ? GeminiClassifier
-        : UnavailableClassifier,
+      inject: [ClairicClassifier, GeminiClassifier],
+      // Clairic first, Gemini if it fails, then the guided form.
+      useFactory: (clairic: ClairicClassifier, gemini: GeminiClassifier) => {
+        const classifiers: MessageClassifier[] = [];
+        if (env.CLOUDFLARE_ACCOUNT_ID && env.CLOUDFLARE_API_TOKEN) {
+          classifiers.push(clairic);
+        }
+        if (env.GOOGLE_GENERATIVE_AI_API_KEY) classifiers.push(gemini);
+        if (classifiers.length === 0) return new UnavailableClassifier();
+        if (classifiers.length === 1) return classifiers[0];
+        return new FallbackClassifier(...classifiers);
+      },
     },
   ],
 })
