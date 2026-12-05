@@ -95,7 +95,7 @@ stateDiagram-v2
     validated --> invalid: False alarm or duplicate
 ```
 
-Every change is a `ReportEdit` row. A report is never deleted; `invalid` retires it.
+Every change is a `ReportEdit` row. A report is never deleted; `invalid` retires it. The one way back is an undo: the responder who made a status move can reverse it within seconds, while it is still the report's latest edit. The undo is its own `ReportEdit` row, so the history keeps both.
 
 ### Broadcast delivery
 
