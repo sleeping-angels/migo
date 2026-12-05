@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { useRouterState } from '@tanstack/react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { renderWithProviders, respondWith } from '@/testing/render';
@@ -146,6 +146,53 @@ describe('IncidentsWorkspace', () => {
         `?report=${id}`,
       ),
     );
+  });
+
+  it('switches to the board through ?view=board', async () => {
+    respondWith(200, [item]);
+    renderWithProviders(
+      <>
+        <IncidentsWorkspace />
+        <SearchProbe />
+      </>,
+      { path: '/dashboard/incidents' },
+    );
+    fireEvent.click(await screen.findByRole('tab', { name: 'Board' }));
+    await waitFor(() =>
+      expect(screen.getByLabelText('URL search').textContent).toBe(
+        '?view=board',
+      ),
+    );
+  });
+
+  it('puts each card under its status with a count the search lowers', async () => {
+    respondWith(200, [item, { ...other, status: 'dispatched' }]);
+    renderWithProviders(<IncidentsWorkspace view="board" />, {
+      path: '/dashboard/incidents',
+    });
+    const pending = await screen.findByRole('region', {
+      name: 'Pending reports',
+    });
+    const dispatched = screen.getByRole('region', {
+      name: 'Dispatched reports',
+    });
+    const closed = screen.getByRole('region', { name: 'Closed reports' });
+    expect(within(pending).getByText('Gataas na baha diri')).toBeDefined();
+    expect(within(pending).getByText('1')).toBeDefined();
+    expect(within(dispatched).getByText('May sunog')).toBeDefined();
+    // An empty status still gets its column.
+    expect(within(closed).getByText('0')).toBeDefined();
+    expect(within(closed).getByText('No reports')).toBeDefined();
+    // On desktop a card opens the quick view, not the full page.
+    expect(within(pending).getByRole('link').getAttribute('href')).toBe(
+      `/dashboard/incidents?report=${id}`,
+    );
+
+    fireEvent.change(screen.getByLabelText('Search incidents'), {
+      target: { value: 'sunog' },
+    });
+    expect(within(pending).getByText('0')).toBeDefined();
+    expect(within(dispatched).getByText('1')).toBeDefined();
   });
 
   it('shows the table alone until a report is picked, then the pane', async () => {
