@@ -12,11 +12,12 @@ import { user } from './auth.js';
 import { geometryPolygon } from './columns.js';
 import {
   broadcastKind,
+  barangayLandType,
   deliveryStatus,
   hazardType,
   sourceChannel,
 } from './enums.js';
-import { report } from './report.js';
+import { incidentType, report } from './report.js';
 import { resident } from './resident.js';
 
 /** An advisory or survey sent to many residents. */
@@ -29,13 +30,25 @@ export const broadcast = pgTable(
       .references(() => user.id, { onDelete: 'restrict' }),
     kind: broadcastKind('kind').notNull(),
     messageBody: text('message_body').notNull(),
-    /** Empty means the whole municipality. */
+    /** Empty means no exact-barangay restriction. */
     targetBarangayIds: uuid('target_barangay_ids')
       .array()
       .default([])
       .notNull(),
-    /** Matched against `barangay.hazards`. */
+    /** Retained for broadcasts created with the former single-hazard target. */
     targetHazard: hazardType('target_hazard'),
+    /** Hazard classifications used to match a resident's barangay. */
+    targetHazards: hazardType('target_hazards').array().default([]).notNull(),
+    /** Coastal/upland flags used to match a resident's barangay. */
+    targetLandTypes: barangayLandType('target_land_types')
+      .array()
+      .default([])
+      .notNull(),
+    /** Retained for broadcasts created with incident-type targeting. */
+    targetIncidentTypeId: uuid('target_incident_type_id').references(
+      () => incidentType.id,
+      { onDelete: 'restrict' },
+    ),
     /** Custom target area (Stretch). */
     targetArea: geometryPolygon('target_area'),
     /** Surveys only; sets the non-respondent window. */
@@ -46,6 +59,9 @@ export const broadcast = pgTable(
   (table) => [
     index('broadcast_created_by_idx').on(table.createdBy),
     index('broadcast_target_area_idx').using('gist', table.targetArea),
+    index('broadcast_target_incident_type_id_idx').on(
+      table.targetIncidentTypeId,
+    ),
   ],
 );
 
@@ -127,6 +143,10 @@ export const broadcastRelations = relations(broadcast, ({ one, many }) => ({
   creator: one(user, {
     fields: [broadcast.createdBy],
     references: [user.id],
+  }),
+  incidentType: one(incidentType, {
+    fields: [broadcast.targetIncidentTypeId],
+    references: [incidentType.id],
   }),
   options: many(broadcastOption),
   deliveries: many(broadcastDelivery),

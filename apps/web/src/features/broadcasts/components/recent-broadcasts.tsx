@@ -1,4 +1,3 @@
-import type { BroadcastSummary, DeliveryStatus } from '@repo/shared';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { ArrowRight, Radio } from 'lucide-react';
@@ -28,22 +27,8 @@ import {
 } from '@/components/ui/item';
 import { Skeleton } from '@/components/ui/skeleton';
 import { formatTimeAgo } from '@/lib/format';
+import { formatDeliverySummary } from '../lib/delivery-summary';
 import { broadcastQueries } from '../queries';
-
-const deliveryLabels: Record<DeliveryStatus, string> = {
-  sent: 'sent',
-  queued: 'queued',
-  failed: 'failed',
-  outside_window: 'outside window',
-};
-
-/** "12 sent · 2 failed": nonzero counts only, or "No recipients". */
-function deliverySummary(deliveries: BroadcastSummary['deliveries']) {
-  const parts = (Object.keys(deliveryLabels) as DeliveryStatus[])
-    .filter((status) => deliveries[status] > 0)
-    .map((status) => `${deliveries[status]} ${deliveryLabels[status]}`);
-  return parts.length ? parts.join(' · ') : 'No recipients';
-}
 
 /** The latest advisories (up to `limit`) with their delivery counts; each opens its page. */
 export function RecentBroadcasts({
@@ -119,7 +104,7 @@ export function RecentBroadcasts({
                       {formatTimeAgo(advisory.sentAt)}
                     </span>
                     <span className="shrink-0 text-xs tabular-nums">
-                      {deliverySummary(advisory.deliveries)}
+                      {formatDeliverySummary(advisory.deliveries)}
                     </span>
                   </ItemDescription>
                 </ItemContent>

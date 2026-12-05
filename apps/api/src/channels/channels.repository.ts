@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { SourceChannel } from '@repo/shared';
-import { and, eq, isNotNull } from 'drizzle-orm';
+import { and, eq, isNotNull, sql } from 'drizzle-orm';
 import type { Database } from '../database/client.js';
 import { DB } from '../database/database.module.js';
 import { advisoryLock } from '../database/transaction.js';
@@ -118,6 +118,7 @@ export class ChannelsRepository {
           eq(residentChannel.channel, channel),
         ),
       )
+      .orderBy(sql`${residentChannel.lastInboundAt} desc nulls last`)
       .limit(1);
     return row?.externalId ?? null;
   }

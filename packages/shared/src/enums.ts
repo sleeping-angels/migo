@@ -9,6 +9,9 @@ export const hazardTypeSchema = z.enum([
 ]);
 export type HazardType = z.infer<typeof hazardTypeSchema>;
 
+export const barangayLandTypeSchema = z.enum(['coastal', 'upland']);
+export type BarangayLandType = z.infer<typeof barangayLandTypeSchema>;
+
 export const sexSchema = z.enum(['male', 'female']);
 export type Sex = z.infer<typeof sexSchema>;
 

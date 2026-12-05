@@ -220,9 +220,9 @@ sequenceDiagram
     D->>B: Delivery counts
 ```
 
-- A Page can message a resident freely only inside Meta's standard window after the resident's last message, tracked by `ResidentChannel.last_inbound_at`. Outside it, only limited message types are allowed.
-- Only residents who have messaged the Page can be reached, so the dashboard shows real delivery counts, not the size of the target.
-- Targets are the whole municipality by default, or barangays and hazards matched against `Barangay.hazards`.
+- Broadcasts create deliveries only for opted-in Messenger identities whose residents have messaged the Page. Map-selected barangays, hazard classifications, and land types narrow this set. Active filters intersect; within the hazard and land-type filters, a barangay may match any selected value. Hazard and land classifications come from the resident's barangay record. The dashboard shows actual delivery outcomes, not target size.
+- A send is allowed only inside Meta's 24-hour standard window after the resident's last message, tracked by `ResidentChannel.last_inbound_at`. Older deliveries are recorded as `outside_window` without contacting Meta; platform rejections are `failed`.
+- Targets are the whole municipality by default, or selected barangays and optional hazard and land-type classifications. The barangay filter, hazard filter, and land-type filter intersect.
 - Messaging needs a Facebook Page (the team's MIGO Page) and Meta App Review for messaging permissions.
 
 ### Sign-in and roles

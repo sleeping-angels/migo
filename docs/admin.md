@@ -30,7 +30,7 @@ All `/dashboard/admin/*` pages are admin-only (`requireRole` on the `admin` layo
 - `PATCH /:id { name?, isActive? }` renames, retires or restores a type; 404 for an unknown ID.
 - `DELETE /:id` deletes a retired type nothing uses, such as a mistaken or test entry; 409 when it's active or in use, 404 for an unknown ID.
 
-Each type carries `inUse`: true when a report has it or a `report_edit` names its ID as the old or new value (those values have no foreign key). The page offers delete only for retired types not in use, so a type residents can still pick is never deleted. The delete locks the row and checks again, so a report filed or a restore at the same moment wins.
+Each type carries `inUse`: true when a report has it, a `report_edit` names its ID as the old or new value (those values have no foreign key), or a broadcast targets it. The page offers delete only for retired types not in use, so a type referenced by a report or broadcast is never deleted. The delete locks the row and checks again, so a report filed, broadcast created or restore at the same moment wins.
 
 Retiring sets `is_active` to false: intake's `GET /intake/incident-types`, chat's "What happened?" choices and the report form list only active types, while past reports keep theirs. Types added here get the fallback icon unless their code is in `lib/incident-types.ts`.
 

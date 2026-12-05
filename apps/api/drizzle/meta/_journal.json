@@ -68,8 +68,22 @@
     {
       "idx": 9,
       "version": "7",
-      "when": 1796294153599,
-      "tag": "0009_victim_removed_at",
+      "when": 1796314894120,
+      "tag": "0009_broadcast_incident_type_target",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796332245380,
+      "tag": "0010_broadcast_barangay_classification_targets",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796337329437,
+      "tag": "0011_victim_removed_at",
       "breakpoints": true
     }
   ]

@@ -41,6 +41,8 @@ await this.channels.send(residentId, 'messenger', text, { reportId });
 
 `send` posts to the resident's identity on that channel and saves an outbound `Message` row. It throws when the resident has never used the channel or the platform refuses, for example outside Meta's 24-hour window.
 
+Broadcasts create a delivery only for an opted-in Messenger identity that has messaged the Page. The selected barangays and hazard narrow that set. A last inbound message older than 24 hours is recorded as `outside_window` without contacting Meta; sends within the window are recorded as `sent` or `failed`.
+
 Pass `choices` to offer answers the resident can tap instead of typing:
 
 ```ts

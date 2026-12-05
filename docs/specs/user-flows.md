@@ -280,7 +280,7 @@ flowchart TD
 flowchart TD
     subgraph RSP["Responder"]
         A(["Draft an advisory<br/>or survey"])
-        B["Pick a target: whole municipality,<br/>or by barangay or hazard"]
+        B["Pick a target: whole municipality,<br/>or by barangay or incident type"]
         C["Send"]
         K(["See delivery counts"])
         V["See survey results and<br/>non-respondents"]:::stretch
@@ -307,7 +307,7 @@ flowchart TD
     classDef stretch stroke-dasharray: 5 5
 ```
 
-Only residents who have messaged the Page can be reached, so delivery counts show real reach, not the size of the target.
+Only residents who have messaged the Page can be reached, so delivery counts show real reach, not the size of the target. An incident-type target matches residents with any non-invalid report of that type.
 
 ### Message a resident directly (Stretch)
 

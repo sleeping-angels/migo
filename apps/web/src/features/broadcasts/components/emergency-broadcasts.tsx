@@ -1,8 +1,14 @@
+import {
+  barangayLandTypeSchema,
+  hazardTypeSchema,
+  type Barangay,
+  type BarangayLandType,
+  type HazardType,
+} from '@repo/shared';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Radio, SearchIcon, Send } from 'lucide-react';
 import { LoadError } from '@/components/load-error';
-import { Map as AppMap } from '@/components/map';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -22,7 +28,9 @@ import {
   Field,
   FieldDescription,
   FieldGroup,
+  FieldLegend,
   FieldLabel,
+  FieldSet,
 } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import {
@@ -38,9 +46,17 @@ import {
 } from '@/components/ui/resizable';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { useIsMobile } from '@/hooks/use-mobile';
+import { BarangayMap, geoQueries } from '@/features/geo';
+import { label } from '@/lib/format';
 import { BroadcastCard } from './broadcast-card';
-import { broadcastQueries } from '../queries';
+import { formatDeliverySummary } from '../lib/delivery-summary';
+import {
+  broadcastQueries,
+  useCreateAdvisoryMutation,
+  useResendAdvisoryMutation,
+} from '../queries';
 
 /** Starting points that fill both the title and the message. */
 const quickTemplates = [
@@ -96,9 +112,45 @@ export function EmergencyBroadcasts() {
 
 /** The new-advisory form: target area, title, message and templates. */
 function ComposeCard() {
-  const [allResidents, setAllResidents] = useState(true);
+  const [selectedIds, setSelectedIds] = useState<string[] | null>(null);
   const [title, setTitle] = useState('');
   const [message, setMessage] = useState('');
+  const [targetHazards, setTargetHazards] = useState<HazardType[]>([]);
+  const [targetLandTypes, setTargetLandTypes] = useState<BarangayLandType[]>(
+    [],
+  );
+  const createAdvisory = useCreateAdvisoryMutation();
+  const {
+    data: barangays,
+    isPending: barangaysPending,
+    isError: barangaysError,
+    refetch: refetchBarangays,
+  } = useQuery(geoQueries.barangays());
+  const targetBarangays = barangays?.filter(
+    (barangay) =>
+      (selectedIds === null || selectedIds.includes(barangay.id)) &&
+      (!targetHazards.length ||
+        targetHazards.some((hazard) => barangay.hazards.includes(hazard))) &&
+      (!targetLandTypes.length ||
+        targetLandTypes.some((landType) =>
+          landType === 'coastal' ? barangay.isCoastal : barangay.isUpland,
+        )),
+  );
+  const allSelected =
+    selectedIds === null ||
+    (barangays !== undefined &&
+      barangays.length > 0 &&
+      selectedIds.length === barangays.length);
+
+  function toggleBarangay(barangay: Barangay) {
+    createAdvisory.reset();
+    setSelectedIds((current) => {
+      const currentIds = current ?? barangays?.map((item) => item.id) ?? [];
+      return currentIds.includes(barangay.id)
+        ? currentIds.filter((id) => id !== barangay.id)
+        : [...currentIds, barangay.id];
+    });
+  }
 
   return (
     <Card className="md:h-full md:min-h-0">
@@ -109,27 +161,110 @@ function ComposeCard() {
         <FieldGroup className="gap-5">
           <Field>
             <FieldLabel>Target</FieldLabel>
-            {/* TODO(#66): pick the target barangays on this map. */}
-            <div className="h-48 overflow-hidden rounded-lg border">
-              <AppMap className="size-full" />
-            </div>
+            {barangaysPending ? (
+              <Skeleton className="h-48" />
+            ) : barangaysError ? (
+              <LoadError
+                what="barangays"
+                onRetry={() => void refetchBarangays()}
+              />
+            ) : (
+              <BarangayMap
+                className="h-48"
+                barangays={barangays}
+                color={(barangay) =>
+                  targetBarangays?.some((item) => item.id === barangay.id)
+                    ? '#f97316'
+                    : '#a3a3a3'
+                }
+                onBarangayClick={toggleBarangay}
+              />
+            )}
             <div className="flex items-center gap-2">
               <Checkbox
                 id="all-residents"
-                checked={allResidents}
-                onCheckedChange={(checked) => setAllResidents(checked)}
+                checked={allSelected}
+                disabled={barangaysPending || barangaysError}
+                onCheckedChange={(checked) => {
+                  createAdvisory.reset();
+                  setSelectedIds(checked === true ? null : []);
+                }}
               />
               <Label htmlFor="all-residents" className="font-normal">
                 Whole municipality
               </Label>
             </div>
+            {!barangaysPending && !barangaysError && (
+              <p
+                aria-live="polite"
+                aria-atomic="true"
+                className="text-xs text-muted-foreground"
+              >
+                {targetBarangays?.length === barangays.length
+                  ? `All ${barangays.length} barangays targeted`
+                  : targetBarangays?.length === 0
+                    ? 'No barangays match these targets'
+                    : `${targetBarangays?.length ?? 0} of ${barangays.length} barangays targeted`}
+              </p>
+            )}
           </Field>
+          <FieldSet className="gap-2">
+            <FieldLegend variant="label">Hazard classification</FieldLegend>
+            <ToggleGroup
+              multiple
+              variant="outline"
+              size="sm"
+              aria-label="Hazard classifications"
+              value={targetHazards}
+              onValueChange={(values) => {
+                createAdvisory.reset();
+                setTargetHazards(hazardTypeSchema.array().parse(values));
+              }}
+            >
+              {hazardTypeSchema.options.map((hazard) => (
+                <ToggleGroupItem key={hazard} value={hazard}>
+                  {label(hazard)}
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+          </FieldSet>
+          <FieldSet className="gap-2">
+            <FieldLegend variant="label">Land type</FieldLegend>
+            <ToggleGroup
+              multiple
+              variant="outline"
+              size="sm"
+              aria-label="Land types"
+              value={targetLandTypes}
+              onValueChange={(values) => {
+                createAdvisory.reset();
+                setTargetLandTypes(
+                  barangayLandTypeSchema.array().parse(values),
+                );
+              }}
+            >
+              {barangayLandTypeSchema.options.map((landType) => (
+                <ToggleGroupItem key={landType} value={landType}>
+                  {label(landType)}
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+          </FieldSet>
+          <FieldDescription>
+            Map selection, hazard classifications, and land types are
+            intersected. Multiple selections within a filter match any selected
+            value. Leave all filters clear to target the municipality.
+          </FieldDescription>
           <Field>
             <FieldLabel htmlFor="broadcast-title">Title</FieldLabel>
             <Input
               id="broadcast-title"
               value={title}
-              onChange={(event) => setTitle(event.target.value)}
+              maxLength={100}
+              onChange={(event) => {
+                createAdvisory.reset();
+                setTitle(event.target.value);
+              }}
               placeholder="e.g. Heavy rainfall warning"
             />
           </Field>
@@ -138,7 +273,11 @@ function ComposeCard() {
             <Textarea
               id="broadcast-message"
               value={message}
-              onChange={(event) => setMessage(event.target.value)}
+              maxLength={2000}
+              onChange={(event) => {
+                createAdvisory.reset();
+                setMessage(event.target.value);
+              }}
               placeholder="e.g. Residents in high-risk zones are advised..."
               className="min-h-28"
             />
@@ -156,6 +295,7 @@ function ComposeCard() {
                   variant="outline"
                   size="xs"
                   onClick={() => {
+                    createAdvisory.reset();
                     setTitle(template.title);
                     setMessage(template.message);
                   }}
@@ -167,13 +307,42 @@ function ComposeCard() {
           </Field>
         </FieldGroup>
       </CardContent>
+      {createAdvisory.data && (
+        <p role="status" className="px-6 text-sm text-muted-foreground">
+          Advisory saved.{' '}
+          {formatDeliverySummary(createAdvisory.data.deliveries)}.
+        </p>
+      )}
+      {createAdvisory.error && (
+        <p role="alert" className="px-6 text-sm text-destructive">
+          Could not send advisory: {createAdvisory.error.message}
+        </p>
+      )}
       <CardFooter className="justify-end gap-2">
         <Button variant="outline" type="button">
           Save as template
         </Button>
-        <Button>
+        <Button
+          type="button"
+          disabled={
+            createAdvisory.isPending ||
+            !title.trim() ||
+            !message.trim() ||
+            (selectedIds !== null && selectedIds.length === 0) ||
+            !targetBarangays?.length
+          }
+          onClick={() =>
+            createAdvisory.mutate({
+              title,
+              message,
+              targetBarangayIds: selectedIds ?? [],
+              targetHazards,
+              targetLandTypes,
+            })
+          }
+        >
           <Send data-icon="inline-start" />
-          Send
+          {createAdvisory.isPending ? 'Sending…' : 'Send'}
         </Button>
       </CardFooter>
     </Card>
@@ -183,6 +352,7 @@ function ComposeCard() {
 /** Recently sent advisories, searchable, scrolling under a fixed header. */
 function SentAdvisories() {
   const [filter, setFilter] = useState('');
+  const resendAdvisory = useResendAdvisoryMutation();
   const { data, isPending, isError, refetch } = useQuery(
     broadcastQueries.recentAdvisories(),
   );
@@ -213,6 +383,18 @@ function SentAdvisories() {
         </InputGroup>
       </div>
 
+      {resendAdvisory.data && (
+        <p role="status" className="text-sm text-muted-foreground">
+          Advisory resent.{' '}
+          {formatDeliverySummary(resendAdvisory.data.deliveries)}.
+        </p>
+      )}
+      {resendAdvisory.error && (
+        <p role="alert" className="text-sm text-destructive">
+          Could not resend advisory: {resendAdvisory.error.message}
+        </p>
+      )}
+
       <div className="flex flex-col gap-3 md:min-h-0 md:flex-1 md:overflow-y-auto">
         {isPending ? (
           <div
@@ -233,9 +415,15 @@ function SentAdvisories() {
               sender={advisory.createdBy.name}
               sentAt={advisory.sentAt}
               message={advisory.messageBody}
+              deliveries={advisory.deliveries}
               onResend={() => {
-                // Send this advisory again.
+                resendAdvisory.reset();
+                resendAdvisory.mutate(advisory.id);
               }}
+              isResending={
+                resendAdvisory.isPending &&
+                resendAdvisory.variables === advisory.id
+              }
             />
           ))
         ) : (

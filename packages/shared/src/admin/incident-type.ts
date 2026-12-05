@@ -9,7 +9,7 @@ export const incidentTypeSchema = z.object({
   /** False once retired: hidden from intake and report forms. */
   isActive: z.boolean(),
   /**
-   * Whether a report has it or a report correction names it. Only retired
+   * Whether a report, correction, or broadcast references it. Only retired
    * types not in use can be deleted.
    */
   inUse: z.boolean(),

@@ -1,5 +1,5 @@
 {
-  "id": "f802df2d-8150-476c-8d39-e8c7ac9fb62e",
+  "id": "df7f72cb-17ce-4b4d-a718-9dd44d4e886f",
   "prevId": "d1a69a90-8a1f-4964-94e9-026a2bd33911",
   "version": "7",
   "dialect": "postgresql",
@@ -703,6 +703,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "target_incident_type_id": {
+          "name": "target_incident_type_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "target_area": {
           "name": "target_area",
           "type": "geometry(Polygon, 4326)",
@@ -759,6 +765,21 @@
           "concurrently": false,
           "method": "gist",
           "with": {}
+        },
+        "broadcast_target_incident_type_id_idx": {
+          "name": "broadcast_target_incident_type_id_idx",
+          "columns": [
+            {
+              "expression": "target_incident_type_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -768,6 +789,19 @@
           "tableTo": "user",
           "columnsFrom": [
             "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "broadcast_target_incident_type_id_incident_type_id_fk": {
+          "name": "broadcast_target_incident_type_id_incident_type_id_fk",
+          "tableFrom": "broadcast",
+          "tableTo": "incident_type",
+          "columnsFrom": [
+            "target_incident_type_id"
           ],
           "columnsTo": [
             "id"
@@ -2034,12 +2068,6 @@
         "medical_condition": {
           "name": "medical_condition",
           "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "removed_at": {
-          "name": "removed_at",
-          "type": "timestamp",
           "primaryKey": false,
           "notNull": false
         }

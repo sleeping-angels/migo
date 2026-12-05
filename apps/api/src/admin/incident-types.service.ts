@@ -42,7 +42,7 @@ export class IncidentTypesService {
     return row;
   }
 
-  /** Deletes a retired type no report or report correction uses. */
+  /** Deletes a retired type no report, correction or broadcast uses. */
   async delete(id: string): Promise<void> {
     const result = await this.repository.deleteIncidentType(id);
     if (result === 'missing') {
@@ -55,7 +55,7 @@ export class IncidentTypesService {
     }
     if (result === 'in_use') {
       throw new ConflictException(
-        'Reports use this incident type; retire it instead',
+        'Reports or broadcasts use this incident type; retire it instead',
       );
     }
   }

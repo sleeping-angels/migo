@@ -1,1 +1,0 @@
-ALTER TABLE "victim" ADD COLUMN "removed_at" timestamp;

@@ -1,5 +1,6 @@
 import {
   anyoneHurtSchema,
+  barangayLandTypeSchema,
   broadcastKindSchema,
   deliveryStatusSchema,
   directionSchema,
@@ -17,6 +18,10 @@ const values = <T extends string>(schema: { options: T[] }) =>
   schema.options as [T, ...T[]];
 
 export const hazardType = pgEnum('hazard_type', values(hazardTypeSchema));
+export const barangayLandType = pgEnum(
+  'barangay_land_type',
+  values(barangayLandTypeSchema),
+);
 export const sex = pgEnum('sex', values(sexSchema));
 export const language = pgEnum('language', values(languageSchema));
 export const sourceChannel = pgEnum(
