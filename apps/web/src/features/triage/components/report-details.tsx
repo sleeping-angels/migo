@@ -1,7 +1,7 @@
 import { formatAgeRange, type ReportDetail } from '@repo/shared';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { MousePointerClick } from 'lucide-react';
+import { MousePointerClick, X } from 'lucide-react';
 import { Fragment } from 'react';
 import { CallButton, ContactNumber } from '@/components/contact-number';
 import { DetailItem } from '@/components/detail-item';
@@ -87,7 +87,13 @@ function QuickViewPanel({
 }
 
 /** The report's ID and when it arrived, with the link to the full report page. */
-function QuickViewHeader({ report }: { report: ReportDetail }) {
+function QuickViewHeader({
+  report,
+  onClose,
+}: {
+  report: ReportDetail;
+  onClose?: () => void;
+}) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
       {/* Type, barangay, severity and status already lead the details pane. */}
@@ -97,19 +103,31 @@ function QuickViewHeader({ report }: { report: ReportDetail }) {
         Received {formatTime(report.createdAt)} via{' '}
         {label(report.sourceChannel)}
       </div>
-      <Button
-        variant="outline"
-        size="sm"
-        nativeButton={false}
-        render={
-          <Link
-            to="/dashboard/incidents/$reportId"
-            params={{ reportId: report.id }}
-          />
-        }
-      >
-        Open full report
-      </Button>
+      <div className="flex items-center gap-1">
+        <Button
+          variant="outline"
+          size="sm"
+          nativeButton={false}
+          render={
+            <Link
+              to="/dashboard/incidents/$reportId"
+              params={{ reportId: report.id }}
+            />
+          }
+        >
+          Open full report
+        </Button>
+        {onClose && (
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Close quick view"
+            onClick={onClose}
+          >
+            <X />
+          </Button>
+        )}
+      </div>
     </div>
   );
 }
@@ -186,7 +204,14 @@ export function SelectReportPrompt() {
 }
 
 /** The quick view: read-only panes for one report; editing arrives with #39. */
-export function ReportDetails({ reportId }: { reportId: string }) {
+export function ReportDetails({
+  reportId,
+  onClose,
+}: {
+  reportId: string;
+  /** Shows a close button in the header when given. */
+  onClose?: () => void;
+}) {
   const { data, isPending, isError, refetch } = useQuery(
     reportQueries.detail(reportId),
   );
@@ -222,7 +247,7 @@ export function ReportDetails({ reportId }: { reportId: string }) {
 
   return (
     <QuickViewPanel
-      header={<QuickViewHeader report={data} />}
+      header={<QuickViewHeader report={data} onClose={onClose} />}
       chat={<ChatPane report={data} messages={data.messages} />}
       details={<ReportFields report={data} />}
     />

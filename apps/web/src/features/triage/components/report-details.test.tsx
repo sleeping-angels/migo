@@ -1,5 +1,5 @@
-import { screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { fireEvent, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
 import { renderWithProviders, respondWith } from '@/testing/render';
 import { ReportDetails } from './report-details';
 
@@ -57,6 +57,16 @@ describe('ReportDetails', () => {
       ),
     ).toBeDefined();
     expect(screen.getByText('Asthma')).toBeDefined();
+  });
+
+  it('offers a close button only when given onClose', async () => {
+    respondWith(200, wire);
+    const onClose = vi.fn();
+    renderWithProviders(<ReportDetails reportId={id} onClose={onClose} />);
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Close quick view' }),
+    );
+    expect(onClose).toHaveBeenCalledOnce();
   });
 
   it('says so when the report does not exist', async () => {

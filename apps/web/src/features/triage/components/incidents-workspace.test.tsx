@@ -1,5 +1,6 @@
-import { screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { useRouterState } from '@tanstack/react-router';
+import { describe, expect, it, vi } from 'vitest';
 import { renderWithProviders, respondWith } from '@/testing/render';
 import { IncidentsWorkspace } from './incidents-workspace';
 
@@ -26,6 +27,22 @@ const item = {
   firstMessage: 'Gataas na baha diri',
   createdAt: at,
   updatedAt: at,
+};
+
+// Shows the current query string, so a test can see what the page wrote to the URL.
+function SearchProbe() {
+  const search = useRouterState({ select: (s) => s.location.searchStr });
+  return <output aria-label="URL search">{search}</output>;
+}
+
+const other = {
+  ...item,
+  id: '1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f',
+  incidentType: { id, code: 'fire', name: 'Fire' },
+  severity: 'critical',
+  barangay: { id, name: 'Baybay Sur' },
+  resident: { id, name: 'Bea' },
+  firstMessage: 'May sunog',
 };
 
 describe('IncidentsWorkspace', () => {
@@ -62,5 +79,95 @@ describe('IncidentsWorkspace', () => {
     expect(
       await screen.findByRole('button', { name: 'Try again' }),
     ).toBeDefined();
+  });
+
+  it('switches to the table through ?view=table', async () => {
+    respondWith(200, [item]);
+    renderWithProviders(
+      <>
+        <IncidentsWorkspace />
+        <SearchProbe />
+      </>,
+      { path: '/dashboard/incidents' },
+    );
+    fireEvent.click(await screen.findByRole('tab', { name: 'Table' }));
+    await waitFor(() =>
+      expect(screen.getByLabelText('URL search').textContent).toBe(
+        '?view=table',
+      ),
+    );
+  });
+
+  it('lists reports as table rows that the search filters', async () => {
+    respondWith(200, [item, other]);
+    renderWithProviders(<IncidentsWorkspace view="table" />, {
+      path: '/dashboard/incidents',
+    });
+    expect(await screen.findByRole('table')).toBeDefined();
+    expect(screen.getByText('Gataas na baha diri')).toBeDefined();
+    expect(screen.getByText('May sunog')).toBeDefined();
+    // On desktop the type opens the quick view, not the full page.
+    expect(
+      screen.getByRole('link', { name: /Flood/ }).getAttribute('href'),
+    ).toBe(`/dashboard/incidents?report=${id}`);
+
+    fireEvent.change(screen.getByLabelText('Search incidents'), {
+      target: { value: 'sunog' },
+    });
+    expect(screen.queryByText('Gataas na baha diri')).toBeNull();
+    expect(screen.getByText('May sunog')).toBeDefined();
+  });
+
+  it('orders table rows by ?sort and ?dir', async () => {
+    respondWith(200, [item, other]);
+    renderWithProviders(
+      <IncidentsWorkspace view="table" sort="severity" dir="asc" />,
+      { path: '/dashboard/incidents' },
+    );
+    await screen.findByRole('table');
+    // Moderate ranks below critical, so it comes first ascending.
+    const rows = screen.getAllByRole('row').slice(1);
+    expect(rows[0]?.textContent).toContain('Flood');
+    expect(rows[1]?.textContent).toContain('Fire');
+  });
+
+  it('opens the quick view when a table row is clicked', async () => {
+    respondWith(200, [item]);
+    renderWithProviders(
+      <>
+        <IncidentsWorkspace view="table" />
+        <SearchProbe />
+      </>,
+      { path: '/dashboard/incidents' },
+    );
+    fireEvent.click(await screen.findByText('Gataas na baha diri'));
+    await waitFor(() =>
+      expect(screen.getByLabelText('URL search').textContent).toBe(
+        `?report=${id}`,
+      ),
+    );
+  });
+
+  it('shows the table alone until a report is picked, then the sheet', async () => {
+    respondWith(200, [item]);
+    const { unmount } = renderWithProviders(
+      <IncidentsWorkspace view="table" />,
+      { path: '/dashboard/incidents' },
+    );
+    await screen.findByRole('table');
+    expect(screen.queryByRole('region', { name: 'Details' })).toBeNull();
+    unmount();
+
+    // A fresh response per request: the list and the quick view both fetch.
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(new Response(JSON.stringify([item])))),
+    );
+    renderWithProviders(<IncidentsWorkspace view="table" selectedId={id} />, {
+      path: '/dashboard/incidents',
+    });
+    await screen.findByRole('table');
+    expect(screen.getByRole('dialog', { name: 'Quick view' })).toBeDefined();
+    expect(screen.getByRole('region', { name: 'Details' })).toBeDefined();
   });
 });
