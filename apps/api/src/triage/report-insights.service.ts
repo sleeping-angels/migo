@@ -184,7 +184,15 @@ export class ReportInsightsService {
       const entry = reports.get(change.reportId) ?? {
         createdAt: change.reportCreatedAt,
       };
-      if (change.status === 'validated') entry.validated ??= change.changedAt;
+      // A move back is an undo, so the step it reversed no longer counts.
+      if (change.status === 'pending') {
+        delete entry.validated;
+        delete entry.dispatched;
+      }
+      if (change.status === 'validated') {
+        delete entry.dispatched;
+        entry.validated ??= change.changedAt;
+      }
       if (change.status === 'dispatched') entry.dispatched ??= change.changedAt;
       reports.set(change.reportId, entry);
     }

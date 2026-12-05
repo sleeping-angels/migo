@@ -195,6 +195,23 @@ describe('IncidentsWorkspace', () => {
     expect(within(dispatched).getByText('1')).toBeDefined();
   });
 
+  it('lets cards drag unless their report is closed or invalid', async () => {
+    respondWith(200, [item, { ...other, status: 'closed' }]);
+    renderWithProviders(<IncidentsWorkspace view="board" />, {
+      path: '/dashboard/incidents',
+    });
+    const pending = await screen.findByRole('region', {
+      name: 'Pending reports',
+    });
+    const closed = screen.getByRole('region', { name: 'Closed reports' });
+    const card = within(pending).getByRole('link');
+    expect(card.getAttribute('aria-roledescription')).toBe('draggable card');
+    expect(card.getAttribute('aria-disabled')).toBe('false');
+    expect(within(closed).getByRole('link').getAttribute('aria-disabled')).toBe(
+      'true',
+    );
+  });
+
   it('shows the table alone until a report is picked, then the pane', async () => {
     respondWith(200, [item]);
     const { unmount } = renderWithProviders(

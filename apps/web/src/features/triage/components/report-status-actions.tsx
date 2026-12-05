@@ -1,6 +1,5 @@
 import { REPORT_STATUS_TRANSITIONS, type ReportStatus } from '@repo/shared';
 import { useState } from 'react';
-import { toast } from 'sonner';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -13,8 +12,7 @@ import {
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
-import { ApiError } from '@/lib/api';
-import { useChangeStatusMutation } from '../mutations';
+import { useMoveStatus } from '../hooks/use-move-status';
 
 /** The button for moving a report to each status. */
 const ACTION_LABELS: Record<ReportStatus, string> = {
@@ -38,7 +36,7 @@ const CONFIRMS: Partial<
   invalid: {
     title: 'Mark this report invalid?',
     description:
-      "Use this for a false alarm or a duplicate. The report is kept for the record but retired, and this can't be undone.",
+      'Use this for a false alarm or a duplicate. The report is kept for the record but retired; you can undo it for a few seconds after.',
   },
 };
 
@@ -50,18 +48,9 @@ export function ReportStatusActions({
   reportId: string;
   status: ReportStatus;
 }) {
-  const { mutate, isPending } = useChangeStatusMutation(reportId);
-  const change = (to: ReportStatus) =>
-    mutate(to, {
-      onSuccess: () => toast.success(`Report marked ${to}.`),
-      onError: (error) =>
-        toast.error(
-          // 409: someone else moved it first; the refetch shows where it is now.
-          error instanceof ApiError && error.status === 409
-            ? 'This report changed status already. Check its status and try again.'
-            : "Couldn't change the status. Try again.",
-        ),
-    });
+  const { move, isPending } = useMoveStatus();
+  // Saves the move, then offers Undo in the toast.
+  const change = (to: ReportStatus) => move(reportId, status, to);
 
   return REPORT_STATUS_TRANSITIONS[status].map((to) => {
     // Invalid steps aside from the lifecycle, so it's the quieter button.

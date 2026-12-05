@@ -12,6 +12,7 @@ import {
 import {
   and,
   count,
+  desc,
   eq,
   gt,
   gte,
@@ -351,6 +352,36 @@ export class TriageRepository {
     await tx
       .insert(reportEdit)
       .values(edits.map((e) => ({ ...e, reportId, responderId })));
+  }
+
+  /**
+   * The report's latest edit, and whether it's younger than `seconds` by the
+   * database's clock, the same clock that stamped it.
+   */
+  async findLatestEdit(
+    reportId: string,
+    seconds: number,
+    tx: Executor,
+  ): Promise<{
+    field: string;
+    responderId: string;
+    oldValue: unknown;
+    newValue: unknown;
+    recent: boolean;
+  } | null> {
+    const [row] = await tx
+      .select({
+        field: reportEdit.field,
+        responderId: reportEdit.responderId,
+        oldValue: reportEdit.oldValue,
+        newValue: reportEdit.newValue,
+        recent: sql<boolean>`${reportEdit.editedAt} > now() - make_interval(secs => ${seconds})`,
+      })
+      .from(reportEdit)
+      .where(eq(reportEdit.reportId, reportId))
+      .orderBy(desc(reportEdit.editedAt))
+      .limit(1);
+    return row ?? null;
   }
 
   /** Report counts per status and severity, for reports in the given statuses. */
