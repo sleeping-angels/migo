@@ -1,7 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { IncidentsWorkspace, parseIncidentsSearch } from '@/features/triage';
 
-// /dashboard/incidents: the reports as a feed or a table, plus the feed's quick view.
+// /dashboard/incidents: the reports as a feed or a table, with the selected report's quick view.
 export const Route = createFileRoute('/dashboard/_app/incidents/')({
   // ?view, ?sort and ?dir pick the view and order; ?report picks the quick view's report.
   validateSearch: parseIncidentsSearch,

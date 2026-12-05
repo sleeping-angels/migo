@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { useRouterState } from '@tanstack/react-router';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { renderWithProviders, respondWith } from '@/testing/render';
 import { IncidentsWorkspace } from './incidents-workspace';
 
@@ -106,9 +106,10 @@ describe('IncidentsWorkspace', () => {
     expect(await screen.findByRole('table')).toBeDefined();
     expect(screen.getByText('Gataas na baha diri')).toBeDefined();
     expect(screen.getByText('May sunog')).toBeDefined();
+    // On desktop the type opens the quick view, not the full page.
     expect(
       screen.getByRole('link', { name: /Flood/ }).getAttribute('href'),
-    ).toBe(`/dashboard/incidents/${id}`);
+    ).toBe(`/dashboard/incidents?report=${id}`);
 
     fireEvent.change(screen.getByLabelText('Search incidents'), {
       target: { value: 'sunog' },
@@ -128,5 +129,44 @@ describe('IncidentsWorkspace', () => {
     const rows = screen.getAllByRole('row').slice(1);
     expect(rows[0]?.textContent).toContain('Flood');
     expect(rows[1]?.textContent).toContain('Fire');
+  });
+
+  it('opens the quick view beside the table when a row is clicked', async () => {
+    respondWith(200, [item]);
+    renderWithProviders(
+      <>
+        <IncidentsWorkspace view="table" />
+        <SearchProbe />
+      </>,
+      { path: '/dashboard/incidents' },
+    );
+    fireEvent.click(await screen.findByText('Gataas na baha diri'));
+    await waitFor(() =>
+      expect(screen.getByLabelText('URL search').textContent).toBe(
+        `?report=${id}`,
+      ),
+    );
+  });
+
+  it('shows the table alone until a report is picked, then the pane', async () => {
+    respondWith(200, [item]);
+    const { unmount } = renderWithProviders(
+      <IncidentsWorkspace view="table" />,
+      { path: '/dashboard/incidents' },
+    );
+    await screen.findByRole('table');
+    expect(screen.queryByRole('region', { name: 'Details' })).toBeNull();
+    unmount();
+
+    // A fresh response per request: the list and the quick view both fetch.
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(new Response(JSON.stringify([item])))),
+    );
+    renderWithProviders(<IncidentsWorkspace view="table" selectedId={id} />, {
+      path: '/dashboard/incidents',
+    });
+    await screen.findByRole('table');
+    expect(screen.getByRole('region', { name: 'Details' })).toBeDefined();
   });
 });

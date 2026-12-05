@@ -1,4 +1,5 @@
 import type { ReportFeedItem } from '@repo/shared';
+import { useMemo } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import {
   useTable,
@@ -13,6 +14,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { features, type DataTableFeatures } from '@/lib/data-table-features';
 import { useNow } from '../hooks/use-now';
 import type { ReportSort, SortDir } from '../lib/incidents-search';
@@ -26,12 +28,16 @@ export function ReportTable({
   reports,
   sort,
   dir,
+  selectedId,
 }: {
   reports: ReportFeedItem[];
   sort: ReportSort;
   dir: SortDir;
+  selectedId?: string;
 }) {
   const navigate = useNavigate();
+  const isMobile = useIsMobile();
+  const columns = useMemo(() => reportColumns(isMobile), [isMobile]);
   // Rerender every minute so "New" and "5 minutes ago" stay true.
   useNow();
   const sorting: SortingState = [{ id: sort, desc: dir === 'desc' }];
@@ -50,7 +56,7 @@ export function ReportTable({
   }
 
   const table = useTable<DataTableFeatures, ReportFeedItem>({
-    columns: reportColumns,
+    columns,
     data: reports,
     features,
     manualSorting: true,
@@ -79,12 +85,25 @@ export function ReportTable({
           <TableRow
             key={row.id}
             className="cursor-pointer"
+            data-state={row.original.id === selectedId ? 'selected' : undefined}
+            aria-current={row.original.id === selectedId ? 'true' : undefined}
             onClick={(event) => {
               // Links inside the row (type, resident) navigate on their own.
               if ((event.target as HTMLElement).closest('a')) return;
+              // A phone has no room for the pane, so it opens the full page.
+              if (isMobile) {
+                void navigate({
+                  to: '/dashboard/incidents/$reportId',
+                  params: { reportId: row.original.id },
+                });
+                return;
+              }
               void navigate({
-                to: '/dashboard/incidents/$reportId',
-                params: { reportId: row.original.id },
+                to: '.',
+                search: (prev: Record<string, unknown>) => ({
+                  ...prev,
+                  report: row.original.id,
+                }),
               });
             }}
           >
