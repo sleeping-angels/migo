@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { ResidentUpdate } from '@repo/shared';
+import { residentEditValueSchema, type ResidentUpdate } from '@repo/shared';
 import { asc, countDistinct, desc, eq, max } from 'drizzle-orm';
 import type { Database } from '../database/client.js';
 import { DB } from '../database/database.module.js';
@@ -24,6 +24,11 @@ const listColumns = {
   languagePreference: resident.languagePreference,
   lastMessaged: max(residentChannel.lastInboundAt),
 };
+
+/** jsonb is unchecked; a value of the wrong shape becomes null instead of a 500. */
+function checkValue(value: unknown) {
+  return residentEditValueSchema.safeParse(value).data ?? null;
+}
 
 @Injectable()
 export class ResidentsRepository {
@@ -98,8 +103,9 @@ export class ResidentsRepository {
   }
 
   /** A resident's edits, newest first, with the responder's name. */
-  findEdits(id: string) {
-    return this.db
+  /** A resident's edits, newest first, with the responder's name. */
+  async findEdits(id: string) {
+    const rows = await this.db
       .select({
         id: residentEdit.id,
         responder: { id: user.id, name: user.name },
@@ -112,5 +118,10 @@ export class ResidentsRepository {
       .innerJoin(user, eq(user.id, residentEdit.responderId))
       .where(eq(residentEdit.residentId, id))
       .orderBy(desc(residentEdit.editedAt));
+    return rows.map((row) => ({
+      ...row,
+      oldValue: checkValue(row.oldValue),
+      newValue: checkValue(row.newValue),
+    }));
   }
 }

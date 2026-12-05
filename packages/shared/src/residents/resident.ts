@@ -36,5 +36,21 @@ export const residentUpdateSchema = z.object({
   broadcastsOptIn: z.boolean(),
 });
 
+export const residentEditValueSchema = z
+  .union([z.string(), z.number(), z.boolean()])
+  .nullable();
+
+/** One changed field of a resident's profile, with who changed it and when. */
+export const residentEditSchema = z.object({
+  id: z.uuid(),
+  responder: z.object({ id: z.string(), name: z.string() }),
+  /** A `residentUpdateSchema` key; a string so old rows survive a rename. */
+  field: z.string(),
+  oldValue: residentEditValueSchema,
+  newValue: residentEditValueSchema,
+  editedAt: stringToDate,
+});
+
+export type ResidentEdit = z.output<typeof residentEditSchema>;
 export type ResidentUpdate = z.infer<typeof residentUpdateSchema>;
 export type ResidentProfile = z.infer<typeof residentProfileSchema>;
