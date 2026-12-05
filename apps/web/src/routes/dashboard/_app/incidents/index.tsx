@@ -1,13 +1,12 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { IncidentsWorkspace } from '@/features/triage';
+import { IncidentsWorkspace, parseIncidentsSearch } from '@/features/triage';
 
 // /dashboard/incidents: the feed, with the selected report's quick view beside it.
 export const Route = createFileRoute('/dashboard/_app/incidents/')({
-  // ?report=<id> picks the quick view's report without leaving this route.
-  validateSearch: (search): { report?: string } => ({
-    report: typeof search.report === 'string' ? search.report : undefined,
-  }),
+  // ?sort and ?dir pick the order; ?report picks the quick view's report.
+  validateSearch: parseIncidentsSearch,
   component: function IncidentsPage() {
-    return <IncidentsWorkspace selectedId={Route.useSearch().report} />;
+    const { report, sort, dir } = Route.useSearch();
+    return <IncidentsWorkspace selectedId={report} sort={sort} dir={dir} />;
   },
 });

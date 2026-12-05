@@ -1,6 +1,7 @@
 export { reportQueries } from './queries';
 export { IncidentDetail } from './components/incident-detail';
 export { IncidentsWorkspace } from './components/incidents-workspace';
+export { parseIncidentsSearch } from './lib/incidents-search';
 export { ReportTrends } from './components/report-trends';
 export { ReportQueue } from './components/report-queue';
 export { ReportStats } from './components/report-stats';

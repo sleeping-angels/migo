@@ -1,8 +1,9 @@
 import type { ReportFeedItem } from '@repo/shared';
 import { useQuery } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
+import { Link, useNavigate } from '@tanstack/react-router';
 import { ArrowDownUp, SearchIcon } from 'lucide-react';
-import { useState } from 'react';
+import { cn } from 'cn';
+import { useState, type ReactNode } from 'react';
 import { IncidentTypeLabel } from '@/components/incident-type-label';
 import { LoadError } from '@/components/load-error';
 import { ResidentLabel } from '@/components/resident-label';
@@ -12,6 +13,13 @@ import { SeverityBadge, StatusBadge } from '@/components/report-badges';
 import { ReportDetails, SelectReportPrompt } from './report-details';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import {
   InputGroup,
   InputGroupAddon,
@@ -27,19 +35,60 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { formatLocation, formatTimeAgo, label } from '@/lib/format';
 import { useNow } from '../hooks/use-now';
+import type {
+  IncidentsSearch,
+  ReportSort,
+  SortDir,
+} from '../lib/incidents-search';
 import { isNewReport } from '../lib/is-new-report';
+import { matchesSearch } from '../lib/match-report';
+import { sortReports } from '../lib/sort-reports';
 import { reportQueries } from '../queries';
 
+/** Sort menu choices: a field and a direction, as `?sort=` and `?dir=` hold them. */
+const SORT_OPTIONS: { label: string; sort: ReportSort; dir: SortDir }[] = [
+  { label: 'Newest', sort: 'received', dir: 'desc' },
+  { label: 'Oldest', sort: 'received', dir: 'asc' },
+  { label: 'Most severe', sort: 'severity', dir: 'desc' },
+  { label: 'Least severe', sort: 'severity', dir: 'asc' },
+  { label: 'Type A–Z', sort: 'type', dir: 'asc' },
+  { label: 'Type Z–A', sort: 'type', dir: 'desc' },
+];
+
 /**
- * `/dashboard/incidents`: the incident feed. The report list stays on the
- * left; the quick view of `selectedId` (from `?report=`) sits beside it.
+ * `/dashboard/incidents`: the incident feed, sorted by `?sort=` and `?dir=`.
+ * The report list stays on the left; the quick view of `selectedId` (from
+ * `?report=`) sits beside it.
  */
-export function IncidentsWorkspace({ selectedId }: { selectedId?: string }) {
+export function IncidentsWorkspace({
+  selectedId,
+  sort = 'received',
+  dir = 'desc',
+}: {
+  selectedId?: string;
+  sort?: ReportSort;
+  dir?: SortDir;
+}) {
   const [search, setSearch] = useState('');
   const isMobile = useIsMobile();
+  const navigate = useNavigate();
+  const sortLabel = SORT_OPTIONS.find(
+    (option) => option.sort === sort && option.dir === dir,
+  )?.label;
+
+  // Changes some search params and keeps the rest.
+  function setSearchParams(params: IncidentsSearch) {
+    void navigate({
+      to: '.',
+      search: (prev: Record<string, unknown>) => ({ ...prev, ...params }),
+    });
+  }
+
   const list = (
     <section aria-label="Reports" className="h-full overflow-y-auto">
-      <ReportList search={search} />
+      <Reports search={search} sort={sort} dir={dir}>
+        {(reports) => <ReportList reports={reports} selectedId={selectedId} />}
+      </Reports>
     </section>
   );
   const quickView = selectedId ? (
@@ -75,10 +124,27 @@ export function IncidentsWorkspace({ selectedId }: { selectedId?: string }) {
             onChange={(event) => setSearch(event.target.value)}
           />
         </InputGroup>
-        {/* TODO(#40): sorting. */}
-        <Button variant="outline" disabled>
-          <ArrowDownUp /> Sort
-        </Button>
+        <DropdownMenu>
+          <DropdownMenuTrigger render={<Button variant="outline" />}>
+            <ArrowDownUp /> Sort: {sortLabel}
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start">
+            <DropdownMenuRadioGroup
+              value={sortLabel}
+              onValueChange={(value) => {
+                const option = SORT_OPTIONS.find((o) => o.label === value);
+                if (option)
+                  setSearchParams({ sort: option.sort, dir: option.dir });
+              }}
+            >
+              {SORT_OPTIONS.map((option) => (
+                <DropdownMenuRadioItem key={option.label} value={option.label}>
+                  {option.label}
+                </DropdownMenuRadioItem>
+              ))}
+            </DropdownMenuRadioGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
         <LiveStatus className="ml-auto" />
       </div>
       <div className="min-h-0 flex-1 overflow-hidden rounded-xl border bg-card">
@@ -103,24 +169,22 @@ export function IncidentsWorkspace({ selectedId }: { selectedId?: string }) {
   );
 }
 
-/** True when the report's type, message, place or reporter contains `search`. */
-function matches(report: ReportFeedItem, search: string) {
-  const needle = search.trim().toLowerCase();
-  if (!needle) return true;
-  return [
-    report.incidentType?.name,
-    report.firstMessage,
-    report.barangay?.name,
-    report.locationText,
-    report.resident?.name,
-  ].some((field) => field?.toLowerCase().includes(needle));
-}
-
-/** The feed; each item opens its report's quick view beside the list. */
-function ReportList({ search }: { search: string }) {
+/**
+ * Loads the reports, then searches and sorts them for `children` to draw.
+ * Loading, error and empty states are the same for every view.
+ */
+function Reports({
+  search,
+  sort,
+  dir,
+  children,
+}: {
+  search: string;
+  sort: ReportSort;
+  dir: SortDir;
+  children: (reports: ReportFeedItem[]) => ReactNode;
+}) {
   const { data, isPending, isError, refetch } = useQuery(reportQueries.feed());
-  // Rerender every minute so "New" and "5 minutes ago" stay true.
-  const now = useNow();
 
   if (isPending) {
     return (
@@ -143,7 +207,7 @@ function ReportList({ search }: { search: string }) {
     );
   }
 
-  const shown = data.filter((report) => matches(report, search));
+  const shown = data.filter((report) => matchesSearch(report, search));
 
   if (!shown.length) {
     return (
@@ -153,11 +217,29 @@ function ReportList({ search }: { search: string }) {
     );
   }
 
+  return children(sortReports(shown, sort, dir));
+}
+
+/** The feed; each item opens its report's quick view beside the list. */
+function ReportList({
+  reports,
+  selectedId,
+}: {
+  reports: ReportFeedItem[];
+  selectedId?: string;
+}) {
+  // Rerender every minute so "New" and "5 minutes ago" stay true.
+  const now = useNow();
+
   return (
     <ul className="divide-y">
-      {shown.map((report) => (
+      {reports.map((report) => (
         <li key={report.id}>
-          <ReportItem report={report} now={now} />
+          <ReportItem
+            report={report}
+            now={now}
+            selected={report.id === selectedId}
+          />
         </li>
       ))}
     </ul>
@@ -171,17 +253,30 @@ function victimsText(count: number) {
 }
 
 /** One feed item: type and badges, the first message, then place, reporter and time. */
-function ReportItem({ report, now }: { report: ReportFeedItem; now: Date }) {
+function ReportItem({
+  report,
+  now,
+  selected,
+}: {
+  report: ReportFeedItem;
+  now: Date;
+  selected: boolean;
+}) {
   const location = formatLocation(report.locationText, report.barangay?.name);
 
   return (
     <Link
       to="/dashboard/incidents"
-      search={{ report: report.id }}
-      className="flex flex-col gap-2 p-4 transition-colors hover:bg-muted/50"
-      // Every item shares the path, so only the matching ?report= marks it active.
-      activeOptions={{ exact: true, includeSearch: true }}
-      activeProps={{ className: 'bg-muted', 'aria-current': 'page' }}
+      // Keeps ?view and ?sort; only the report changes.
+      search={(prev: Record<string, unknown>) => ({
+        ...prev,
+        report: report.id,
+      })}
+      className={cn(
+        'flex flex-col gap-2 p-4 transition-colors hover:bg-muted/50',
+        selected && 'bg-muted',
+      )}
+      aria-current={selected ? 'page' : undefined}
     >
       <div className="flex items-start justify-between gap-2">
         <h3 className="font-semibold">
