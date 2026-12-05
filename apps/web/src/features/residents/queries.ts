@@ -1,4 +1,8 @@
-import { residentListSchema, residentProfileSchema } from '@repo/shared';
+import {
+  residentEditSchema,
+  residentListSchema,
+  residentProfileSchema,
+} from '@repo/shared';
 import { queryOptions } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 
@@ -23,6 +27,15 @@ export const residentQueries = {
           signal,
           // 400 is a malformed ID, which can't match any resident either.
           missing: [400, 404],
+        }),
+    }),
+  /** A resident's profile edits, newest first. */
+  edits: (id: string) =>
+    queryOptions({
+      queryKey: [...residentQueries.all(), 'edits', id],
+      queryFn: ({ signal }) =>
+        api.get(`/residents/${id}/edits`, residentEditSchema.array(), {
+          signal,
         }),
     }),
 };

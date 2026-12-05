@@ -19,8 +19,9 @@ import { residentQueries } from '../queries';
 import { getRouteApi, Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { Pencil } from 'lucide-react';
+import { Pencil, History } from 'lucide-react';
 import { EditResidentDialog } from './edit-resident-dialog';
+import { ResidentEditHistoryDialog } from './resident-edit-history-dialog';
 
 const route = getRouteApi('/dashboard/_app/residents/$residentId');
 
@@ -30,6 +31,7 @@ export function ResidentProfilePage() {
     residentQueries.detail(residentId),
   );
   const [editing, setEditing] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
   if (isPending) return <Skeleton className="h-64 w-full" />;
   if (isError) {
     return <LoadError what="this resident" onRetry={() => void refetch()} />;
@@ -37,7 +39,6 @@ export function ResidentProfilePage() {
   if (!data) return <p>Resident not found.</p>;
   const home = data.locationText;
   const name = data.name ?? 'Unnamed resident';
-
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-4">
@@ -54,8 +55,11 @@ export function ResidentProfilePage() {
             </BreadcrumbItem>
           </BreadcrumbList>
         </Breadcrumb>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h1 className="text-xl font-semibold">{name}</h1>
+        <div className="flex gap-2">
+          <Button variant="outline" onClick={() => setHistoryOpen(true)}>
+            <History data-icon="inline-start" />
+            History
+          </Button>
           <Button variant="outline" onClick={() => setEditing(true)}>
             <Pencil data-icon="inline-start" />
             Edit profile
@@ -103,6 +107,11 @@ export function ResidentProfilePage() {
         resident={data}
         open={editing}
         onOpenChange={setEditing}
+      />
+      <ResidentEditHistoryDialog
+        residentId={data.id}
+        open={historyOpen}
+        onOpenChange={setHistoryOpen}
       />
     </div>
   );
