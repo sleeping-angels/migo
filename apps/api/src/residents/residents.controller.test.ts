@@ -1,6 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import { APP_INTERCEPTOR, APP_PIPE } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
+import { AuthModule } from '@thallesp/nestjs-better-auth';
 import { ZodSerializerInterceptor, ZodValidationPipe } from 'nestjs-zod';
 import request from 'supertest';
 import {
@@ -12,11 +13,10 @@ import {
   it,
   vi,
 } from 'vitest';
+import { createTestAuth } from '../testing/auth.js';
 import { ResidentsController } from './residents.controller.js';
 import { ResidentsRepository } from './residents.repository.js';
 import { ResidentsService } from './residents.service.js';
-import { changedFields } from './resident-edits.js';
-import type { ResidentUpdate } from '@repo/shared';
 
 vi.mock('../config/env.js', () => ({ env: {} }));
 
@@ -39,14 +39,12 @@ const unnamed = {
   barangay: null,
   lastMessaged: null,
 };
-
 const profile = {
   ...listed,
   age: 34,
   sex: 'male',
   locationText: 'Near the plaza',
 };
-
 const update = {
   name: 'John Doe',
   contactNumber: '09099923581',
@@ -58,15 +56,20 @@ const update = {
 };
 
 describe('/residents', () => {
+  const { auth, signUp } = createTestAuth();
   const repository = {
     findAll: vi.fn(),
     findProfile: vi.fn(),
     update: vi.fn(),
+    findEdits: vi.fn(),
   };
   let app: INestApplication;
+  let cookie: string;
+  let userId: string;
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
+      imports: [AuthModule.forRoot({ auth })],
       controllers: [ResidentsController],
       providers: [
         ResidentsService,
@@ -77,15 +80,26 @@ describe('/residents', () => {
     }).compile();
     app = moduleRef.createNestApplication();
     await app.init();
+    ({ cookie, userId } = await signUp('responder@example.com'));
   });
 
   afterAll(async () => {
     await app.close();
   });
 
+  beforeEach(() => {
+    Object.values(repository).forEach((fn) => fn.mockReset());
+  });
+
+  const server = () => app.getHttpServer();
+  const get = (path: string) =>
+    request(server()).get(path).set('Cookie', cookie);
+  const put = (path: string, body: object = update) =>
+    request(server()).put(path).set('Cookie', cookie).send(body);
+
   it('lists residents with dates as ISO strings and missing details as null', async () => {
     repository.findAll.mockResolvedValue([listed, unnamed]);
-    const res = await request(app.getHttpServer()).get('/residents');
+    const res = await get('/residents');
     expect(res.status).toBe(200);
     expect(res.body).toEqual([
       { ...listed, lastMessaged: '2026-11-20T08:00:00.000Z' },
@@ -94,13 +108,8 @@ describe('/residents', () => {
   });
 
   it('returns a profile', async () => {
-    repository.findProfile.mockResolvedValue({
-      ...listed,
-      age: 34,
-      sex: 'male',
-      locationText: 'Near the plaza',
-    });
-    const res = await request(app.getHttpServer()).get(`/residents/${id}`);
+    repository.findProfile.mockResolvedValue(profile);
+    const res = await get(`/residents/${id}`);
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({
       id,
@@ -111,41 +120,26 @@ describe('/residents', () => {
 
   it('returns 404 for an unknown resident', async () => {
     repository.findProfile.mockResolvedValue(null);
-    const res = await request(app.getHttpServer()).get(`/residents/${id}`);
-    expect(res.status).toBe(404);
+    expect((await get(`/residents/${id}`)).status).toBe(404);
   });
 
   it('returns 400 for a malformed ID', async () => {
-    const res = await request(app.getHttpServer()).get('/residents/not-a-uuid');
-    expect(res.status).toBe(400);
+    expect((await get('/residents/not-a-uuid')).status).toBe(400);
   });
-  //PUT operations
+
   describe('PUT /residents/:id', () => {
-    const put = (path: string, body: object = update) =>
-      request(app.getHttpServer()).put(path).send(body);
-
-    beforeEach(() => {
-      repository.update.mockReset();
-      repository.findProfile.mockReset();
-    });
-
-    it('updates a resident and returns the saved profile', async () => {
+    it('updates a resident as the signed-in responder and returns the saved profile', async () => {
       repository.update.mockResolvedValue({ id });
       repository.findProfile.mockResolvedValue({
         ...profile,
         name: 'Juan Dela Cruz',
       });
-      const res = await put(`/residents/${id}`, {
-        ...update,
-        name: 'Juan Dela Cruz',
-      });
+      const body = { ...update, name: 'Juan Dela Cruz' };
+      const res = await put(`/residents/${id}`, body);
       expect(res.status).toBe(200);
       expect(res.body).toMatchObject({ id, name: 'Juan Dela Cruz', age: 34 });
       expect(res.body.lastMessaged).toBe('2026-11-20T08:00:00.000Z');
-      expect(repository.update).toHaveBeenCalledWith(id, {
-        ...update,
-        name: 'Juan Dela Cruz',
-      });
+      expect(repository.update).toHaveBeenCalledWith(id, body, userId);
     });
 
     it('normalizes the contact number and trims text before saving', async () => {
@@ -162,6 +156,7 @@ describe('/residents', () => {
           name: 'John Doe',
           contactNumber: '09099923581',
         }),
+        userId,
       );
     });
 
@@ -183,7 +178,7 @@ describe('/residents', () => {
       };
       const res = await put(`/residents/${id}`, body);
       expect(res.status).toBe(200);
-      expect(repository.update).toHaveBeenCalledWith(id, body);
+      expect(repository.update).toHaveBeenCalledWith(id, body, userId);
     });
 
     it('returns 404 for an unknown resident', async () => {
@@ -221,32 +216,47 @@ describe('/residents', () => {
       expect(res.status).toBe(400);
       expect(repository.update).not.toHaveBeenCalled();
     });
-  });
-});
 
-const base: ResidentUpdate = {
-  name: 'John Doe',
-  contactNumber: '09099923581',
-  age: 34,
-  sex: 'male',
-  locationText: null,
-  languagePreference: 'tgl',
-  broadcastsOptIn: true,
-};
-
-describe('changedFields', () => {
-  it('is empty when nothing changed', () => {
-    expect(changedFields(base, { ...base })).toEqual([]);
+    it('rejects requests without a session', async () => {
+      const res = await request(server()).put(`/residents/${id}`).send(update);
+      expect(res.status).toBe(401);
+      expect(repository.update).not.toHaveBeenCalled();
+    });
   });
 
-  it('lists each changed field, including ones cleared to null', () => {
-    expect(
-      changedFields(base, {
-        ...base,
-        name: null,
-        age: 35,
-        broadcastsOptIn: false,
-      }),
-    ).toEqual(['name', 'age', 'broadcastsOptIn']);
+  describe('GET /residents/:id/edits', () => {
+    it("lists a resident's edits, newest first, with ISO dates", async () => {
+      const edit = {
+        id,
+        responder: { id: 'u1', name: 'Ana Responder' },
+        field: 'name',
+        oldValue: 'John',
+        newValue: 'Juan',
+        editedAt: new Date('2026-12-02T08:00:00.000Z'),
+      };
+      repository.findProfile.mockResolvedValue(profile);
+      repository.findEdits.mockResolvedValue([edit]);
+      const res = await get(`/residents/${id}/edits`);
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual([
+        { ...edit, editedAt: '2026-12-02T08:00:00.000Z' },
+      ]);
+    });
+
+    it('returns 404 for the edits of an unknown resident', async () => {
+      repository.findProfile.mockResolvedValue(null);
+      const res = await get(`/residents/${id}/edits`);
+      expect(res.status).toBe(404);
+      expect(repository.findEdits).not.toHaveBeenCalled();
+    });
+
+    it('returns 400 for a malformed ID', async () => {
+      expect((await get('/residents/not-a-uuid/edits')).status).toBe(400);
+    });
+
+    it('rejects requests without a session', async () => {
+      const res = await request(server()).get(`/residents/${id}/edits`);
+      expect(res.status).toBe(401);
+    });
   });
 });
