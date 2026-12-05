@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { asc, countDistinct, eq, max } from 'drizzle-orm';
+import type { ResidentUpdate } from '@repo/shared';
+import { asc, countDistinct, desc, eq, max } from 'drizzle-orm';
 import type { Database } from '../database/client.js';
 import { DB } from '../database/database.module.js';
 import {
@@ -7,8 +8,10 @@ import {
   report,
   resident,
   residentChannel,
+  residentEdit,
+  user,
 } from '../database/schema/index.js';
-import { ResidentUpdate } from '../../../../packages/shared/dist/residents/index.js';
+import { changedFields } from './resident-edits.js';
 
 /** Columns the directory and the profile share, so they don't drift. */
 const listColumns = {
@@ -55,13 +58,59 @@ export class ResidentsRepository {
       .groupBy(resident.id, barangay.name);
     return row ?? null;
   }
+  /**
+   * Saves the values and records each changed field, in one transaction. The row
+   * lock makes two simultaneous edits record their old values correctly.
+   * Null when no resident has the ID.
+   */
+  async update(id: string, values: ResidentUpdate, responderId: string) {
+    return this.db.transaction(async (tx) => {
+      const [current] = await tx
+        .select({
+          name: resident.name,
+          contactNumber: resident.contactNumber,
+          age: resident.age,
+          sex: resident.sex,
+          locationText: resident.locationText,
+          languagePreference: resident.languagePreference,
+          broadcastsOptIn: resident.broadcastsOptIn,
+        })
+        .from(resident)
+        .where(eq(resident.id, id))
+        .for('update');
+      if (!current) return null;
 
-  async update(id: string, values: ResidentUpdate) {
-    const [row] = await this.db
-      .update(resident)
-      .set(values)
-      .where(eq(resident.id, id))
-      .returning({ id: resident.id });
-    return row ?? null;
+      const changed = changedFields(current, values);
+      if (changed.length) {
+        await tx.update(resident).set(values).where(eq(resident.id, id));
+        await tx.insert(residentEdit).values(
+          changed.map((field) => ({
+            residentId: id,
+            responderId,
+            field,
+            oldValue: current[field],
+            newValue: values[field],
+          })),
+        );
+      }
+      return { id };
+    });
+  }
+
+  /** A resident's edits, newest first, with the responder's name. */
+  findEdits(id: string) {
+    return this.db
+      .select({
+        id: residentEdit.id,
+        responder: { id: user.id, name: user.name },
+        field: residentEdit.field,
+        oldValue: residentEdit.oldValue,
+        newValue: residentEdit.newValue,
+        editedAt: residentEdit.editedAt,
+      })
+      .from(residentEdit)
+      .innerJoin(user, eq(user.id, residentEdit.responderId))
+      .where(eq(residentEdit.residentId, id))
+      .orderBy(desc(residentEdit.editedAt));
   }
 }
