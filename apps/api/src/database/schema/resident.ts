@@ -16,6 +16,7 @@ import { geometryPoint, timestamps } from './columns.js';
 import { language, sex, sourceChannel } from './enums.js';
 import { message } from './message.js';
 import { report } from './report.js';
+import { user } from './auth.js';
 
 /** A person who has messaged MIGO. Every detail is optional. */
 export const resident = pgTable(
@@ -91,3 +92,39 @@ export const residentChannelRelations = relations(
     }),
   }),
 );
+
+/** Audit trail: one row per profile field a responder changed. */
+export const residentEdit = pgTable(
+  'resident_edit',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    residentId: uuid('resident_id')
+      .notNull()
+      .references(() => resident.id, { onDelete: 'restrict' }),
+    responderId: text('responder_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'restrict' }),
+    /** Key of `residentUpdateSchema`, e.g. `contactNumber`. */
+    field: text('field').notNull(),
+    oldValue: jsonb('old_value'),
+    newValue: jsonb('new_value'),
+    editedAt: timestamp('edited_at').defaultNow().notNull(),
+  },
+  (table) => [
+    index('resident_edit_resident_id_edited_at_idx').on(
+      table.residentId,
+      table.editedAt,
+    ),
+  ],
+);
+
+export const residentEditRelations = relations(residentEdit, ({ one }) => ({
+  resident: one(resident, {
+    fields: [residentEdit.residentId],
+    references: [resident.id],
+  }),
+  responder: one(user, {
+    fields: [residentEdit.responderId],
+    references: [user.id],
+  }),
+}));
