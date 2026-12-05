@@ -6,7 +6,13 @@ import { InfoModule } from '../info/info.module.js';
 import { RealtimeModule } from '../realtime/realtime.module.js';
 import { TriageModule } from '../triage/triage.module.js';
 import { ChatIntakeService } from './chat-intake.service.js';
-import { MESSAGE_CLASSIFIER, UnavailableClassifier } from './classifier.js';
+import { ClairicClassifier } from './clairic-classifier.js';
+import {
+  firstOf,
+  MESSAGE_CLASSIFIER,
+  type MessageClassifier,
+} from './classifier.js';
+import { ExtractionSpecService } from './extraction.js';
 import { GeminiClassifier } from './gemini-classifier.js';
 import { IntakeController } from './intake.controller.js';
 import { IntakeRepository } from './intake.repository.js';
@@ -25,11 +31,24 @@ import { IntakeService } from './intake.service.js';
     IntakeService,
     IntakeRepository,
     ChatIntakeService,
+    ExtractionSpecService,
+    ClairicClassifier,
+    GeminiClassifier,
     {
       provide: MESSAGE_CLASSIFIER,
-      useClass: env.GOOGLE_GENERATIVE_AI_API_KEY
-        ? GeminiClassifier
-        : UnavailableClassifier,
+      inject: [ClairicClassifier, GeminiClassifier],
+      useFactory: (clairic: ClairicClassifier, gemini: GeminiClassifier) => {
+        // System 1: typed models that answer in one pass, in under a second.
+        const system1: MessageClassifier[] = [];
+        if (env.CLOUDFLARE_ACCOUNT_ID && env.CLOUDFLARE_API_TOKEN) {
+          system1.push(clairic);
+        }
+        // System 2: LLMs, only when every System 1 model fails.
+        const system2: MessageClassifier[] = [];
+        if (env.GOOGLE_GENERATIVE_AI_API_KEY) system2.push(gemini);
+        // When both tiers fail, chat falls back to the guided form.
+        return firstOf([firstOf(system1), firstOf(system2)]);
+      },
     },
   ],
 })

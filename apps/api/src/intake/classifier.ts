@@ -27,7 +27,7 @@ export interface MessageClassifier {
 }
 
 /**
- * Used when no Gemini key is set. Classification is always unavailable, so
+ * Used when no classifier is configured. Classification is always unavailable, so
  * chat treats every message as an incident and falls back to the guided form.
  */
 @Injectable()
@@ -35,4 +35,37 @@ export class UnavailableClassifier implements MessageClassifier {
   classify(): Promise<ClassifiedMessage | null> {
     return Promise.resolve(null);
   }
+}
+
+/**
+ * Tries each classifier in turn and returns the first result, so a failed
+ * call falls back to the next before the guided form.
+ */
+export class FallbackClassifier implements MessageClassifier {
+  private readonly classifiers: MessageClassifier[];
+
+  constructor(...classifiers: MessageClassifier[]) {
+    this.classifiers = classifiers;
+  }
+
+  async classify(text: string): Promise<ClassifiedMessage | null> {
+    for (const classifier of this.classifiers) {
+      const classified = await classifier.classify(text);
+      if (classified) return classified;
+    }
+    return null;
+  }
+}
+
+/**
+ * The classifiers as one, tried in order. An unavailable one is skipped, so
+ * tiers with nothing configured drop out.
+ */
+export function firstOf(classifiers: MessageClassifier[]): MessageClassifier {
+  const available = classifiers.filter(
+    (classifier) => !(classifier instanceof UnavailableClassifier),
+  );
+  if (available.length === 0) return new UnavailableClassifier();
+  if (available.length === 1) return available[0]!;
+  return new FallbackClassifier(...available);
 }

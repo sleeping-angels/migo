@@ -163,16 +163,8 @@ export class IntakeRepository {
     await tx.insert(victim).values(victims.map((v) => ({ ...v, reportId })));
   }
 
-  async updateReport(id: string, answers: IntakeAnswers) {
+  async updateReport(id: string, answers: ParsedAnswers) {
     await this.db.update(report).set(answers).where(eq(report.id, id));
-  }
-
-  /** Saves parsed fields and victims together. */
-  async saveParse(id: string, answers: ParsedAnswers, victims: VictimInput[]) {
-    await this.db.transaction(async (tx) => {
-      await tx.update(report).set(answers).where(eq(report.id, id));
-      await this.insertVictims(id, victims, tx);
-    });
   }
 
   /** The intake fields a report and its resident have so far. */

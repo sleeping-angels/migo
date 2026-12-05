@@ -157,12 +157,8 @@ export class IntakeService {
   }
 
   /** Saves what the parser read from the report's first message. */
-  async saveParse(
-    reportId: string,
-    answers: ParsedAnswers,
-    victims: VictimInput[] = [],
-  ) {
-    await this.repository.saveParse(reportId, answers, victims);
+  async saveParse(reportId: string, answers: ParsedAnswers) {
+    await this.repository.updateReport(reportId, answers);
     await this.publish('updated', reportId);
   }
 

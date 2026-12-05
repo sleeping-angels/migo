@@ -163,14 +163,29 @@ if (!classified) {
 
 `classify` resolves to a `ClassifiedMessage` (`{ intent, fields }`), or null when classification fails, times out or is unavailable. `intent` is `{ value, confidence }`, where `value` is `incident`, `question` or `unclear`; only a `question` at or above `ACCEPT_CONFIDENCE` is answered. `fields` is a `ParsedReport`.
 
-`GeminiClassifier` (`gemini-classifier.ts`) sends the message to Gemini through the AI SDK (`generateText` with `Output.object` and a schema that extends `parsedReportSchema` with `intent`). The prompt lists the active incident type codes and barangay names and gives the current Manila time, so the model can resolve phrases like "kanina". It is told to choose `incident` when a message could be either, so an emergency never waits. Calls time out after `CLASSIFY_TIMEOUT_MS` (10s). Set `GOOGLE_GENERATIVE_AI_API_KEY` to enable it, and `GEMINI_MODEL` to change the model (default `gemini-2.5-flash`). Without a key, `UnavailableClassifier` always returns null.
+`IntakeModule` wires classifiers in two tiers, each enabled by env, and joins them with `firstOf`, which drops a tier with nothing set:
+
+| Tier                                                      | Classifier          | Enabled by                                       |
+| --------------------------------------------------------- | ------------------- | ------------------------------------------------ |
+| System 1: typed models that answer in under a second      | `ClairicClassifier` | `CLOUDFLARE_ACCOUNT_ID` + `CLOUDFLARE_API_TOKEN` |
+| System 2: LLMs, only when every System 1 classifier fails | `GeminiClassifier`  | `GOOGLE_GENERATIVE_AI_API_KEY`                   |
+
+Within a tier and across tiers, `FallbackClassifier` tries each classifier in order and returns the first result. With nothing set, `UnavailableClassifier` always returns null. The next tier runs only on failure, not on low confidence: a field the first classifier isn't sure of is asked, since a resident answers faster than an LLM.
+
+What every classifier reads is defined once, in no vendor's format, by `ExtractionSpecService` (`extraction.ts`). Its `FieldSpec`s ask for `intent` and each report field: enums of the active incident type codes and the severities; `locationText` as text, keeping a barangay the message names; `incidentAt` as a datetime; `isProxy` as a boolean; and `hurtCount`, how many people are hurt, as an integer. Each field carries its own instructions, which tell every classifier to choose `incident` when a message could be either, so an emergency never waits. The spec also holds context for models that take it, and today's Manila date.
+
+Each classifier translates the spec into its own request and returns answers by field name as `{ value, confidence, p_null? }`, which `toClassified` turns into a `ClassifiedMessage`. A time without an offset is Manila time. A null value takes the model's confidence that the message doesn't say (Clairic's `p_null`), and an invalid value gets 0. `hurtCount` only answers `anyoneHurt` (`yes` above 0, `no` at 0): who is hurt is always asked person by person, since a list of people costs about three quarters of a Clairic call and models miscounted them. To add a vendor, write a classifier that translates the spec and add it to its tier.
+
+`ClairicClassifier` (`clairic-classifier.ts`) posts the message to Cloudflare's Clairic on Workers AI over REST (it isn't in the AI SDK), with the spec as Clairic `fields` and `reference_date` set to today. Clairic is a typed extraction model: it answers each field in a forward pass instead of generating text. It takes no context, so each field's instructions stand alone. Calls time out after `CLAIRIC_TIMEOUT_MS` (3s), so the Gemini fallback still fits. `CLAIRIC_MODEL` picks the model (default `@cf/cloudflare/clairic-flash`; `@cf/cloudflare/clairic` is the larger one).
+
+`GeminiClassifier` (`gemini-classifier.ts`) sends the message to Gemini through the AI SDK (`generateText` with `Output.object`). The system prompt is the spec's context, then each field's instructions and choices; the output schema asks for a value and a confidence per field. Calls time out after `CLASSIFY_TIMEOUT_MS` (10s). `GEMINI_MODEL` changes the model (default `gemini-2.5-flash`).
 
 `ChatIntakeService` classifies a conversation's first message before `receiveMessage`, so a `question` at or above `ACCEPT_CONFIDENCE` is answered by the info module and starts no report (`ChatIntakeService.answerQuestion`). Everything else, including a failed, unclear or unsure classification, starts a report. The first message is not classified again after `RECEIVED_REPLY`: its `fields` are saved directly. A later message that doesn't fit the question asked, such as a description typed after "New report", is classified then (`ChatIntakeService.fillFromParse`). "New report" itself is never classified. Only fields still missing are filled, so a parse never overwrites an answer. Fields at or above `ACCEPT_CONFIDENCE` (0.7) are saved through `IntakeService.saveParse`, along with `parsed_automatically = true` and `parse_confidence` for every field:
 
 - `incidentType`: the code resolved to an active type; an unknown code is dropped
-- `barangay` / `locationText`: the name through `findByName`, then the place through `geocode`, the same order as the location question. The place is saved as `location_text` even if it doesn't geocode. Its point is saved only when it falls in the named barangay, or no barangay was named.
+- `barangay` / `locationText`: the barangay named in the place through `BarangayService.findIn`, then the place through `geocode`. The barangay isn't a classifier field: residents rarely name it, and listing all 119 was a third of a Clairic call. `findIn` only finds names written in the place, so it reads `locationText` at any confidence; the place itself is saved and geocoded only at `ACCEPT_CONFIDENCE`. It's saved as `location_text` even if it doesn't geocode. Its point is saved only when it falls in the named barangay, or no barangay was named.
 - `severity` as given
-- `victims`: `[]` saves `anyoneHurt` `no`; people save as victims with `anyoneHurt` `yes`
+- `anyoneHurt` as given; after a `yes`, chat asks about each person
 
 `isProxy` and `incidentAt` are saved too, but only from a report's first message and only when its parse fills one of the fields above, so a later message can't replace them. Fields below the threshold stay empty, so the questions above ask for them. If parsing fails or fills nothing, nothing is saved: the first message gets the first question, and a later message gets the question again (the guided form).
 
@@ -188,7 +203,7 @@ if (!classified) {
 | `reportDetailSchema`                                   | One report as a responder reviews it, with the contact number; see triage.md  |
 | `reportCreatedEventSchema`, `reportUpdatedEventSchema` | Feed item payloads of `report:created` and `report:updated` (`REPORT_EVENTS`) |
 
-Victims have no name field (FR9). In a `ParsedReport`, `victims.value` is null when the message doesn't say and `[]` when it says no one is hurt; pass `anyoneHurt: 'no'` for `[]`. `createReport` sets `anyoneHurt` to `yes` when given victims.
+Victims have no name field (FR9). A `ParsedReport` carries `anyoneHurt`, never victims; `parse_confidence` may still have `victims` and `barangay` keys on reports parsed before those fields were dropped. `createReport` sets `anyoneHurt` to `yes` when given victims.
 
 Emit feed items encoded (`reportFeedItemSchema.encode(item)`) so dates go out as ISO strings, and decode them on the client. Intake loads them through triage's exported `ReportsService.findFeedItem(id)`; see [triage.md](triage.md).
 
