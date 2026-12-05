@@ -6,7 +6,7 @@ import { victimInputSchema } from '../intake/victim.js';
 
 /**
  * The report lifecycle from the data model: each status and the statuses it
- * may move to. No step is skipped and none goes back.
+ * may move to. No step is skipped, and only an undo goes back.
  */
 export const REPORT_STATUS_TRANSITIONS: Record<
   ReportStatus,
@@ -24,6 +24,12 @@ export const REPORT_STATUS_TRANSITIONS: Record<
 export function canChangeStatus(from: ReportStatus, to: ReportStatus) {
   return REPORT_STATUS_TRANSITIONS[from].includes(to);
 }
+
+/** How long the Undo toast offers to reverse a status move. */
+export const UNDO_STATUS_SECONDS = 5;
+
+/** How long the API still accepts that undo: the toast's time plus the request's trip. */
+export const UNDO_STATUS_GRACE_SECONDS = 10;
 
 /** A victim as a correction sends it: with `id` to change one, without to add one. */
 export const victimCorrectionSchema = victimInputSchema.safeExtend({

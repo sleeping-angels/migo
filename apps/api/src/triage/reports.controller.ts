@@ -125,4 +125,15 @@ export class ReportsController {
   ) {
     return this.reports.changeStatus(id, status, session.user.id);
   }
+
+  /** Reverses this responder's status move from the last few seconds; 409 once it's too late. */
+  @Post(':id/status/undo')
+  @HttpCode(200)
+  @ZodResponse({ type: ReportDetailDto })
+  undoStatusChange(
+    @Param() { id }: ReportIdParamsDto,
+    @Session() session: UserSession,
+  ) {
+    return this.reports.undoStatusChange(id, session.user.id);
+  }
 }
