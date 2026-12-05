@@ -11,6 +11,7 @@ import { LocationLabel } from '@/components/location-label';
 import { LiveStatus } from '@/features/realtime';
 import { SeverityBadge, StatusBadge } from '@/components/report-badges';
 import { ReportDetails, SelectReportPrompt } from './report-details';
+import { ReportTable } from './report-table';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -37,6 +38,7 @@ import { formatLocation, formatTimeAgo, label } from '@/lib/format';
 import { useNow } from '../hooks/use-now';
 import type {
   IncidentsSearch,
+  IncidentView,
   ReportSort,
   SortDir,
 } from '../lib/incidents-search';
@@ -56,16 +58,18 @@ const SORT_OPTIONS: { label: string; sort: ReportSort; dir: SortDir }[] = [
 ];
 
 /**
- * `/dashboard/incidents`: the incident feed, sorted by `?sort=` and `?dir=`.
- * The report list stays on the left; the quick view of `selectedId` (from
- * `?report=`) sits beside it.
+ * `/dashboard/incidents`: the reports as a feed or a table (`?view=`), sorted
+ * by `?sort=` and `?dir=`. In the feed, the quick view of `selectedId` (from
+ * `?report=`) sits beside the list.
  */
 export function IncidentsWorkspace({
   selectedId,
+  view = 'feed',
   sort = 'received',
   dir = 'desc',
 }: {
   selectedId?: string;
+  view?: IncidentView;
   sort?: ReportSort;
   dir?: SortDir;
 }) {
@@ -91,6 +95,13 @@ export function IncidentsWorkspace({
       </Reports>
     </section>
   );
+  const table = (
+    <section aria-label="Reports" className="h-full overflow-auto">
+      <Reports search={search} sort={sort} dir={dir}>
+        {(reports) => <ReportTable reports={reports} sort={sort} dir={dir} />}
+      </Reports>
+    </section>
+  );
   const quickView = selectedId ? (
     <ReportDetails reportId={selectedId} />
   ) : (
@@ -101,13 +112,16 @@ export function IncidentsWorkspace({
     // Fills main on wide screens so only the panes scroll, never the page.
     <div className="flex flex-col gap-4 md:h-full">
       <div className="flex flex-wrap items-center gap-2">
-        {/* Only the feed exists for now; Table and Board are shown disabled, as agreed. */}
-        <Tabs value="feed">
+        {/* TODO(#155): enable the board once it exists. */}
+        <Tabs
+          value={view}
+          onValueChange={(value) =>
+            setSearchParams({ view: value as IncidentView })
+          }
+        >
           <TabsList>
             <TabsTrigger value="feed">Feed</TabsTrigger>
-            <TabsTrigger value="table" disabled>
-              Table
-            </TabsTrigger>
+            <TabsTrigger value="table">Table</TabsTrigger>
             <TabsTrigger value="board" disabled>
               Board
             </TabsTrigger>
@@ -148,7 +162,9 @@ export function IncidentsWorkspace({
         <LiveStatus className="ml-auto" />
       </div>
       <div className="min-h-0 flex-1 overflow-hidden rounded-xl border bg-card">
-        {isMobile ? (
+        {view === 'table' ? (
+          table
+        ) : isMobile ? (
           <div className="flex flex-col divide-y">
             {list}
             {quickView}
