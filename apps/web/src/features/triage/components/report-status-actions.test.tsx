@@ -1,5 +1,6 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { toast, Toaster } from 'sonner';
 import { renderWithProviders, respondWith } from '@/testing/render';
 import { ReportStatusActions } from './report-status-actions';
 
@@ -8,7 +9,37 @@ const id = '0b9a3f4e-8c1d-4e2a-9f6b-1c2d3e4f5a6b';
 const post = () =>
   vi.mocked(fetch).mock.calls.find(([, init]) => init?.method === 'POST');
 
+const at = '2026-10-29T08:30:00.000Z';
+
+// The report as the API returns it after a move or an undo.
+const detail = {
+  id,
+  status: 'dispatched',
+  isProxy: false,
+  incidentType: { id, code: 'flood', name: 'Flood' },
+  severity: 'high',
+  anyoneHurt: null,
+  barangay: { id, name: 'Tacas' },
+  locationText: null,
+  location: null,
+  incidentAt: null,
+  sourceChannel: 'messenger',
+  parsedAutomatically: false,
+  parseConfidence: null,
+  resident: { id, name: 'Pedro Cruz', contactNumber: '09171234567' },
+  creator: null,
+  victims: [],
+  messages: [],
+  edits: [],
+  intakeOpen: false,
+  createdAt: at,
+  updatedAt: at,
+};
+
 describe('ReportStatusActions', () => {
+  // Toasts live in a module-level store, so clear them between tests.
+  afterEach(() => toast.dismiss());
+
   it('offers only the next moves the lifecycle allows', async () => {
     renderWithProviders(
       <ReportStatusActions reportId={id} status="validated" />,
@@ -63,5 +94,54 @@ describe('ReportStatusActions', () => {
     expect(JSON.parse(post()![1]!.body as string)).toEqual({
       status: 'dispatched',
     });
+  });
+
+  it('offers Undo after a move, which asks the API to reverse it', async () => {
+    // A fresh response per request: the move, then the undo.
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(new Response(JSON.stringify(detail)))),
+    );
+    renderWithProviders(
+      <>
+        <ReportStatusActions reportId={id} status="validated" />
+        <Toaster />
+      </>,
+    );
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Mark dispatched' }),
+    );
+    expect(await screen.findByText('Moved to Dispatched.')).toBeDefined();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(await screen.findByText('Undone. Back to Validated.')).toBeDefined();
+    const urls = vi.mocked(fetch).mock.calls.map(([url]) => String(url));
+    expect(urls.at(-1)).toMatch(
+      new RegExp(`/triage/reports/${id}/status/undo$`),
+    );
+  });
+
+  it('says so when the undo comes too late', async () => {
+    const responses = [
+      new Response(JSON.stringify(detail)),
+      new Response(JSON.stringify({ message: 'Too late' }), { status: 409 }),
+    ];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(responses.shift()!)),
+    );
+    renderWithProviders(
+      <>
+        <ReportStatusActions reportId={id} status="validated" />
+        <Toaster />
+      </>,
+    );
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Mark dispatched' }),
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+    expect(
+      await screen.findByText('Too late to undo; the report changed.'),
+    ).toBeDefined();
   });
 });

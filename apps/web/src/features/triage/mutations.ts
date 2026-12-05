@@ -24,11 +24,21 @@ export function useCorrectReportMutation(id: string) {
 }
 
 /** Moves a report to its next status; the API answers 409 for a move the lifecycle forbids. */
-export function useChangeStatusMutation(id: string) {
+export function useChangeStatusMutation() {
   const invalidate = useInvalidateReports();
   return useMutation({
-    mutationFn: (status: ReportStatus) =>
+    mutationFn: ({ id, status }: { id: string; status: ReportStatus }) =>
       api.post(`/triage/reports/${id}/status`, { status }, reportDetailSchema),
+    onSuccess: invalidate,
+  });
+}
+
+/** Reverses this responder's last status move; the API answers 409 once it's too late. */
+export function useUndoStatusMutation() {
+  const invalidate = useInvalidateReports();
+  return useMutation({
+    mutationFn: (id: string) =>
+      api.post(`/triage/reports/${id}/status/undo`, {}, reportDetailSchema),
     onSuccess: invalidate,
   });
 }
