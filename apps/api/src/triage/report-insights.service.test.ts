@@ -233,6 +233,26 @@ describe('ReportInsightsService.responseTimes', () => {
     expect(times.toDispatch.minutes).toBeNull();
     expect(times.toHelp.minutes).not.toBeNull();
   });
+
+  it('drops a step that was undone and times the redo instead', async () => {
+    const at = daysAgo(1);
+    const plus = (minutes: number) =>
+      new Date(at.getTime() + minutes * 60 * 1000);
+    const times = await service({
+      findStatusChanges: vi.fn().mockResolvedValue([
+        // Validated at 10 min, undone, validated again at 40 min.
+        change('a', at, 'validated', plus(10)),
+        change('a', at, 'pending', plus(10)),
+        change('a', at, 'validated', plus(40)),
+        // Dispatched, undone, not dispatched again.
+        change('a', at, 'dispatched', plus(50)),
+        change('a', at, 'validated', plus(50)),
+      ]),
+    }).responseTimes(now);
+
+    expect(times.toValidate.minutes).toBe(40);
+    expect(times.toDispatch.minutes).toBeNull();
+  });
 });
 
 describe('ReportInsightsService.trends', () => {
