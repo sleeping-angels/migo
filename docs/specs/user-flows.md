@@ -55,6 +55,8 @@ flowchart TD
         B{"In the middle<br/>of a report?"}
         C{"What is it?"}
         BTN["Show buttons: Report an incident,<br/>Check status, Edit profile"]
+        FIT{"Answers the<br/>current question?"}
+        NI{"Clearly another<br/>incident? (AI)"}
         ANS(["Treat it as the answer<br/>to the current question"])
         Q(["Answer from MDRRMO's info,<br/>or point to the hotline and FAQ"])
         R(["Report an incident"])
@@ -62,7 +64,11 @@ flowchart TD
         P(["Edit profile"])
     end
     A --> B
-    B -->|Yes| ANS
+    B -->|Yes| FIT
+    FIT -->|Yes| ANS
+    FIT -->|No| NI
+    NI -->|No| ANS
+    NI -->|Yes| R
     B -->|No| C
     C -->|"Incident, or AI down"| R
     C -->|General question| Q
@@ -77,6 +83,7 @@ flowchart TD
 - The same three buttons are always in Messenger's persistent menu.
 - A message the AI can't classify because it's down, or can't classify within a couple of seconds, starts a report, so an emergency never waits on a tap or a slow model. Responders mark the non-incidents invalid.
 - A general question is answered from MDRRMO's office info and public hotlines (FR16) and starts no report. When no content covers it, the reply carries the hotline and a link to `/faq`. The answer offers a "New report" button in case the resident meant to report.
+- A message mid-report that doesn't answer the current question, or one sent after the report is complete, starts a new report when the AI is confident it describes another incident (a different type or place) and isn't a question, so a resident who skips "New report" doesn't bury it on the old one. The bar is higher than for fields, since splitting one incident is worse than missing a split; updates like "dako na ang kalayo" stay on the report, and responders can mark a wrong split as a duplicate. "New report" stays the sure way.
 - Tapping Report an incident after an unclear message makes that message the report's first message, so the resident doesn't repeat it.
 - The bot replies in the resident's language preference (Hiligaynon, Kinaray-a, Tagalog or English), Tagalog by default. Changing it through Edit profile is Stretch.
 - "Stop" opts the resident out of broadcasts. The bot still answers reports, since MIGO is an emergency line.
