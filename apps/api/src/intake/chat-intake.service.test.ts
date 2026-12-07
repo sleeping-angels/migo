@@ -123,6 +123,7 @@ describe('ChatIntakeService', () => {
     confidence = 1,
   ): ClassifiedMessage => ({
     intent: { value: intent, confidence },
+    newIncident: { value: null, confidence: 1 },
     fields: parsed(fields),
   });
 
@@ -1383,10 +1384,9 @@ describe('ChatIntakeService', () => {
       it('gives the classifier the report as context', async () => {
         reviewing();
         await service.handle('messenger', recorded, 'ok lang', thread);
-        expect(classifier.classify).toHaveBeenCalledWith(
-          'ok lang',
-          expect.stringContaining(formatReview(summary)),
-        );
+        expect(classifier.classify).toHaveBeenCalledWith('ok lang', {
+          context: expect.stringContaining(formatReview(summary)),
+        });
       });
 
       it('asks about each person when someone turns out to be hurt', async () => {

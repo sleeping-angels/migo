@@ -3,7 +3,11 @@ import { Injectable, Logger } from '@nestjs/common';
 import { generateText, Output } from 'ai';
 import { z } from 'zod';
 import { env } from '../config/env.js';
-import type { ClassifiedMessage, MessageClassifier } from './classifier.js';
+import type {
+  ClassifiedMessage,
+  ClassifyOptions,
+  MessageClassifier,
+} from './classifier.js';
 import {
   type ExtractionSpec,
   ExtractionSpecService,
@@ -29,10 +33,10 @@ export class GeminiClassifier implements MessageClassifier {
 
   async classify(
     text: string,
-    context?: string,
+    { context, openReport }: ClassifyOptions = {},
   ): Promise<ClassifiedMessage | null> {
     try {
-      const spec = await this.extraction.spec();
+      const spec = await this.extraction.spec(new Date(), openReport);
       const { output } = await generateText({
         model: this.model,
         system: toPrompt(spec),

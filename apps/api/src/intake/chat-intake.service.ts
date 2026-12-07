@@ -29,6 +29,7 @@ import { ResidentsService } from '../residents/residents.service.js';
 import {
   ACCEPT_CONFIDENCE,
   type ClassifiedMessage,
+  type ClassifyOptions,
   MESSAGE_CLASSIFIER,
   type MessageClassifier,
 } from './classifier.js';
@@ -352,10 +353,10 @@ export class ChatIntakeService implements OnModuleInit {
   /** Classifies a message. Never throws; null means the guided form takes over. */
   private async classify(
     text: string,
-    context?: string,
+    options?: ClassifyOptions,
   ): Promise<ClassifiedMessage | null> {
     try {
-      return await this.classifier.classify(text, context);
+      return await this.classifier.classify(text, options);
     } catch (error) {
       this.logger.error(`Classifying failed: ${String(error)}`);
       return null;
@@ -453,7 +454,9 @@ export class ChatIntakeService implements OnModuleInit {
       return null;
     }
     // Clairic takes no context; the Gemini fallback reads it.
-    const classified = await this.classify(text, correctionContext(before));
+    const classified = await this.classify(text, {
+      context: correctionContext(before),
+    });
     if (
       !classified ||
       (['question', 'status'].includes(classified.intent.value) &&

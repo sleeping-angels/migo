@@ -67,7 +67,9 @@ describe('GeminiClassifier', () => {
   it('puts the context it is given before the message, outside the system prompt', async () => {
     vi.mocked(generateText).mockResolvedValueOnce(result({}));
 
-    await classifier.classify('baha pala', 'The report says: Fire.');
+    await classifier.classify('baha pala', {
+      context: 'The report says: Fire.',
+    });
 
     const [{ system, prompt }] = vi.mocked(generateText).mock.calls.at(-1)!;
     expect(system).not.toContain('The report says');

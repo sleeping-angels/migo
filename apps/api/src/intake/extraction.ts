@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { messageIntentSchema, severityLevelSchema } from '@repo/shared';
 import { z } from 'zod';
-import type { ClassifiedMessage } from './classifier.js';
+import type { ClassifiedMessage, OpenReport } from './classifier.js';
 import { IntakeService } from './intake.service.js';
 
 /**
@@ -44,12 +44,18 @@ const answerSchema = z.object({
 export const answersSchema = z.record(z.string(), answerSchema);
 export type Answers = z.infer<typeof answersSchema>;
 
-/** Builds the {@link ExtractionSpec} from the active incident types. */
+/**
+ * Builds the {@link ExtractionSpec} from the active incident types. With an
+ * `openReport`, it also asks whether the message is a new incident.
+ */
 @Injectable()
 export class ExtractionSpecService {
   constructor(private readonly intake: IntakeService) {}
 
-  async spec(now = new Date()): Promise<ExtractionSpec> {
+  async spec(
+    now = new Date(),
+    openReport?: OpenReport,
+  ): Promise<ExtractionSpec> {
     const types = await this.intake.incidentTypes();
     return {
       context: `Messages are sent by residents of Miagao, Iloilo, Philippines to the MDRRMO, in English, Tagalog, Hiligaynon, Kinaray-a or a mix.`,
@@ -94,9 +100,26 @@ export class ExtractionSpecService {
           instructions:
             "How many people the message says are hurt or injured: 0 only when it says nobody is, null when it doesn't say.",
         },
+        ...(openReport && { newIncident: newIncidentField(openReport) }),
       },
     };
   }
+}
+
+/**
+ * Asks whether a message is another incident than the open report. The
+ * report goes in the instructions, since Clairic takes no context; it holds
+ * only reference data, never the resident's words.
+ */
+function newIncidentField({ incidentType, barangay }: OpenReport): FieldSpec {
+  const report = barangay ? `${incidentType} in ${barangay}` : incidentType;
+  const different = barangay
+    ? `another kind of incident, or a ${incidentType} in a barangay other than ${barangay}`
+    : 'another kind of incident';
+  return {
+    type: 'boolean',
+    instructions: `The sender already has an open report: ${report}. True only when the message clearly describes a different incident: ${different}. False for news about the same incident, such as the fire growing ("dako na ang kalayo"), someone trapped or hurt, or help still not there. When unsure, false.`,
+  };
 }
 
 /**
@@ -126,6 +149,7 @@ export function toClassified(answers: Answers): ClassifiedMessage {
     intent: intent.value
       ? { value: intent.value, confidence: intent.confidence }
       : { value: 'unclear', confidence: 0 },
+    newIncident: field('newIncident', z.boolean()),
     fields: {
       incidentType: field('incidentType', z.string()),
       severity: field('severity', severityLevelSchema),
