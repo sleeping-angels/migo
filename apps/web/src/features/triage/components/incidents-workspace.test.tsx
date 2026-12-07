@@ -8,6 +8,7 @@ import {
 import { useRouterState } from '@tanstack/react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { renderWithProviders, respondWith } from '@/testing/render';
+import { parseIncidentsSearch } from '../lib/incidents-search';
 import { IncidentsWorkspace } from './incidents-workspace';
 
 // A loaded CI runner can take over the default 1000 ms to render the page.
@@ -45,6 +46,73 @@ function SearchProbe() {
   return <output aria-label="URL search">{search}</output>;
 }
 
+// The workspace with its page and filters read from the URL, as the route does.
+function FilteredByUrl() {
+  const search = useRouterState({ select: (s) => s.location.search });
+  const { page, view, sort, dir, report, ...filters } =
+    parseIncidentsSearch(search);
+  return <IncidentsWorkspace page={page} filters={filters} />;
+}
+
+// The incident types the Type filter offers.
+const types = [
+  { id, code: 'fire', name: 'Fire' },
+  { id, code: 'flood', name: 'Flood' },
+];
+
+/**
+ * Answers the feed with `reports`, or with what it returns for the request's
+ * query, as a page or a list by the route asked; `total` is how many match in
+ * all. The filters' reference lists get their own answers.
+ */
+function respondWithReports(
+  reports: unknown[] | ((query: URLSearchParams) => unknown[]),
+  total?: number,
+) {
+  const fetch = vi.fn((input: RequestInfo | URL) => {
+    const url = new URL(String(input), 'http://api.test');
+    const found =
+      typeof reports === 'function' ? reports(url.searchParams) : reports;
+    let body: unknown = found;
+    if (url.pathname.endsWith('/triage/reports/page')) {
+      body = {
+        items: found,
+        page: Number(url.searchParams.get('page') ?? 1),
+        pageSize: 25,
+        total: total ?? found.length,
+      };
+    } else if (url.pathname.endsWith('/intake/incident-types')) {
+      body = types;
+    } else if (url.pathname.endsWith('/geo/barangays')) {
+      body = [];
+    }
+    return Promise.resolve(new Response(JSON.stringify(body)));
+  });
+  vi.stubGlobal('fetch', fetch);
+  // The path and query of every request so far.
+  return () =>
+    fetch.mock.calls.map(([input]) => {
+      const url = new URL(String(input), 'http://api.test');
+      return url.pathname + url.search;
+    });
+}
+
+// Opens the filter's list with its toggle button.
+async function openFilter(filter: string) {
+  const input = await screen.findByLabelText(filter);
+  const [toggle] = within(input.parentElement!).getAllByRole('button');
+  fireEvent.click(toggle!);
+}
+
+// Opens the filter's list and picks `option` from it.
+async function pickFilter(filter: string, option: string) {
+  await openFilter(filter);
+  const item = await screen.findByRole('option', { name: option });
+  // Base UI needs pointerdown before click to select an option.
+  fireEvent.pointerDown(item);
+  fireEvent.click(item);
+}
+
 const other = {
   ...item,
   id: '1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f',
@@ -57,7 +125,7 @@ const other = {
 
 describe('IncidentsWorkspace', () => {
   it('lists reports as cards that open the quick view on the same route', async () => {
-    respondWith(200, [item]);
+    respondWithReports([item]);
     renderWithProviders(<IncidentsWorkspace />, {
       path: '/dashboard/incidents',
     });
@@ -72,7 +140,7 @@ describe('IncidentsWorkspace', () => {
   });
 
   it('marks a report the resident cancelled', async () => {
-    respondWith(200, [
+    respondWithReports([
       { ...item, status: 'invalid', cancelledByResident: true },
     ]);
     renderWithProviders(<IncidentsWorkspace />, {
@@ -85,7 +153,7 @@ describe('IncidentsWorkspace', () => {
   });
 
   it('prompts to select a report before one is chosen', async () => {
-    respondWith(200, [item]);
+    respondWithReports([item]);
     renderWithProviders(<IncidentsWorkspace />, {
       path: '/dashboard/incidents',
     });
@@ -105,7 +173,7 @@ describe('IncidentsWorkspace', () => {
   });
 
   it('switches to the table through ?view=table', async () => {
-    respondWith(200, [item]);
+    respondWithReports([item]);
     renderWithProviders(
       <>
         <IncidentsWorkspace />
@@ -121,8 +189,8 @@ describe('IncidentsWorkspace', () => {
     );
   });
 
-  it('lists reports as table rows that the search filters', async () => {
-    respondWith(200, [item, other]);
+  it('lists a page of reports as table rows and sends the search to the API', async () => {
+    const asked = respondWithReports([item, other]);
     renderWithProviders(<IncidentsWorkspace view="table" />, {
       path: '/dashboard/incidents',
     });
@@ -134,28 +202,130 @@ describe('IncidentsWorkspace', () => {
       screen.getByRole('link', { name: /Flood/ }).getAttribute('href'),
     ).toBe(`/dashboard/incidents?report=${id}`);
 
+    expect(asked()).toContain(
+      '/triage/reports/page?sort=received&dir=desc&page=1',
+    );
+
     fireEvent.change(screen.getByLabelText('Search incidents'), {
       target: { value: 'sunog' },
     });
-    expect(screen.queryByText('Gataas na baha diri')).toBeNull();
-    expect(screen.getByText('May sunog')).toBeDefined();
+    // Sent once typing pauses, not per keystroke.
+    await waitFor(() =>
+      expect(asked()).toContain(
+        '/triage/reports/page?search=sunog&sort=received&dir=desc&page=1',
+      ),
+    );
   });
 
-  it('orders table rows by ?sort and ?dir', async () => {
-    respondWith(200, [item, other]);
+  it('sends the filters to the API', async () => {
+    const asked = respondWithReports([other]);
+    renderWithProviders(
+      <IncidentsWorkspace view="table" filters={{ severity: 'critical' }} />,
+      { path: '/dashboard/incidents' },
+    );
+    expect(await screen.findByText('May sunog')).toBeDefined();
+    expect(asked()).toContain(
+      '/triage/reports/page?sort=received&dir=desc&severity=critical&page=1',
+    );
+    // The button counts the filters that are set.
+    expect(screen.getByRole('button', { name: 'Filter · 1' })).toBeDefined();
+  });
+
+  it('writes a picked filter to the URL', async () => {
+    respondWithReports([item, other]);
+    renderWithProviders(
+      <>
+        <IncidentsWorkspace view="table" />
+        <SearchProbe />
+      </>,
+      { path: '/dashboard/incidents' },
+    );
+    await screen.findByRole('table');
+    fireEvent.click(screen.getByRole('button', { name: 'Filter' }));
+    // Type offers the incident types from the reference list.
+    await openFilter('Type');
+    expect(await screen.findByRole('option', { name: 'Fire' })).toBeDefined();
+    fireEvent.keyDown(screen.getByLabelText('Type'), { key: 'Escape' });
+    await pickFilter('Status', 'Open');
+    await waitFor(() =>
+      expect(screen.getByLabelText('URL search').textContent).toBe(
+        '?status=open',
+      ),
+    );
+  });
+
+  it('offers to clear filters that hide every report', async () => {
+    respondWithReports((query) =>
+      query.get('status') === 'resolved' ? [] : [item],
+    );
+    renderWithProviders(<FilteredByUrl />, { path: '/dashboard/incidents' });
+    await screen.findByText('Gataas na baha diri');
+    fireEvent.click(screen.getByRole('button', { name: 'Filter' }));
+    await pickFilter('Status', 'Resolved');
+    expect(
+      await screen.findByText('No reports match your filters'),
+    ).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(await screen.findByText('Gataas na baha diri')).toBeDefined();
+  });
+
+  it('asks the API for the order in ?sort and ?dir', async () => {
+    const asked = respondWithReports([item, other]);
     renderWithProviders(
       <IncidentsWorkspace view="table" sort="severity" dir="asc" />,
       { path: '/dashboard/incidents' },
     );
     await screen.findByRole('table');
-    // Moderate ranks below critical, so it comes first ascending.
+    expect(asked()).toContain(
+      '/triage/reports/page?sort=severity&dir=asc&page=1',
+    );
+    // Rows keep the order the API sent.
     const rows = screen.getAllByRole('row').slice(1);
     expect(rows[0]?.textContent).toContain('Flood');
     expect(rows[1]?.textContent).toContain('Fire');
   });
 
+  it('pages the feed through ?page and says how many match', async () => {
+    respondWithReports([item, other], 60);
+    renderWithProviders(
+      <>
+        <FilteredByUrl />
+        <SearchProbe />
+      </>,
+      { path: '/dashboard/incidents' },
+    );
+    expect(await screen.findByText('Showing 1–2 of 60 reports')).toBeDefined();
+    expect(screen.getByText('Page 1 of 3')).toBeDefined();
+    expect(
+      screen.getByRole('button', { name: 'Previous' }).hasAttribute('disabled'),
+    ).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    await waitFor(() =>
+      expect(screen.getByLabelText('URL search').textContent).toBe('?page=2'),
+    );
+    expect(await screen.findByText('Page 2 of 3')).toBeDefined();
+
+    // A filter changes what matches, so it starts over at the first page.
+    fireEvent.click(screen.getByRole('button', { name: 'Filter' }));
+    await pickFilter('Status', 'Open');
+    await waitFor(() =>
+      expect(screen.getByLabelText('URL search').textContent).toBe(
+        '?status=open',
+      ),
+    );
+  });
+
+  it('hides the page buttons when everything fits on one page', async () => {
+    respondWithReports([item]);
+    renderWithProviders(<IncidentsWorkspace />, {
+      path: '/dashboard/incidents',
+    });
+    expect(await screen.findByText('Showing 1–1 of 1 reports')).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'Next' })).toBeNull();
+  });
+
   it('opens the quick view when a table row is clicked', async () => {
-    respondWith(200, [item]);
+    respondWithReports([item]);
     renderWithProviders(
       <>
         <IncidentsWorkspace view="table" />
@@ -172,7 +342,7 @@ describe('IncidentsWorkspace', () => {
   });
 
   it('switches to the board through ?view=board', async () => {
-    respondWith(200, [item]);
+    respondWithReports([item]);
     renderWithProviders(
       <>
         <IncidentsWorkspace />
@@ -188,8 +358,11 @@ describe('IncidentsWorkspace', () => {
     );
   });
 
-  it('puts each card under its status with a count the search lowers', async () => {
-    respondWith(200, [item, { ...other, status: 'dispatched' }]);
+  it('puts every matching report under its status, without pages', async () => {
+    const asked = respondWithReports([
+      item,
+      { ...other, status: 'dispatched' },
+    ]);
     renderWithProviders(<IncidentsWorkspace view="board" />, {
       path: '/dashboard/incidents',
     });
@@ -211,19 +384,15 @@ describe('IncidentsWorkspace', () => {
       `/dashboard/incidents?report=${id}`,
     );
 
-    fireEvent.change(screen.getByLabelText('Search incidents'), {
-      target: { value: 'sunog' },
-    });
-    expect(within(pending).getByText('0')).toBeDefined();
-    expect(within(dispatched).getByText('1')).toBeDefined();
+    // The board asks for the whole list, never a page.
+    expect(asked()).toContain('/triage/reports?sort=received&dir=desc');
+    expect(asked().some((url) => url.includes('/page'))).toBe(false);
+    expect(screen.queryByText(/^Showing/)).toBeNull();
   });
 
   it('opens the quick view in a sheet over the board', async () => {
-    // A fresh response per request: the board and the quick view both fetch.
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(() => Promise.resolve(new Response(JSON.stringify([item])))),
-    );
+    // The board and the quick view both fetch.
+    respondWithReports([item]);
     renderWithProviders(<IncidentsWorkspace view="board" selectedId={id} />, {
       path: '/dashboard/incidents',
     });
@@ -232,7 +401,7 @@ describe('IncidentsWorkspace', () => {
   });
 
   it('lets cards drag unless their report is closed or invalid', async () => {
-    respondWith(200, [item, { ...other, status: 'closed' }]);
+    respondWithReports([item, { ...other, status: 'closed' }]);
     renderWithProviders(<IncidentsWorkspace view="board" />, {
       path: '/dashboard/incidents',
     });
@@ -250,7 +419,7 @@ describe('IncidentsWorkspace', () => {
   });
 
   it('shows the table alone until a report is picked, then the sheet', async () => {
-    respondWith(200, [item]);
+    respondWithReports([item]);
     const { unmount } = renderWithProviders(
       <IncidentsWorkspace view="table" />,
       { path: '/dashboard/incidents' },
@@ -259,11 +428,8 @@ describe('IncidentsWorkspace', () => {
     expect(screen.queryByRole('region', { name: 'Details' })).toBeNull();
     unmount();
 
-    // A fresh response per request: the list and the quick view both fetch.
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(() => Promise.resolve(new Response(JSON.stringify([item])))),
-    );
+    // The list and the quick view both fetch.
+    respondWithReports([item]);
     renderWithProviders(<IncidentsWorkspace view="table" selectedId={id} />, {
       path: '/dashboard/incidents',
     });
