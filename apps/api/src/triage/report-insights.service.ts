@@ -9,14 +9,12 @@ import {
   type ReportTrends,
   type ResponseTimes,
   type SeverityLevel,
+  startOfPhilippineDay,
   type TrendRange,
 } from '@repo/shared';
 import { TriageRepository } from './triage.repository.js';
 
 const MINUTE_MS = 60 * 1000;
-
-/** The Philippines is UTC+8 all year, with no daylight saving. */
-const PHILIPPINE_OFFSET_MS = 8 * 60 * MINUTE_MS;
 
 /** A pending report waiting longer than this needs review. */
 export const REVIEW_WINDOW_MS = 30 * MINUTE_MS;
@@ -69,13 +67,6 @@ const SEVERITY_RANK: Record<SeverityLevel | 'unrated', number> = {
   unrated: 2,
   low: 3,
 };
-
-/** Midnight in the Philippines on the day `now` falls in there. */
-export function startOfPhilippineDay(now: Date): Date {
-  const local = new Date(now.getTime() + PHILIPPINE_OFFSET_MS);
-  local.setUTCHours(0, 0, 0, 0);
-  return new Date(local.getTime() - PHILIPPINE_OFFSET_MS);
-}
 
 /** Why an open report needs a responder now; empty when it doesn't. */
 export function attentionReasons(

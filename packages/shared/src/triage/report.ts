@@ -42,6 +42,64 @@ export const reportFeedItemSchema = z.object({
 });
 export type ReportFeedItem = z.output<typeof reportFeedItemSchema>;
 
+/** The fields the feed sorts by. */
+export const reportSortSchema = z.enum(['received', 'severity', 'type']);
+export type ReportSort = z.infer<typeof reportSortSchema>;
+
+export const sortDirSchema = z.enum(['asc', 'desc']);
+export type SortDir = z.infer<typeof sortDirSchema>;
+
+/** A status filter; `open` stands for every open status. */
+export const reportStatusFilterSchema = z.enum([
+  'open',
+  ...reportStatusSchema.options,
+]);
+export type ReportStatusFilter = z.infer<typeof reportStatusFilterSchema>;
+
+/** Time received: since midnight in the Philippines, or the last 7 or 30 days. */
+export const receivedRangeSchema = z.enum(['today', '7d', '30d']);
+export type ReceivedRange = z.infer<typeof receivedRangeSchema>;
+
+/** The feed's filters, one value each; a missing one keeps every report. */
+export const reportFiltersSchema = z.object({
+  /** An incident type's code. */
+  type: z.string().trim().min(1).max(100).optional(),
+  severity: severityLevelSchema.optional(),
+  status: reportStatusFilterSchema.optional(),
+  /** A barangay's name. */
+  barangay: z.string().trim().min(1).max(200).optional(),
+  received: receivedRangeSchema.optional(),
+});
+export type ReportFilters = z.infer<typeof reportFiltersSchema>;
+
+/** How many reports one page of the feed holds. */
+export const REPORT_PAGE_SIZE = 25;
+
+/** Which page of the feed to return, and how it is searched, filtered and sorted. */
+export const reportPageQuerySchema = reportFiltersSchema
+  .extend({
+    page: z.coerce.number().int().min(1).default(1),
+    /** Matches the type, first message, barangay, location text or resident name. */
+    search: z.string().trim().max(200).default(''),
+    sort: reportSortSchema.default('received'),
+    dir: sortDirSchema.default('desc'),
+  })
+  .strict();
+export type ReportPageQuery = z.output<typeof reportPageQuerySchema>;
+
+/** The same search, filters and sort for a list that returns every match at once. */
+export const reportListQuerySchema = reportPageQuerySchema.omit({ page: true });
+export type ReportListQuery = z.output<typeof reportListQuerySchema>;
+
+/** One page of the feed; `total` counts every report that matches, not just this page. */
+export const reportPageSchema = z.object({
+  items: z.array(reportFeedItemSchema),
+  page: z.int().min(1),
+  pageSize: z.int().min(1),
+  total: z.int().min(0),
+});
+export type ReportPage = z.output<typeof reportPageSchema>;
+
 /**
  * One `ReportEdit` row as the history shows it. Values are stored as the
  * column holds them; the API returns `incidentTypeId` and `barangayId` values

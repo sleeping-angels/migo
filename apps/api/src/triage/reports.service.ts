@@ -7,10 +7,16 @@ import {
 } from '@nestjs/common';
 import {
   canChangeStatus,
+  openReportStatusSchema,
+  receivedSince,
   REPORT_EVENTS,
+  REPORT_PAGE_SIZE,
   type ReportCorrection,
   type ReportDetail,
   type ReportFeedItem,
+  type ReportListQuery,
+  type ReportPage,
+  type ReportPageQuery,
   type ReportStatus,
   type ReportStatusUndo,
   reportUpdatedEventSchema,
@@ -22,6 +28,7 @@ import { RealtimeService } from '../realtime/realtime.service.js';
 import {
   type EditableReport,
   type Executor,
+  type FeedOptions,
   type NewReportEdit,
   TriageRepository,
   type VictimFields,
@@ -60,6 +67,22 @@ function victimFields(v: VictimCorrection): VictimFields {
   };
 }
 
+/**
+ * The query as the repository filters by it: `open` becomes the open statuses
+ * and a time range becomes its cutoff, the same rules the summary counts by.
+ */
+function feedOptions(query: ReportListQuery, now: Date): FeedOptions {
+  const { status, received, ...rest } = query;
+  return {
+    ...rest,
+    statuses:
+      status === 'open'
+        ? [...openReportStatusSchema.options]
+        : status && [status],
+    receivedSince: received && receivedSince(received, now),
+  };
+}
+
 @Injectable()
 export class ReportsService {
   private readonly logger = new Logger(ReportsService.name);
@@ -70,10 +93,29 @@ export class ReportsService {
     private readonly feedback: FeedbackService,
   ) {}
 
-  /** Every report for the feed list, newest first. */
-  // TODO(#40): sort and filters.
-  findFeed(): Promise<ReportFeedItem[]> {
-    return this.repository.findFeed();
+  /**
+   * Every report that matches the search and filters, in the asked order
+   * (FR26); with none set, all of them, newest first.
+   */
+  findFeed(
+    query: ReportListQuery,
+    now = new Date(),
+  ): Promise<ReportFeedItem[]> {
+    return this.repository.findFeedMatching(feedOptions(query, now));
+  }
+
+  /** One page of the same list, 25 at a time, with how many match in all. */
+  async findFeedPage(
+    query: ReportPageQuery,
+    now = new Date(),
+  ): Promise<ReportPage> {
+    const { page, ...list } = query;
+    const { items, total } = await this.repository.findFeedPage({
+      ...feedOptions(list, now),
+      page,
+      pageSize: REPORT_PAGE_SIZE,
+    });
+    return { items, page, pageSize: REPORT_PAGE_SIZE, total };
   }
 
   /** One report as the feed shows it, e.g. to push a new report live. */

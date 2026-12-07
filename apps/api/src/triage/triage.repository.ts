@@ -6,19 +6,24 @@ import {
   type ReportDetail,
   type ReportEdit,
   type ReportFeedItem,
+  type ReportSort,
   type ReportStatus,
   type SeverityLevel,
+  type SortDir,
 } from '@repo/shared';
 import {
   and,
+  asc,
   count,
   desc,
   eq,
   gt,
   gte,
+  ilike,
   inArray,
   isNull,
   ne,
+  or,
   sql,
   type SQL,
 } from 'drizzle-orm';
@@ -107,13 +112,119 @@ export interface NewReportEdit {
   newValue: unknown;
 }
 
+/** What the feed is narrowed and ordered by. */
+export interface FeedOptions {
+  /** Text the type, first message, barangay, location or resident name must contain. */
+  search: string;
+  sort: ReportSort;
+  dir: SortDir;
+  /** An incident type's code. */
+  type?: string;
+  severity?: SeverityLevel;
+  statuses?: ReportStatus[];
+  /** A barangay's name. */
+  barangay?: string;
+  /** Keeps reports received at or after this. */
+  receivedSince?: Date;
+}
+
+/** One page of it. */
+export interface FeedPageOptions extends FeedOptions {
+  page: number;
+  pageSize: number;
+}
+
+/**
+ * The report's incident type name, for searching and sorting by it. Other
+ * tables are named in plain SQL here and in the search below: a relational
+ * query rewrites every column object to the root table, so
+ * `incidentType.name` would come out as `report.name`.
+ */
+const typeName = sql`(select t.name from incident_type t where t.id = ${report.incidentTypeId})`;
+
+/** The feed's order; reports without the sorted field go last, and ties are newest first. */
+function feedOrder(sort: ReportSort, dir: SortDir): SQL[] {
+  const way = dir === 'asc' ? sql`asc` : sql`desc`;
+  const newest = [desc(report.createdAt), desc(report.id)];
+  // The enum's order is low to critical, so it sorts by urgency.
+  if (sort === 'severity') {
+    return [sql`${report.severity} ${way} nulls last`, ...newest];
+  }
+  if (sort === 'type') return [sql`${typeName} ${way} nulls last`, ...newest];
+  return dir === 'asc' ? [asc(report.createdAt), asc(report.id)] : newest;
+}
+
 @Injectable()
 export class TriageRepository {
   constructor(@Inject(DB) private readonly db: Database) {}
 
-  /** Every report as the feed shows it, newest first. */
-  findFeed(): Promise<ReportFeedItem[]> {
-    return this.findFeedItems();
+  /** Every report that matches, in the asked order; the board shows them all at once. */
+  findFeedMatching(options: FeedOptions): Promise<ReportFeedItem[]> {
+    return this.findFeedItems(this.feedWhere(options), {
+      orderBy: feedOrder(options.sort, options.dir),
+    });
+  }
+
+  /**
+   * One page of the feed and how many reports match in all. Searching,
+   * filtering and sorting run in the database, so the page is cut from the
+   * whole set and not from what one response happened to hold.
+   */
+  async findFeedPage(
+    options: FeedPageOptions,
+  ): Promise<{ items: ReportFeedItem[]; total: number }> {
+    const { page, pageSize, sort, dir } = options;
+    const where = this.feedWhere(options);
+    const [items, [row]] = await Promise.all([
+      this.findFeedItems(where, {
+        orderBy: feedOrder(sort, dir),
+        limit: pageSize,
+        offset: (page - 1) * pageSize,
+      }),
+      this.db.select({ count: count() }).from(report).where(where),
+    ]);
+    return { items, total: row?.count ?? 0 };
+  }
+
+  /** The feed's search and filters as one condition. */
+  private feedWhere(options: FeedOptions) {
+    const { search, type, severity, statuses, receivedSince } = options;
+    const pattern = `%${search}%`;
+
+    // Every condition that is set must hold; an unset one is left out.
+    return and(
+      type
+        ? inArray(
+            report.incidentTypeId,
+            this.db
+              .select({ id: incidentType.id })
+              .from(incidentType)
+              .where(eq(incidentType.code, type)),
+          )
+        : undefined,
+      severity ? eq(report.severity, severity) : undefined,
+      statuses ? inArray(report.status, statuses) : undefined,
+      options.barangay
+        ? inArray(
+            report.barangayId,
+            this.db
+              .select({ id: barangay.id })
+              .from(barangay)
+              .where(eq(barangay.name, options.barangay)),
+          )
+        : undefined,
+      receivedSince ? gte(report.createdAt, receivedSince) : undefined,
+      // The same fields the feed card shows: any one containing the text passes.
+      search
+        ? or(
+            ilike(report.locationText, pattern),
+            sql`${typeName} ilike ${pattern}`,
+            sql`exists (select 1 from barangay b where b.id = ${report.barangayId} and b.name ilike ${pattern})`,
+            sql`exists (select 1 from resident r where r.id = ${report.residentId} and r.name ilike ${pattern})`,
+            sql`(select m.body from message m where m.report_id = ${report.id} order by m.created_at limit 1) ilike ${pattern}`,
+          )
+        : undefined,
+    );
   }
 
   /** Reports in the given statuses as the feed shows them, newest first. */
@@ -491,10 +602,15 @@ export class TriageRepository {
     }));
   }
 
-  private async findFeedItems(where?: SQL): Promise<ReportFeedItem[]> {
+  private async findFeedItems(
+    where?: SQL,
+    slice?: { orderBy: SQL[]; limit?: number; offset?: number },
+  ): Promise<ReportFeedItem[]> {
     const rows = await this.db.query.report.findMany({
       where,
-      orderBy: (r, { desc }) => desc(r.createdAt),
+      orderBy: slice?.orderBy ?? ((r, { desc }) => desc(r.createdAt)),
+      limit: slice?.limit,
+      offset: slice?.offset,
       columns: reportColumns,
       with: {
         ...reportRelations,

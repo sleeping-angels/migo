@@ -4,7 +4,6 @@ import {
   attentionReasons,
   median,
   ReportInsightsService,
-  startOfPhilippineDay,
 } from './report-insights.service.js';
 import type { TriageRepository } from './triage.repository.js';
 
@@ -43,19 +42,6 @@ function report(overrides: Partial<ReportFeedItem> = {}): ReportFeedItem {
 function service(repository: Partial<Record<keyof TriageRepository, unknown>>) {
   return new ReportInsightsService(repository as unknown as TriageRepository);
 }
-
-describe('startOfPhilippineDay', () => {
-  it.each([
-    // 07:59 UTC is 15:59 in Manila: same day.
-    ['2026-10-29T07:59:00.000Z', '2026-10-28T16:00:00.000Z'],
-    // 16:00 UTC is midnight the next day in Manila.
-    ['2026-10-29T16:00:00.000Z', '2026-10-29T16:00:00.000Z'],
-    // 15:59 UTC is still 23:59 the same day.
-    ['2026-10-29T15:59:00.000Z', '2026-10-28T16:00:00.000Z'],
-  ])('maps %s to %s', (at, start) => {
-    expect(startOfPhilippineDay(new Date(at)).toISOString()).toBe(start);
-  });
-});
 
 describe('ReportInsightsService.summarize', () => {
   it('totals open reports by status and severity, with unrated ones apart', async () => {
