@@ -18,6 +18,7 @@ import {
   ChatIntakeService,
   FINISH_CHOICES,
   FOLLOW_UP_REPLY,
+  INTENT_DEADLINE_MS,
   NEW_REPORT_CHOICE,
   type IntakeState,
   RECEIVED_REPLY,
@@ -569,6 +570,64 @@ describe('ChatIntakeService', () => {
       await service.handle('messenger', recorded, 'may sunog', thread);
       expect(intake.saveParse).not.toHaveBeenCalled();
       expect(sent()).toEqual([RECEIVED_REPLY, QUESTIONS.incidentType.ask]);
+    });
+
+    describe('past the intent deadline', () => {
+      beforeEach(() => vi.useFakeTimers());
+      afterEach(() => vi.useRealTimers());
+
+      /** Classifies `result` after `ms`. */
+      const classifyIn = (ms: number, result: ClassifiedMessage) =>
+        classifier.classify.mockImplementation(
+          () => new Promise((resolve) => setTimeout(() => resolve(result), ms)),
+        );
+
+      it('acknowledges first, then fills the fields from the same call', async () => {
+        classifyIn(
+          INTENT_DEADLINE_MS + 3_000,
+          classified({ severity: { value: 'high', confidence: 0.9 } }),
+        );
+
+        const handled = service.handle('messenger', recorded, 'sunog', thread);
+        await vi.advanceTimersByTimeAsync(INTENT_DEADLINE_MS);
+        expect(sent()).toEqual([RECEIVED_REPLY]);
+
+        await vi.advanceTimersByTimeAsync(3_000);
+        await handled;
+        expect(classifier.classify).toHaveBeenCalledTimes(1);
+        expect(saved().answers.severity).toBe('high');
+        expect(sent()).toEqual([RECEIVED_REPLY, QUESTIONS.severity.ask]);
+      });
+
+      it('files a late question as a report', async () => {
+        classifyIn(INTENT_DEADLINE_MS + 1, classified({}, 'question'));
+
+        const handled = service.handle('messenger', recorded, 'when', thread);
+        await vi.advanceTimersByTimeAsync(INTENT_DEADLINE_MS + 1);
+        await handled;
+        expect(info.answer).not.toHaveBeenCalled();
+        expect(sent()[0]).toBe(RECEIVED_REPLY);
+      });
+
+      it('files a late status question as a report', async () => {
+        classifyIn(INTENT_DEADLINE_MS + 1, classified({}, 'status'));
+
+        const handled = service.handle('messenger', recorded, 'status', thread);
+        await vi.advanceTimersByTimeAsync(INTENT_DEADLINE_MS + 1);
+        await handled;
+        expect(feedback.statusReply).not.toHaveBeenCalled();
+        expect(sent()[0]).toBe(RECEIVED_REPLY);
+      });
+
+      it('files a late profile change as a report', async () => {
+        classifyIn(INTENT_DEADLINE_MS + 1, classified({}, 'profile'));
+
+        const handled = service.handle('messenger', recorded, 'bago', thread);
+        await vi.advanceTimersByTimeAsync(INTENT_DEADLINE_MS + 1);
+        await handled;
+        expect(profiles.start).not.toHaveBeenCalled();
+        expect(sent()[0]).toBe(RECEIVED_REPLY);
+      });
     });
 
     it('still asks the next question when saving the fields fails', async () => {

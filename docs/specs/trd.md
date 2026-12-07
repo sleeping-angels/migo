@@ -46,8 +46,8 @@ flowchart LR
     DASH -->|REST| MOD
     RT -->|Socket.IO| DASH
     API --> DB
-    JOBS --> CLA
-    JOBS --> GEM
+    IN --> CLA
+    IN --> GEM
     MOD --> GEO
 ```
 
@@ -71,13 +71,13 @@ One module per epic, named the same in the API, web app, shared package, docs an
 
 Platform modules serve the others:
 
-| Module     | Does                                                         |
-| ---------- | ------------------------------------------------------------ |
-| `auth`     | Better Auth, the global session guard and role guards        |
-| `realtime` | Socket.IO gateway; server-to-client pushes only              |
-| `geo`      | Barangay lookup, Nominatim geocoding (cached), map tiles     |
-| `mail`     | Outgoing email over SMTP                                     |
-| `jobs`     | pg-boss queues: outbound sends, classifier calls, sheet sync |
+| Module     | Does                                                     |
+| ---------- | -------------------------------------------------------- |
+| `auth`     | Better Auth, the global session guard and role guards    |
+| `realtime` | Socket.IO gateway; server-to-client pushes only          |
+| `geo`      | Barangay lookup, Nominatim geocoding (cached), map tiles |
+| `mail`     | Outgoing email over SMTP                                 |
+| `jobs`     | pg-boss queues: outbound sends, sheet sync               |
 
 ## Integrations
 
@@ -103,7 +103,6 @@ sequenceDiagram
     participant M as Messenger
     participant CH as channels
     participant IN as intake
-    participant J as jobs
     participant G as Clairic, then Gemini
     participant RT as realtime
     participant D as Dashboard
@@ -113,19 +112,19 @@ sequenceDiagram
     CH->>CH: Save the Message row
     CH-->>M: 200 OK
     CH->>IN: New message
+    IN->>G: Message text
     opt No open report
+        Note over IN,G: Waits up to the intent deadline
         IN->>IN: Create a pending report
         IN->>RT: report:created
         RT-->>D: New feed item
         IN->>M: Got it, with the hotline
     end
-    IN->>J: Queue classification
-    J->>G: Message text
     alt Parsed
-        G-->>J: Each field with a confidence
-        J->>IN: Fill the fields it's sure of
+        G-->>IN: Intent, and each field with a confidence
+        IN->>IN: Fill the fields it's sure of
     else Failed or timed out
-        J->>IN: Mark parsed_automatically false
+        IN->>IN: Mark parsed_automatically false
     end
     loop Each field still missing
         IN->>M: Ask the next question
@@ -148,7 +147,7 @@ sequenceDiagram
 - The first message opens a pending report unless it is a question about MDRRMO, which is answered instead (FR16), so an incident reaches the feed even if the resident stops answering (FR40). Later messages fill in the same report.
 - A field fills only when the classifier is confident about it; everything else is asked. The resident sees the same conversation either way, with fewer or more questions. Thresholds and the timeout come from the labeled test set.
 - The classifier fills only missing fields, never replacing an answer, with one exception: a correction typed at the review card. There it may change a field, because the bot shows the resident every change before they confirm.
-- The same call also returns the message's intent (incident, general question, status question, profile change or unclear), which routes it as in [user-flows.md](user-flows.md#start-a-conversation). A new conversation is classified before its report is created, so a general question at or above the confidence threshold starts no report. A message that can't be classified is treated as an incident.
+- The same call also returns the message's intent (incident, general question, status question, profile change or unclear), which routes it as in [user-flows.md](user-flows.md#start-a-conversation). A new conversation's intent is awaited for a short deadline before its report is created, so a general question at or above the confidence threshold starts no report. A message that can't be classified by then is treated as an incident: its report is created and acknowledged at once, and the same call fills its fields when it returns. An emergency sent as a conversation's first message waits at most the deadline for its acknowledgement, never the classifier's full timeout. The exception is a message sent while the profile asks for free text (a name or address): it's classified in full, since a timeout there can't simply mean an incident.
 - A failed or timed-out classification leaves the report pending, linked to its raw message and marked for review. Nothing is lost.
 - Location resolves in order: a barangay match, then a shared location (Messenger pin or browser geolocation), then cached Nominatim.
 - The bot asks whether the report is about the sender. A no sets `is_proxy` (Stretch). Victims are recorded without names (FR9).
@@ -271,20 +270,20 @@ sequenceDiagram
 
 ## Non-functional requirements approach
 
-| NFR               | Approach                                                                                                                                                        |
-| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| NFR1 Uptime       | Render restarts the API on failure. UptimeRobot pings `/health` every 10 minutes, which also keeps the free instance awake. An Azure VM is the fallback host.   |
-| NFR2 Security     | Session guard on every route, role guards, TLS everywhere. See [Security and privacy](#security-and-privacy).                                                   |
-| NFR3 Privacy      | No victim names, a privacy notice with its time recorded (FR41), minimal fields on public pages.                                                                |
-| NFR4 Retention    | No automatic deletion. Nightly `pg_dump` kept as a workflow artifact (90 days at most). Free tiers can't hold 1-year backups; revisit if hosting gets a budget. |
-| NFR5 Brownouts    | The dashboard caches the app shell and the last-loaded feed for read-only offline use, with a "last updated" banner. Every bot message carries the hotline.     |
-| NFR6 Redundancy   | Messenger and the public web form feed the same intake service. Either works if the other fails.                                                                |
-| NFR7 Coexistence  | Sheet sync and form exports (Stretch) feed the office's existing records instead of replacing them.                                                             |
-| NFR8 Realtime     | Socket.IO pushes, under 5 s from report to feed.                                                                                                                |
-| NFR9 Old hardware | The map loads lazily. Tested on the office's oldest PC.                                                                                                         |
-| NFR10 Load spikes | Webhooks acknowledge at once, and classifier calls and sends queue in pg-boss.                                                                                  |
-| NFR11 Maintenance | One language (TypeScript) end to end, one module per domain, docs in the repo.                                                                                  |
-| NFR13 Cloud       | Managed free tiers: Cloudflare Pages, Render, Neon.                                                                                                             |
+| NFR               | Approach                                                                                                                                                                                                              |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| NFR1 Uptime       | Render restarts the API on failure. UptimeRobot pings `/health` every 10 minutes, which also keeps the free instance awake. An Azure VM is the fallback host.                                                         |
+| NFR2 Security     | Session guard on every route, role guards, TLS everywhere. See [Security and privacy](#security-and-privacy).                                                                                                         |
+| NFR3 Privacy      | No victim names, a privacy notice with its time recorded (FR41), minimal fields on public pages.                                                                                                                      |
+| NFR4 Retention    | No automatic deletion. Nightly `pg_dump` kept as a workflow artifact (90 days at most). Free tiers can't hold 1-year backups; revisit if hosting gets a budget.                                                       |
+| NFR5 Brownouts    | The dashboard caches the app shell and the last-loaded feed for read-only offline use, with a "last updated" banner. Every bot message carries the hotline.                                                           |
+| NFR6 Redundancy   | Messenger and the public web form feed the same intake service. Either works if the other fails.                                                                                                                      |
+| NFR7 Coexistence  | Sheet sync and form exports (Stretch) feed the office's existing records instead of replacing them.                                                                                                                   |
+| NFR8 Realtime     | Socket.IO pushes, under 5 s from report to feed.                                                                                                                                                                      |
+| NFR9 Old hardware | The map loads lazily. Tested on the office's oldest PC.                                                                                                                                                               |
+| NFR10 Load spikes | Webhooks acknowledge at once, a resident's first reply waits at most the intent deadline, and sends queue in pg-boss. Intake calls the classifier in-process, since the deadline races the same call it later awaits. |
+| NFR11 Maintenance | One language (TypeScript) end to end, one module per domain, docs in the repo.                                                                                                                                        |
+| NFR13 Cloud       | Managed free tiers: Cloudflare Pages, Render, Neon.                                                                                                                                                                   |
 
 ## Tech stack
 

@@ -69,6 +69,13 @@ export const RECEIVED_REPLY = `We received your report. MDRRMO responders can se
 export const FOLLOW_UP_REPLY =
   'Added to your report. Tap "New report" if this is a different incident.';
 
+/**
+ * How long a conversation's first message waits for its intent before it's
+ * filed as an incident and acknowledged. Covers Clairic, which answers in
+ * under a second; a slower result still fills the report's fields.
+ */
+export const INTENT_DEADLINE_MS = 2_000;
+
 /** Starts another report, as a tap or typed in any case. */
 export const NEW_REPORT_CHOICE = 'New report';
 
@@ -216,8 +223,15 @@ export class ChatIntakeService implements OnModuleInit {
       );
     }
     if (!first || !text) classified = null;
+    // A classification past the intent deadline, still filling the fields.
+    let late: Promise<ClassifiedMessage | null> | undefined;
     if (first && text) {
-      if (classified === undefined) classified = await this.classify(text);
+      if (classified === undefined) {
+        const classifying = this.classify(text);
+        const result = await within(classifying, INTENT_DEADLINE_MS);
+        if (result === LATE) late = classifying;
+        classified = result === LATE ? null : result;
+      }
       if (isSure(classified, 'question')) {
         return this.answerQuestion(channel, recorded.residentId, text);
       }
@@ -240,7 +254,9 @@ export class ChatIntakeService implements OnModuleInit {
       await this.reply(turn, RECEIVED_REPLY);
       if (first) {
         // The first message was already classified; a failed read falls back
-        // to the guided form instead of paying for a second call.
+        // to the guided form instead of paying for a second call. A late
+        // result's intent is ignored: the report is filed and acknowledged.
+        if (late) classified = await late;
         if (classified) {
           await this.saveClassified(
             turn,
@@ -785,6 +801,24 @@ function correctionContext(summary: ReviewSummary) {
   return `The resident already sent this report and is now correcting it. ${formatReview(summary)}
 
 Read their message as a correction to it. Answer only the fields the message says were wrong, and null for the rest. New details about the same incident, such as someone trapped or the water rising, don't change its type. A place they give, like a landmark, is in the report's barangay unless they name another barangay.`;
+}
+
+const LATE = Symbol('late');
+
+/** `promise`'s result, or {@link LATE} if it takes longer than `ms`. */
+async function within<T>(
+  promise: Promise<T>,
+  ms: number,
+): Promise<T | typeof LATE> {
+  let timer: NodeJS.Timeout | undefined;
+  const deadline = new Promise<typeof LATE>((resolve) => {
+    timer = setTimeout(() => resolve(LATE), ms);
+  });
+  try {
+    return await Promise.race([promise, deadline]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /** Whether the classifier is sure the message is `intent`. */
