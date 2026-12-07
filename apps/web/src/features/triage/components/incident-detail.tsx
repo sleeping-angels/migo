@@ -9,10 +9,10 @@ import { LoadError } from '@/components/load-error';
 import { ReportId } from '@/components/report-id';
 import { ResidentLabel } from '@/components/resident-label';
 import { SexLabel } from '@/components/sex-label';
-import { LocationLabel } from '@/components/location-label';
 import { SeverityBadge, StatusBadge } from '@/components/report-badges';
 import { EditReportDialog } from './edit-report-dialog';
 import { ReportEditHistory } from './report-edit-history';
+import { ReportLocation } from './report-location';
 import { ReportNotFound } from './report-not-found';
 import { ReportMap } from './report-map';
 import { ReportStatusActions } from './report-status-actions';
@@ -233,7 +233,7 @@ function DetailsCard({ report }: { report: ReportDetail }) {
         <dl className="flex flex-col gap-3">
           <DetailRow
             label="Location"
-            value={place && <LocationLabel text={place} reportId={report.id} />}
+            value={ReportLocation({ text: place, report })}
           />
           <DetailRow label="Source" value={label(report.sourceChannel)} />
           <DetailRow

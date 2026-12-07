@@ -37,6 +37,7 @@ const wire = {
   ],
   edits: [],
   intakeOpen: false,
+  locationOutsideMiagao: false,
   cancelledByResident: false,
   createdAt: at,
   updatedAt: at,
@@ -107,6 +108,19 @@ describe('ReportDetails', () => {
     expect(await screen.findByText('Shared a location')).toBeDefined();
     expect(screen.getByText('MIGO,')).toBeDefined();
     expect(screen.getByText('Responder,')).toBeDefined();
+  });
+
+  it('marks a pin outside Miagao, even with no place written', async () => {
+    respondWith(200, {
+      ...wire,
+      locationText: null,
+      locationOutsideMiagao: true,
+    });
+    renderWithProviders(<ReportDetails reportId={id} />);
+    await screen.findByText('Flood');
+    expect(screen.getByText('Location').nextSibling?.textContent).toBe(
+      'Outside Miagao',
+    );
   });
 
   it('shows "Not given" for an empty field', async () => {

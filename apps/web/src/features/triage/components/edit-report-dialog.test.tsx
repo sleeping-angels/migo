@@ -52,6 +52,7 @@ const report = (changes: Record<string, unknown> = {}) =>
     messages: [],
     edits: [],
     intakeOpen: false,
+    locationOutsideMiagao: false,
     cancelledByResident: false,
     createdAt: at,
     updatedAt: at,

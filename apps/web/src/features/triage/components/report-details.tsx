@@ -9,7 +9,6 @@ import { IncidentTypeLabel } from '@/components/incident-type-label';
 import { LoadError } from '@/components/load-error';
 import { ReportId } from '@/components/report-id';
 import { SexLabel } from '@/components/sex-label';
-import { LocationLabel } from '@/components/location-label';
 import { SeverityBadge, StatusBadge } from '@/components/report-badges';
 import { Button } from '@/components/ui/button';
 import {
@@ -18,6 +17,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@/components/ui/empty';
+import { ReportLocation } from './report-location';
 import { ReportMap } from './report-map';
 import {
   ResizableHandle,
@@ -304,11 +304,7 @@ function ReportFields({ report }: { report: ReportDetail }) {
         <DetailItem label="Barangay" value={report.barangay?.name} />
         <DetailItem
           label="Location"
-          value={
-            report.locationText && (
-              <LocationLabel text={report.locationText} reportId={report.id} />
-            )
-          }
+          value={ReportLocation({ text: report.locationText, report })}
         />
         <DetailItem
           label="Incident time"

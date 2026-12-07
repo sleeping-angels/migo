@@ -54,6 +54,7 @@ const detail: ReportDetail = {
   ],
   edits: [],
   intakeOpen: false,
+  locationOutsideMiagao: false,
   cancelledByResident: false,
   createdAt: at,
   updatedAt: at,
