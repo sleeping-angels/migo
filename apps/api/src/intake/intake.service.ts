@@ -109,7 +109,8 @@ export class IntakeService {
   /**
    * Files a resident's chat message under their open report, or starts a
    * pending report with it, so even a lone first message reaches the feed.
-   * With `newReport`, it always starts one; the old report then stops taking
+   * With `newReport`, it always starts one, moving the message there if it
+   * was filed under the open report; the old report then stops taking
    * messages, since only the newest open report does.
    */
   async receiveMessage({
@@ -199,6 +200,11 @@ export class IntakeService {
       isProxy: progress.isProxy,
     };
     return INTAKE_FIELDS.filter((field) => known[field] == null);
+  }
+
+  /** The report as the classifier compares a later message to it; null until it has a type. */
+  openReportSummary(reportId: string) {
+    return this.repository.findOpenReportSummary(reportId);
   }
 
   /** The report's fields for the review card. */

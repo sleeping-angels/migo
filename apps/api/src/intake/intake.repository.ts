@@ -19,6 +19,7 @@ import {
   victim,
 } from '../database/schema/index.js';
 import { advisoryLock, type Executor } from '../database/transaction.js';
+import type { OpenReport } from './classifier.js';
 
 export interface CreatedReport {
   id: string;
@@ -321,6 +322,27 @@ export class IntakeRepository {
       victimCount: row.victims.length,
       contactNumber: row.resident?.contactNumber ?? null,
       isProxy: row.isProxy,
+    };
+  }
+
+  /**
+   * What the classifier compares a later message to; null until the report
+   * has a type.
+   */
+  async findOpenReportSummary(id: string): Promise<OpenReport | null> {
+    const row = await this.db.query.report.findFirst({
+      where: eq(report.id, id),
+      columns: { id: true },
+      with: {
+        incidentType: { columns: { name: true } },
+        barangay: { columns: { name: true } },
+      },
+    });
+    if (!row) throw new Error(`Report ${id} not found`);
+    if (!row.incidentType) return null;
+    return {
+      incidentType: row.incidentType.name,
+      barangay: row.barangay?.name ?? null,
     };
   }
 

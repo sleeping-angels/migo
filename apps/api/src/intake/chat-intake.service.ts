@@ -32,6 +32,8 @@ import {
   type ClassifyOptions,
   MESSAGE_CLASSIFIER,
   type MessageClassifier,
+  NEW_INCIDENT_CONFIDENCE,
+  type OpenReport,
 } from './classifier.js';
 import type { IntakeAnswers, ParsedAnswers } from './intake.repository.js';
 import type { ReviewSummary } from './intake.service.js';
@@ -69,6 +71,9 @@ import {
 export const RECEIVED_REPLY = `We received your report. MDRRMO responders can see it now.\n${EMERGENCY_LINE}`;
 export const FOLLOW_UP_REPLY =
   'Added to your report. Tap "New report" if this is a different incident.';
+/** Before {@link RECEIVED_REPLY} when a message is split off to a new report. */
+export const SPLIT_REPLY =
+  'This looks like a different incident, so I started a new report.';
 
 /**
  * How long a conversation's first message waits for its intent before it's
@@ -119,7 +124,9 @@ export type IntakeThread = Pick<Thread<IntakeState>, 'state' | 'setState'>;
  * classified: a question about MDRRMO is answered by the info module and
  * starts no report. Otherwise the message's fields are parsed, so only what
  * the classifier isn't sure of is asked. A message that isn't a report's first is
- * read as the answer to the question asked last. Once nothing is missing,
+ * read as the answer to the question asked last; one that isn't, or comes
+ * after the report is complete, starts a new report if the classifier is
+ * sure it's another incident. Once nothing is missing,
  * the resident confirms, edits or cancels the report on a review card.
  * Sending {@link NEW_REPORT_CHOICE} starts another report, and
  * {@link EDIT_PROFILE_CHOICE} lets the resident edit their profile
@@ -252,22 +259,10 @@ export class ChatIntakeService implements OnModuleInit {
     const turn = { channel, residentId: recorded.residentId, reportId };
 
     if (created) {
-      await this.reply(turn, RECEIVED_REPLY);
-      if (first) {
-        // The first message was already classified; a failed read falls back
-        // to the guided form instead of paying for a second call. A late
-        // result's intent is ignored: the report is filed and acknowledged.
-        if (late) classified = await late;
-        if (classified) {
-          await this.saveClassified(
-            turn,
-            text,
-            classified.fields,
-            await intake.missingFields(reportId),
-          );
-        }
-      }
-      return this.askNext(turn, thread);
+      // The first message was already classified; a failed read falls back
+      // to the guided form instead of paying for a second call. A late
+      // result's intent is ignored: the report is filed and acknowledged.
+      return this.welcome(turn, thread, text, late ?? classified);
     }
 
     // A draft or review from an older report is stale and ignored.
@@ -296,9 +291,15 @@ export class ChatIntakeService implements OnModuleInit {
     }
     if (!field) {
       // An update stays on the report, but a profile change ("my number is
-      // new") also opens the profile.
-      if (text && isSure(await this.classify(text), 'profile')) {
-        return this.startProfile(channel, residentId, thread);
+      // new") also opens the profile, and another incident starts a report.
+      if (text) {
+        const classified = await this.classifyOnReport(text, reportId);
+        if (isSure(classified, 'profile')) {
+          return this.startProfile(channel, residentId, thread);
+        }
+        if (classified && isNewIncident(classified)) {
+          return this.splitOff(turn, thread, recorded, text, classified);
+        }
       }
       return this.finish(turn, FOLLOW_UP_REPLY);
     }
@@ -306,12 +307,15 @@ export class ChatIntakeService implements OnModuleInit {
     if (field === 'victims') return this.askNext(turn, thread);
 
     if (!(await QUESTIONS[field].answer(text, turn, this.deps))) {
-      // Not an answer, but maybe a description ("may sunog sa simbahan") or
-      // a profile change ("bago na number ko"). The report stays open, and
-      // its questions resume after the profile's Done.
-      const classified = await this.classify(text);
+      // Not an answer, but maybe a description ("may sunog sa simbahan"),
+      // another incident, or a profile change ("bago na number ko"). The
+      // report stays open, and its questions resume after the profile's Done.
+      const classified = await this.classifyOnReport(text, reportId);
       if (isSure(classified, 'profile')) {
         return this.startProfile(channel, residentId, thread);
+      }
+      if (classified && isNewIncident(classified)) {
+        return this.splitOff(turn, thread, recorded, text, classified);
       }
       if (
         !classified ||
@@ -332,6 +336,76 @@ export class ChatIntakeService implements OnModuleInit {
     }
     // Rechecked, since an answer can add a field ("Yes" asks for victims).
     await this.askNext(turn, thread);
+  }
+
+  /**
+   * Replies to a report's first message, saves what `classifying` read from
+   * it, and asks what's still missing. A pending classification is awaited
+   * after the reply, so it never holds up the acknowledgment.
+   */
+  private async welcome(
+    turn: Turn,
+    thread: IntakeThread,
+    text: string,
+    classifying:
+      | ClassifiedMessage
+      | null
+      | undefined
+      | Promise<ClassifiedMessage | null>,
+    prefix?: string,
+  ) {
+    await this.reply(turn, withPrefix(RECEIVED_REPLY, prefix));
+    const classified = await classifying;
+    if (classified) {
+      await this.saveClassified(
+        turn,
+        text,
+        classified.fields,
+        await this.deps.intake.missingFields(turn.reportId),
+      );
+    }
+    return this.askNext(turn, thread);
+  }
+
+  /**
+   * Moves a message about another incident off the open report to a new
+   * one, as "New report" would have, filled from its classification.
+   */
+  private async splitOff(
+    turn: Turn,
+    thread: IntakeThread,
+    recorded: RecordedMessage,
+    text: string,
+    classified: ClassifiedMessage,
+  ) {
+    const { reportId } = await this.deps.intake.receiveMessage({
+      ...recorded,
+      channel: turn.channel,
+      newReport: true,
+    });
+    return this.welcome(
+      { ...turn, reportId },
+      thread,
+      text,
+      classified,
+      SPLIT_REPLY,
+    );
+  }
+
+  /**
+   * Classifies a message filed under an open report, asking whether it's
+   * another incident. Never throws; without the report, or before it has a
+   * type, it isn't asked, so a description sent instead of the type stays.
+   */
+  private async classifyOnReport(text: string, reportId: string) {
+    let openReport: OpenReport | undefined;
+    try {
+      openReport =
+        (await this.deps.intake.openReportSummary(reportId)) ?? undefined;
+    } catch (error) {
+      this.logger.error(`Reading the report failed: ${String(error)}`);
+    }
+    return this.classify(text, { openReport });
   }
 
   /** Saves a classifier result. Never throws, so the guided form still runs. */
@@ -832,6 +906,22 @@ function isSure(
   return (
     classified?.intent.value === intent &&
     classified.intent.confidence >= ACCEPT_CONFIDENCE
+  );
+}
+
+/**
+ * Whether the classifier is sure the message is another incident: not a
+ * question about MDRRMO or a report, and sure of a type or place, since only
+ * those make an incident new.
+ */
+function isNewIncident(classified: ClassifiedMessage): boolean {
+  const sure = sureOf(classified.fields);
+  return (
+    classified.newIncident.value === true &&
+    classified.newIncident.confidence >= NEW_INCIDENT_CONFIDENCE &&
+    !isSure(classified, 'question') &&
+    !isSure(classified, 'status') &&
+    (sure('incidentType') != null || sure('locationText') != null)
   );
 }
 
