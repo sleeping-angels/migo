@@ -49,9 +49,14 @@ function SearchProbe() {
 // The workspace with its page and filters read from the URL, as the route does.
 function FilteredByUrl() {
   const search = useRouterState({ select: (s) => s.location.search });
-  const { page, view, sort, dir, report, ...filters } =
+  const { page, type, severity, status, barangay, received } =
     parseIncidentsSearch(search);
-  return <IncidentsWorkspace page={page} filters={filters} />;
+  return (
+    <IncidentsWorkspace
+      page={page}
+      filters={{ type, severity, status, barangay, received }}
+    />
+  );
 }
 
 // The incident types the Type filter offers.
