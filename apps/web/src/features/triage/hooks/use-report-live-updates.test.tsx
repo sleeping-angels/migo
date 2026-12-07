@@ -1,29 +1,31 @@
 import { REPORT_EVENTS } from '@repo/shared';
+import { QueryClient } from '@tanstack/react-query';
 import { act, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import { authQueries } from '@/features/auth';
 import { renderWithProviders } from '@/testing/render';
 import { IncidentsWorkspace } from '../components/incidents-workspace';
 import { useReportLiveUpdates } from './use-report-live-updates';
 
 // Handlers the page subscribed, so a test can push an event as the server would.
-const handlers = vi.hoisted(() => new Map<string, () => void>());
+const handlers = vi.hoisted(
+  () => new Map<string, (payload: unknown) => void>(),
+);
 vi.mock('@/features/realtime', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/features/realtime')>()),
-  useRealtimeEvent: (event: string, handler: () => void) => {
+  useRealtimeEvent: (event: string, handler: (payload: unknown) => void) => {
     handlers.set(event, handler);
   },
   useRealtimeReconnect: () => {},
 }));
 
-// jsdom has no Web Audio; the chime is the outcome to check.
+// jsdom has no Web Audio; which sound plays is the outcome to check.
 const playSound = vi.hoisted(() => vi.fn());
-vi.mock('../lib/play-new-report-sound', () => ({
-  playNewReportSound: playSound,
-}));
+vi.mock('../lib/report-sounds', () => ({ playReportSound: playSound }));
 
-/** Fires `event` as if the realtime server pushed it. */
-function emit(event: string) {
-  act(() => handlers.get(event)?.());
+/** Fires `event` with `payload` as if the realtime server pushed it. */
+function emit(event: string, payload: unknown = item) {
+  act(() => handlers.get(event)?.(payload));
 }
 
 const id = '0b9a3f4e-8c1d-4e2a-9f6b-1c2d3e4f5a6b';
@@ -88,15 +90,70 @@ describe('useReportLiveUpdates', () => {
     expect(screen.getByText('New')).toBeDefined();
   });
 
-  it('plays a sound for a new report but not for an update', () => {
-    playSound.mockClear();
-    respondWithPage([]);
-    renderWithProviders(<LiveIncidents />, { path: '/dashboard/incidents' });
+  describe('sounds', () => {
+    const critical = { ...item, severity: 'critical' };
 
-    emit(REPORT_EVENTS.updated);
-    expect(playSound).not.toHaveBeenCalled();
+    /**
+     * Renders the live page, signed in as `me`, with `items` in the feed, and
+     * waits until it listens for events.
+     */
+    async function renderLive(items: unknown[] = []) {
+      playSound.mockClear();
+      respondWithPage(items);
+      const queryClient = new QueryClient({
+        defaultOptions: { queries: { retry: false } },
+      });
+      queryClient.setQueryData(authQueries.session().queryKey, {
+        user: { id: 'me' },
+      } as never);
+      renderWithProviders(<LiveIncidents />, {
+        path: '/dashboard/incidents',
+        queryClient,
+      });
+      await screen.findByText(
+        items.length ? 'Gataas na baha diri' : 'No reports yet',
+      );
+    }
 
-    emit(REPORT_EVENTS.created);
-    expect(playSound).toHaveBeenCalledOnce();
+    it('chimes for a new report', async () => {
+      await renderLive();
+      emit(REPORT_EVENTS.created);
+      expect(playSound.mock.calls).toEqual([['new']]);
+    });
+
+    it('plays only the critical alert for a new critical report', async () => {
+      await renderLive();
+      emit(REPORT_EVENTS.created, critical);
+      expect(playSound.mock.calls).toEqual([['critical']]);
+    });
+
+    it('plays the critical alert once when a pending report turns critical', async () => {
+      await renderLive();
+      emit(REPORT_EVENTS.updated);
+      emit(REPORT_EVENTS.updated, critical);
+      emit(REPORT_EVENTS.updated, critical);
+      expect(playSound.mock.calls).toEqual([['critical']]);
+    });
+
+    it('stays quiet for a report already critical when the page loaded', async () => {
+      await renderLive([critical]);
+      emit(REPORT_EVENTS.updated, critical);
+      expect(playSound).not.toHaveBeenCalled();
+    });
+
+    it('stays quiet for a report the responder logged', async () => {
+      await renderLive();
+      emit(REPORT_EVENTS.created, {
+        ...critical,
+        creator: { id: 'me', name: 'Andrian' },
+      });
+      expect(playSound).not.toHaveBeenCalled();
+    });
+
+    it('stays quiet when a report past pending is critical', async () => {
+      await renderLive();
+      emit(REPORT_EVENTS.updated, { ...critical, status: 'validated' });
+      expect(playSound).not.toHaveBeenCalled();
+    });
   });
 });
