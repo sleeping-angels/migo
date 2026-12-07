@@ -17,7 +17,7 @@ flowchart LR
         U2(["Report for someone else"]):::stretch
         U3(["Check report status"])
         U4(["Receive advisories"])
-        U5(["Answer a survey"]):::stretch
+        U5(["Answer a survey"])
         U6(["Ask a general question"])
         U7(["Set up profile"])
     end
@@ -208,7 +208,14 @@ flowchart TD
 
 ### Receive and respond to a broadcast
 
-The resident's side of [Compose and send a broadcast](#compose-and-send-a-broadcast).
+Residents receive advisories through Messenger. A check-in survey includes a
+question, quick-reply options and a respond-by time; tapping an option records
+one response for that resident and survey. Responders can see the response
+counts, successful deliveries without a response, and recorded answers on the
+broadcast detail page. Escalating an answer opens the New report dialog with
+the response time and barangay prefilled; a responder can configure report
+details before creating a pending report linked to the resident and originating
+survey response.
 
 ### Ask a general question
 
@@ -285,7 +292,7 @@ flowchart TD
         B["Pick a target: whole municipality,<br/>by barangay,<br>land type or hazard"]
         C["Send"]
         K(["See delivery counts"])
-        V["See survey results and<br/>non-respondents"]:::stretch
+        V["See survey results"]
         X(["Escalate a response<br/>into a report"]):::stretch
     end
     subgraph MIGO["MIGO"]
@@ -293,11 +300,11 @@ flowchart TD
         W{"Inside the<br/>messaging window?"}
         S["Send and mark sent<br/>or failed"]
         O["Mark outside_window"]
-        L["Log the response"]:::stretch
+        L["Log the response"]
     end
     subgraph RES["Resident"]
         R(["Receive the message"])
-        T["Tap a survey option"]:::stretch
+        T["Tap a survey option"]
     end
     A --> B --> C --> Q --> W
     W -->|Yes| S --> R

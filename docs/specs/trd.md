@@ -228,6 +228,8 @@ sequenceDiagram
 - Broadcasts create a Messenger delivery record for every opted-in resident in the selected target. Map-selected barangays, hazard classifications, and land types narrow this set. Active filters intersect; within the hazard and land-type filters, a barangay may match any selected value. Hazard and land classifications come from the resident's barangay record. Residents without a Messenger identity or inbound-message timestamp are recorded as failed until another delivery channel is implemented. Residents whose last Page message is older than 24 hours are recorded as `outside_window`; otherwise MIGO attempts the send.
 - A send is allowed only inside Meta's 24-hour standard window after the resident's last message, tracked by `ResidentChannel.last_inbound_at`. Older deliveries are recorded as `outside_window` without contacting Meta; platform rejections are `failed`.
 - Targets are the whole municipality by default, or selected barangays and optional hazard and land-type classifications. The barangay filter, hazard filter, and land-type filter intersect.
+- A check-in survey sends its answer options as Messenger quick replies. A tap from a resident with a sent delivery records one `BroadcastResponse` before `respond_by`; repeated and late taps do not create another response.
+- Broadcast detail lists residents with a sent delivery and no response, counts answers by option, and lets responders create a pending report from a response. The report retains the resident, source channel, barangay and response timestamp; `BroadcastResponse.escalated_report_id` links the records and prevents another escalation.
 - Messaging needs a Facebook Page (the team's MIGO Page) and Meta App Review for messaging permissions.
 
 ### Sign-in and roles

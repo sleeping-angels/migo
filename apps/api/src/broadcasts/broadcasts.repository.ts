@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type {
+  SurveyCreate,
   BarangayLandType,
   BroadcastDetail,
   BroadcastPage,
@@ -28,10 +29,13 @@ import {
 } from 'drizzle-orm';
 import type { Database } from '../database/client.js';
 import { DB } from '../database/database.module.js';
+import type { Executor } from '../database/transaction.js';
 import {
   barangay,
   broadcast,
   broadcastDelivery,
+  broadcastOption,
+  broadcastResponse,
   resident,
   residentChannel,
 } from '../database/schema/index.js';
@@ -48,7 +52,11 @@ export interface BroadcastRecipient {
 }
 
 export interface QueuedBroadcastDelivery extends BroadcastRecipient {
+  broadcastId: string;
   messageBody: string;
+  kind: 'advisory' | 'survey';
+  options: string[];
+  respondBy: Date | null;
   sentAt: Date;
 }
 
@@ -63,6 +71,26 @@ interface CreateAdvisoryData {
   sentAt: Date;
 }
 
+interface CreateBroadcastData {
+  kind: 'advisory' | 'survey';
+  createdBy: string;
+  title: string | null;
+  messageBody: string;
+  targetBarangayIds: string[];
+  targetHazards: HazardType[];
+  targetLandTypes: BarangayLandType[];
+  isPublished: boolean;
+  respondBy: Date | null;
+  options: string[];
+  sentAt: Date;
+}
+
+export interface SurveyOptionToRespond {
+  broadcastId: string;
+  optionId: string;
+  status: 'open' | 'expired' | 'answered';
+}
+
 const BROADCAST_PAGE_SIZE = 5;
 const PUBLIC_ADVISORY_PAGE_SIZE = 10;
 
@@ -75,22 +103,64 @@ export class BroadcastsRepository {
     id: string;
     recipients: BroadcastRecipient[];
   }> {
+    return this.createBroadcast({
+      ...input,
+      kind: 'advisory',
+      respondBy: null,
+      options: [],
+    });
+  }
+
+  /** Saves a survey, its quick replies, and one delivery per targeted resident. */
+  async createSurvey(
+    input: SurveyCreate & { createdBy: string; sentAt: Date },
+  ): Promise<{ id: string; recipients: BroadcastRecipient[] }> {
+    return this.createBroadcast({
+      createdBy: input.createdBy,
+      kind: 'survey',
+      title: null,
+      messageBody: input.question,
+      targetBarangayIds: input.targetBarangayIds,
+      targetHazards: input.targetHazards,
+      targetLandTypes: input.targetLandTypes,
+      isPublished: false,
+      respondBy: input.respondBy,
+      options: input.options,
+      sentAt: input.sentAt,
+    });
+  }
+
+  private async createBroadcast(input: CreateBroadcastData): Promise<{
+    id: string;
+    recipients: BroadcastRecipient[];
+  }> {
     return this.db.transaction(async (tx) => {
       const [created] = await tx
         .insert(broadcast)
         .values({
           createdBy: input.createdBy,
-          kind: 'advisory',
+          kind: input.kind,
           title: input.title,
           messageBody: input.messageBody,
           targetBarangayIds: input.targetBarangayIds,
           targetHazards: input.targetHazards,
           targetLandTypes: input.targetLandTypes,
           isPublished: input.isPublished,
+          respondBy: input.respondBy,
           sentAt: input.sentAt,
         })
         .returning({ id: broadcast.id });
       if (!created) throw new Error('Failed to create broadcast');
+
+      if (input.options.length) {
+        await tx.insert(broadcastOption).values(
+          input.options.map((label, displayOrder) => ({
+            broadcastId: created.id,
+            label,
+            displayOrder,
+          })),
+        );
+      }
 
       const rows = await tx
         .select({
@@ -98,6 +168,7 @@ export class BroadcastsRepository {
           lastInboundAt: residentChannel.lastInboundAt,
         })
         .from(resident)
+        .leftJoin(barangay, eq(resident.barangayId, barangay.id))
         .leftJoin(
           residentChannel,
           and(
@@ -110,6 +181,23 @@ export class BroadcastsRepository {
             eq(resident.broadcastsOptIn, true),
             input.targetBarangayIds.length
               ? inArray(resident.barangayId, input.targetBarangayIds)
+              : undefined,
+            input.targetHazards.length
+              ? sql`${barangay.hazards} && ARRAY[${sql.join(
+                  input.targetHazards.map(
+                    (hazard) => sql`${hazard}::hazard_type`,
+                  ),
+                  sql`, `,
+                )}]::hazard_type[]`
+              : undefined,
+            input.targetLandTypes.length
+              ? or(
+                  ...input.targetLandTypes.map((landType) =>
+                    landType === 'coastal'
+                      ? eq(barangay.isCoastal, true)
+                      : eq(barangay.isUpland, true),
+                  ),
+                )
               : undefined,
           ),
         )
@@ -169,6 +257,140 @@ export class BroadcastsRepository {
     });
   }
 
+  /** Finds an unanswered or already answered sent-survey choice. */
+  async findSurveyOptionToRespond(
+    residentId: string,
+    channel: SourceChannel,
+    label: string,
+    now: Date,
+    surveyBroadcastId?: string,
+  ): Promise<SurveyOptionToRespond | null> {
+    const [row] = await this.db
+      .select({
+        broadcastId: broadcast.id,
+        optionId: broadcastOption.id,
+        responseId: broadcastResponse.id,
+        respondBy: broadcast.respondBy,
+      })
+      .from(broadcastOption)
+      .innerJoin(broadcast, eq(broadcast.id, broadcastOption.broadcastId))
+      .innerJoin(
+        broadcastDelivery,
+        and(
+          eq(broadcastDelivery.broadcastId, broadcast.id),
+          eq(broadcastDelivery.residentId, residentId),
+          eq(broadcastDelivery.channel, channel),
+        ),
+      )
+      .leftJoin(
+        broadcastResponse,
+        and(
+          eq(broadcastResponse.broadcastId, broadcast.id),
+          eq(broadcastResponse.residentId, residentId),
+        ),
+      )
+      .where(
+        and(
+          eq(broadcast.kind, 'survey'),
+          eq(broadcastOption.label, label),
+          surveyBroadcastId ? eq(broadcast.id, surveyBroadcastId) : undefined,
+          surveyBroadcastId
+            ? inArray(broadcastDelivery.status, ['sent', 'queued'])
+            : eq(broadcastDelivery.status, 'sent'),
+          isNotNull(broadcast.sentAt),
+        ),
+      )
+      .orderBy(desc(broadcast.sentAt), desc(broadcastOption.displayOrder))
+      .limit(1);
+
+    return row
+      ? {
+          broadcastId: row.broadcastId,
+          optionId: row.optionId,
+          status:
+            row.responseId !== null
+              ? 'answered'
+              : row.respondBy !== null && row.respondBy <= now
+                ? 'expired'
+                : 'open',
+        }
+      : null;
+  }
+
+  /** Permanently saves one answer per resident and survey. */
+  async createSurveyResponse(
+    broadcastId: string,
+    residentId: string,
+    selectedOptionId: string,
+  ): Promise<boolean> {
+    const [row] = await this.db
+      .insert(broadcastResponse)
+      .values({ broadcastId, residentId, selectedOptionId })
+      .onConflictDoNothing({
+        target: [broadcastResponse.broadcastId, broadcastResponse.residentId],
+      })
+      .returning({ id: broadcastResponse.id });
+    return row !== undefined;
+  }
+
+  /** Finds a response and its delivered resident context for escalation. */
+  async findSurveyResponseForEscalation(
+    broadcastId: string,
+    responseId: string,
+    tx: Executor = this.db,
+  ) {
+    const [row] = await tx
+      .select({
+        id: broadcastResponse.id,
+        residentId: resident.id,
+        channel: broadcastDelivery.channel,
+        barangayId: resident.barangayId,
+        barangayName: barangay.name,
+        respondedAt: broadcastResponse.respondedAt,
+        escalatedReportId: broadcastResponse.escalatedReportId,
+      })
+      .from(broadcastResponse)
+      .innerJoin(broadcast, eq(broadcast.id, broadcastResponse.broadcastId))
+      .innerJoin(resident, eq(resident.id, broadcastResponse.residentId))
+      .innerJoin(
+        broadcastDelivery,
+        and(
+          eq(broadcastDelivery.broadcastId, broadcastResponse.broadcastId),
+          eq(broadcastDelivery.residentId, broadcastResponse.residentId),
+          inArray(broadcastDelivery.status, ['sent', 'queued']),
+        ),
+      )
+      .leftJoin(barangay, eq(barangay.id, resident.barangayId))
+      .where(
+        and(
+          eq(broadcast.id, broadcastId),
+          eq(broadcast.kind, 'survey'),
+          eq(broadcastResponse.id, responseId),
+        ),
+      )
+      .limit(1);
+    return row ?? null;
+  }
+
+  /** Links a saved survey answer to the report created from it. */
+  async linkSurveyResponseToReport(
+    broadcastId: string,
+    responseId: string,
+    reportId: string,
+    tx: Executor = this.db,
+  ): Promise<void> {
+    await tx
+      .update(broadcastResponse)
+      .set({ escalatedReportId: reportId })
+      .where(
+        and(
+          eq(broadcastResponse.broadcastId, broadcastId),
+          eq(broadcastResponse.id, responseId),
+          sql`${broadcastResponse.escalatedReportId} is null`,
+        ),
+      );
+  }
+
   /** Persists the outcome of one delivery attempt. */
   async updateDeliveryStatus(
     deliveryId: string,
@@ -181,7 +403,7 @@ export class BroadcastsRepository {
       .where(eq(broadcastDelivery.id, deliveryId));
   }
 
-  /** Finds persisted queued advisory deliveries after a cursor for recovery. */
+  /** Finds queued deliveries after a cursor, with survey quick-reply labels. */
   async findQueuedDeliveries(
     afterDeliveryId: string | null,
     limit: number,
@@ -192,7 +414,10 @@ export class BroadcastsRepository {
         residentId: broadcastDelivery.residentId,
         channel: broadcastDelivery.channel,
         lastInboundAt: residentChannel.lastInboundAt,
+        kind: broadcast.kind,
         messageBody: broadcast.messageBody,
+        respondBy: broadcast.respondBy,
+        broadcastId: broadcast.id,
         sentAt: broadcast.sentAt,
       })
       .from(broadcastDelivery)
@@ -207,7 +432,7 @@ export class BroadcastsRepository {
       .where(
         and(
           eq(broadcastDelivery.status, 'queued'),
-          eq(broadcast.kind, 'advisory'),
+          inArray(broadcast.kind, ['advisory', 'survey']),
           isNotNull(broadcast.sentAt),
           afterDeliveryId
             ? gt(broadcastDelivery.id, afterDeliveryId)
@@ -217,19 +442,56 @@ export class BroadcastsRepository {
       .orderBy(asc(broadcastDelivery.id))
       .limit(limit);
 
+    const surveyIds = [
+      ...new Set(
+        rows.flatMap((row) => (row.kind === 'survey' ? [row.broadcastId] : [])),
+      ),
+    ];
+    const options = surveyIds.length
+      ? await this.db
+          .select({
+            broadcastId: broadcastOption.broadcastId,
+            label: broadcastOption.label,
+          })
+          .from(broadcastOption)
+          .where(inArray(broadcastOption.broadcastId, surveyIds))
+          .orderBy(asc(broadcastOption.displayOrder))
+      : [];
+    const optionsByBroadcast = new Map<string, string[]>();
+    for (const option of options) {
+      const current = optionsByBroadcast.get(option.broadcastId) ?? [];
+      current.push(option.label);
+      optionsByBroadcast.set(option.broadcastId, current);
+    }
+
     return rows.flatMap((row) =>
-      row.sentAt === null ? [] : [{ ...row, sentAt: row.sentAt }],
+      row.sentAt === null
+        ? []
+        : [
+            {
+              ...row,
+              messageBody:
+                row.kind === 'survey' && row.respondBy
+                  ? `${row.messageBody}\n\nPlease respond by ${row.respondBy.toLocaleString(
+                      'en-PH',
+                      {
+                        timeZone: 'Asia/Manila',
+                        dateStyle: 'medium',
+                        timeStyle: 'short',
+                      },
+                    )}.`
+                  : row.messageBody,
+              sentAt: row.sentAt,
+              options: optionsByBroadcast.get(row.broadcastId) ?? [],
+            },
+          ],
     );
   }
 
-  /** One sent advisory with its creator and persisted delivery counts. */
-  async findAdvisorySummary(id: string): Promise<BroadcastSummary | null> {
+  /** One sent broadcast with its creator and persisted delivery counts. */
+  async findBroadcastSummary(id: string): Promise<BroadcastSummary | null> {
     const row = await this.db.query.broadcast.findFirst({
-      where: and(
-        eq(broadcast.id, id),
-        eq(broadcast.kind, 'advisory'),
-        isNotNull(broadcast.sentAt),
-      ),
+      where: and(eq(broadcast.id, id), isNotNull(broadcast.sentAt)),
       columns: {
         id: true,
         kind: true,
@@ -272,9 +534,25 @@ export class BroadcastsRepository {
         targetHazard: true,
         targetHazards: true,
         targetLandTypes: true,
+        respondBy: true,
       },
       with: {
         creator: { columns: { id: true, name: true } },
+        options: {
+          columns: { id: true, label: true, displayOrder: true },
+          orderBy: (option, { asc }) => asc(option.displayOrder),
+        },
+        responses: {
+          columns: {
+            id: true,
+            selectedOptionId: true,
+            respondedAt: true,
+            escalatedReportId: true,
+          },
+          with: {
+            resident: { columns: { id: true, name: true } },
+          },
+        },
         deliveries: {
           columns: {
             id: true,
@@ -319,6 +597,13 @@ export class BroadcastsRepository {
         sentAt: delivery.sentAt,
       };
     });
+    const responseCounts = new Map<string, number>();
+    for (const response of row.responses) {
+      responseCounts.set(
+        response.selectedOptionId,
+        (responseCounts.get(response.selectedOptionId) ?? 0) + 1,
+      );
+    }
 
     return {
       id: row.id,
@@ -327,6 +612,7 @@ export class BroadcastsRepository {
       messageBody: row.messageBody,
       isPublished: row.isPublished,
       sentAt: row.sentAt,
+      respondBy: row.respondBy,
       createdBy: row.creator,
       target: {
         barangays: row.targetBarangayIds.map((id) => ({
@@ -341,6 +627,18 @@ export class BroadcastsRepository {
         ],
         landTypes: row.targetLandTypes,
       },
+      options: row.options.map((option) => ({
+        id: option.id,
+        label: option.label,
+        responseCount: responseCounts.get(option.id) ?? 0,
+      })),
+      responses: row.responses.map((response) => ({
+        id: response.id,
+        resident: response.resident,
+        selectedOptionId: response.selectedOptionId,
+        respondedAt: response.respondedAt,
+        escalatedReportId: response.escalatedReportId,
+      })),
       deliveries,
       deliveryCounts,
     };

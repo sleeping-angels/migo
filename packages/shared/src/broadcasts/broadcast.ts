@@ -9,35 +9,79 @@ import {
 import { stringToDate } from '../codecs.js';
 
 const deliveryCountsSchema = z.record(deliveryStatusSchema, z.int().min(0));
+const broadcastTargetInputSchema = z
+  .object({
+    targetBarangayIds: z.array(z.uuid()).max(119).default([]),
+    targetHazards: z.array(hazardTypeSchema).max(5).default([]),
+    targetLandTypes: z.array(barangayLandTypeSchema).max(2).default([]),
+  })
+  .strict();
+
+function refineBroadcastTarget(
+  input: z.output<typeof broadcastTargetInputSchema>,
+  context: z.RefinementCtx,
+) {
+  if (
+    input.targetBarangayIds.length === 0 &&
+    (input.targetHazards.length > 0 || input.targetLandTypes.length > 0)
+  ) {
+    context.addIssue({
+      code: 'custom',
+      message:
+        'Select at least one barangay when filtering by hazard or land type.',
+      path: ['targetBarangayIds'],
+    });
+  }
+}
 
 export const advisoryCreateSchema = z
   .object({
     title: z.string().trim().min(1).max(100),
     message: z.string().trim().min(1).max(2000),
-    targetBarangayIds: z.array(z.uuid()).max(119).default([]),
-    targetHazards: z.array(hazardTypeSchema).max(5).default([]),
-    targetLandTypes: z.array(barangayLandTypeSchema).max(2).default([]),
+    ...broadcastTargetInputSchema.shape,
     /** Whether the public site lists the advisory; it can be changed later. */
     isPublished: z.boolean().default(true),
   })
   .strict()
-  .refine(
-    ({ targetBarangayIds, targetHazards, targetLandTypes }) =>
-      targetBarangayIds.length > 0 ||
-      (targetHazards.length === 0 && targetLandTypes.length === 0),
-    {
-      message:
-        'Select at least one barangay when filtering by hazard or land type.',
-      path: ['targetBarangayIds'],
-    },
-  );
+  .superRefine(refineBroadcastTarget);
 export type AdvisoryCreate = z.infer<typeof advisoryCreateSchema>;
 
 /** A responder publishing or unpublishing an advisory. */
 export const advisoryPublishSchema = z.object({ isPublished: z.boolean() });
 export type AdvisoryPublish = z.infer<typeof advisoryPublishSchema>;
 
+export const surveyCreateSchema = z
+  .object({
+    question: z.string().trim().min(1).max(1500),
+    options: z
+      .array(z.string().trim().min(1).max(20))
+      .min(2)
+      .max(13)
+      .refine(
+        (options) =>
+          new Set(options.map((option) => option.toLowerCase())).size ===
+          options.length,
+        'Answer options must be unique.',
+      ),
+    respondBy: z.iso
+      .datetime()
+      .refine(
+        (value) => Date.parse(value) > Date.now(),
+        'Respond-by time must be in the future.',
+      )
+      .transform((value) => new Date(value)),
+    ...broadcastTargetInputSchema.shape,
+  })
+  .strict()
+  .superRefine(refineBroadcastTarget);
+export type SurveyCreate = z.output<typeof surveyCreateSchema>;
+export type SurveyCreateInput = z.input<typeof surveyCreateSchema>;
+
 export const broadcastIdParamsSchema = z.object({ id: z.uuid() });
+export const broadcastResponseParamsSchema = z.object({
+  id: z.uuid(),
+  responseId: z.uuid(),
+});
 
 /** A sent broadcast of any kind, as responder lists show it. */
 export const broadcastSummarySchema = z.object({
@@ -93,6 +137,14 @@ export const broadcastDetailSchema = broadcastSummarySchema
   .omit({ deliveries: true })
   .extend({
     target: broadcastTargetSchema,
+    respondBy: stringToDate.nullable(),
+    options: z.array(
+      z.object({
+        id: z.uuid(),
+        label: z.string(),
+        responseCount: z.int().min(0),
+      }),
+    ),
     deliveries: z.array(
       z.object({
         id: z.uuid(),
@@ -109,6 +161,18 @@ export const broadcastDetailSchema = broadcastSummarySchema
         channel: sourceChannelSchema,
         status: deliveryStatusSchema,
         sentAt: stringToDate.nullable(),
+      }),
+    ),
+    responses: z.array(
+      z.object({
+        id: z.uuid(),
+        resident: z.object({
+          id: z.uuid(),
+          name: z.string().nullable(),
+        }),
+        selectedOptionId: z.uuid(),
+        respondedAt: stringToDate,
+        escalatedReportId: z.uuid().nullable(),
       }),
     ),
     deliveryCounts: deliveryCountsSchema,

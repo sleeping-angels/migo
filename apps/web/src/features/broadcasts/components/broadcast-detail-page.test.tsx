@@ -1,7 +1,21 @@
-import { fireEvent, screen } from '@testing-library/react';
+import { QueryClient } from '@tanstack/react-query';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { renderWithProviders, respondWith } from '@/testing/render';
+import { geoQueries } from '@/features/geo';
+import { intakeQueries } from '@/features/intake';
+import { getBroadcastDetailRefetchInterval } from '../queries';
 import { BroadcastDetailContent } from './broadcast-detail-page';
+
+vi.mock('@/components/map', () => ({
+  Map: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+}));
+vi.mock('@/components/ui/map', () => ({
+  MapMarker: () => null,
+  MarkerContent: () => null,
+  MapControls: () => null,
+  useMap: () => ({ map: null }),
+}));
 
 const id = '0b9a3f4e-8c1d-4e2a-9f6b-1c2d3e4f5a6b';
 
@@ -12,6 +26,9 @@ const advisory = {
   messageBody: 'Stay clear of the shore.',
   isPublished: true,
   sentAt: '2026-10-29T08:30:00.000Z',
+  respondBy: null,
+  options: [],
+  responses: [],
   createdBy: { id: 'responder-1', name: 'Maria Santos' },
   target: {
     barangays: [
@@ -54,6 +71,37 @@ const advisory = {
 };
 
 describe('BroadcastDetailPage', () => {
+  it('refreshes survey details until their respond-by time', () => {
+    const now = Date.parse('2026-10-29T08:30:00.000Z');
+    expect(
+      getBroadcastDetailRefetchInterval(
+        {
+          kind: 'survey',
+          respondBy: new Date('2026-10-29T08:31:00.000Z'),
+        },
+        now,
+      ),
+    ).toBe(15_000);
+    expect(
+      getBroadcastDetailRefetchInterval(
+        {
+          kind: 'survey',
+          respondBy: new Date('2026-10-29T08:29:00.000Z'),
+        },
+        now,
+      ),
+    ).toBe(false);
+    expect(
+      getBroadcastDetailRefetchInterval(
+        {
+          kind: 'advisory',
+          respondBy: null,
+        },
+        now,
+      ),
+    ).toBe(false);
+  });
+
   it('shows the advisory and its delivery outcomes', async () => {
     respondWith(200, advisory);
     renderWithProviders(<BroadcastDetailContent broadcastId={id} />);
@@ -71,6 +119,134 @@ describe('BroadcastDetailPage', () => {
     expect(screen.getByText('Juan Dela Cruz')).toBeDefined();
     expect(screen.getByText('Maria Reyes')).toBeDefined();
     expect(screen.getByText('Outside messaging window')).toBeDefined();
+  });
+
+  it('shows the response count for each survey answer option', async () => {
+    const surveyDetails = {
+      ...advisory,
+      kind: 'survey',
+      title: null,
+      messageBody: 'Are you safe?',
+      respondBy: '2026-10-30T08:30:00.000Z',
+      options: [
+        {
+          id: '00000000-0000-4000-8000-000000000001',
+          label: 'Safe',
+          responseCount: 1,
+        },
+        {
+          id: '00000000-0000-4000-8000-000000000002',
+          label: 'Need help',
+          responseCount: 0,
+        },
+      ],
+      responses: [
+        {
+          id: '00000000-0000-4000-8000-000000000003',
+          resident: {
+            id: 'e5db072e-d874-488f-937a-a1cd6f8b05f8',
+            name: 'Juan Dela Cruz',
+          },
+          selectedOptionId: '00000000-0000-4000-8000-000000000001',
+          respondedAt: '2026-10-29T08:35:00.000Z',
+          escalatedReportId: null,
+        },
+      ],
+      deliveries: [
+        ...advisory.deliveries,
+        {
+          ...advisory.deliveries[0],
+          id: 'bb45a95f-f7d4-48b3-a49b-5ae2e8cc07db',
+          resident: {
+            id: '1c983d81-5d1b-40c3-8db0-5ebc3e3a657a',
+            name: 'Rosa Cruz',
+          },
+        },
+      ],
+    };
+    const fetchMock = vi.fn(
+      (input: RequestInfo | URL, request?: RequestInit) => {
+        const isEscalation = request?.method === 'POST';
+        return Promise.resolve(
+          new Response(
+            JSON.stringify(
+              isEscalation
+                ? { id: 'd83c4e94-6ab5-4e2e-8e17-d04fe74f37dc' }
+                : surveyDetails,
+            ),
+            { status: isEscalation ? 201 : 200 },
+          ),
+        );
+      },
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const queryClient = new QueryClient({
+      defaultOptions: {
+        queries: { retry: false, staleTime: Infinity },
+      },
+    });
+    queryClient.setQueryData(intakeQueries.incidentTypes().queryKey, []);
+    queryClient.setQueryData(geoQueries.barangays().queryKey, [
+      {
+        id: '18a6d8d4-8e2c-4c77-a39a-9e90ed21b381',
+        name: 'Baybay Norte',
+        centroid: { lng: 122.23, lat: 10.64 },
+        boundary: null,
+        isCoastal: true,
+        isUpland: false,
+        hazards: ['storm_surge'],
+      },
+    ]);
+    renderWithProviders(<BroadcastDetailContent broadcastId={id} />, {
+      queryClient,
+    });
+
+    expect(await screen.findByText('Survey responses')).toBeDefined();
+    expect(screen.getByText(/1 response/)).toBeDefined();
+    expect(screen.getAllByText('Safe')).toHaveLength(2);
+    expect(screen.getByText('Need help')).toBeDefined();
+    expect(
+      await screen.findByText('Residents without a response'),
+    ).toBeDefined();
+    expect(screen.getAllByText('Rosa Cruz')).toHaveLength(2);
+    expect(
+      screen.getByRole('button', { name: 'Escalate to report' }),
+    ).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Escalate to report' }));
+    expect(
+      await screen.findByRole('heading', { name: 'New report' }),
+    ).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Create report' })).toBeDefined();
+    expect(
+      fetchMock.mock.calls.some(([, request]) => request?.method === 'POST'),
+    ).toBe(false);
+    fireEvent.change(screen.getByRole('slider', { hidden: true }), {
+      target: { value: 2 },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Create report' }));
+    await waitFor(() => {
+      const request = fetchMock.mock.calls.find(
+        ([, init]) => init?.method === 'POST',
+      );
+      expect(request).toBeDefined();
+      expect(String(request?.[0])).toContain(
+        `/broadcasts/${id}/responses/00000000-0000-4000-8000-000000000003/escalate`,
+      );
+      expect(JSON.parse(String(request?.[1]?.body))).toMatchObject({
+        severity: 'high',
+        barangayId: '18a6d8d4-8e2c-4c77-a39a-9e90ed21b381',
+        locationText: 'Baybay Norte',
+      });
+      expect(
+        Date.parse(
+          (
+            JSON.parse(String(request?.[1]?.body)) as {
+              incidentAt: string;
+            }
+          ).incidentAt,
+        ),
+      ).toBe(Date.parse('2026-10-29T08:35:00.000Z'));
+    });
   });
 
   it('searches deliveries by resident name', async () => {

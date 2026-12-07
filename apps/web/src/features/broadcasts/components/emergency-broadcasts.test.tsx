@@ -302,6 +302,84 @@ describe('EmergencyBroadcasts', () => {
     });
   });
 
+  it('creates a check-in survey with quick replies and a respond-by time', async () => {
+    const sentAt = '2026-10-29T08:30:00.000Z';
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, request?: RequestInit) =>
+        Promise.resolve(
+          new Response(
+            JSON.stringify(
+              request?.method === 'POST'
+                ? {
+                    id: '2b9a3f4e-8c1d-4e2a-9f6b-1c2d3e4f5a6b',
+                    kind: 'survey',
+                    title: null,
+                    messageBody: 'Are you safe?',
+                    isPublished: false,
+                    sentAt,
+                    createdBy: { id: 'responder-1', name: 'Maria Santos' },
+                    deliveries: {
+                      queued: 0,
+                      sent: 1,
+                      failed: 0,
+                      outside_window: 0,
+                    },
+                  }
+                : String(input).includes('/geo/barangays')
+                  ? barangays
+                  : { items: [], page: 1, total: 0 },
+            ),
+            { status: request?.method === 'POST' ? 201 : 200 },
+          ),
+        ),
+      ),
+    );
+    renderWorkspace();
+
+    await screen.findByText(/Residents in high-risk zones/);
+    expect(
+      screen.getByRole('tablist', { name: 'Broadcast type' }),
+    ).toBeDefined();
+    expect(screen.getByLabelText('Title')).toBeDefined();
+    expect(screen.queryByLabelText('Question')).toBeNull();
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Check-in survey' }));
+    expect(screen.getByLabelText('Question')).toBeDefined();
+    expect(screen.getByLabelText('Question')).toHaveProperty('maxLength', 1500);
+    expect(screen.getByLabelText('Respond by')).toBeDefined();
+    expect(
+      screen.getByRole('button', { name: 'Respond by date' }),
+    ).toBeDefined();
+    expect(screen.getByLabelText('Respond by time')).toHaveProperty(
+      'type',
+      'time',
+    );
+    expect(screen.queryByLabelText('Title')).toBeNull();
+    fireEvent.change(screen.getByLabelText('Question'), {
+      target: { value: 'Are you safe?' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Send survey' }));
+
+    expect(await screen.findByText('Survey sent. 1 sent.')).toBeDefined();
+    const [url, request] = vi
+      .mocked(fetch)
+      .mock.calls.find(([, options]) => options?.method === 'POST')!;
+    expect(url).toContain('/broadcasts/surveys');
+    expect(JSON.parse(String(request?.body))).toMatchObject({
+      question: 'Are you safe?',
+      options: ['Safe', 'Need help'],
+      targetBarangayIds: [],
+      targetHazards: [],
+      targetLandTypes: [],
+    });
+    expect(
+      new Date(
+        (JSON.parse(String(request?.body)) as { respondBy: string }).respondBy,
+      ).getTime(),
+    ).toBeGreaterThan(Date.now());
+  });
+
   it('intersects filter groups and matches any selected value within each group', async () => {
     renderWorkspace();
     await screen.findByText(/Residents in high-risk zones/);

@@ -34,7 +34,11 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover';
-import { emptyLocation, LocationPicker } from '@/features/geo';
+import {
+  emptyLocation,
+  LocationPicker,
+  type LocationValue,
+} from '@/features/geo';
 import { api } from '@/lib/api';
 import { toVictimInputs, type VictimsValue, victimsValid } from '../victims';
 import { IncidentTypeSelect } from './incident-type-select';
@@ -51,6 +55,18 @@ const empty = {
   victims: { anyoneHurt: null, victims: [] } as VictimsValue,
 };
 type Values = typeof empty;
+
+function valuesForDefaults(
+  incidentAt?: Date | null,
+  location?: LocationValue,
+): Values {
+  return {
+    ...empty,
+    location: { ...(location ?? emptyLocation) },
+    incidentDate: incidentAt ? format(incidentAt, 'yyyy-MM-dd') : '',
+    incidentTime: incidentAt ? format(incidentAt, 'HH:mm') : '',
+  };
+}
 
 /** Blank fields stay unknown; triage fills them in later. */
 function toInput(values: Values): DashboardReportInput {
@@ -161,19 +177,37 @@ export function DateTimeField({
   );
 }
 
-/**
- * The header's New report button: logs a phone or radio report with the
- * signed-in responder as its creator (FR38), then opens it in the feed.
- */
-/** `onCreated` lets the page refresh what lists reports, without intake importing it. */
+/** A configurable report form for responder-created incidents. */
 export function NewReportDialog({
   onCreated,
+  description = 'Log an incident received by phone or radio. Leave unknown details blank.',
+  open,
+  onOpenChange,
+  initialIncidentAt,
+  initialLocation,
+  onSubmit,
+  navigateOnSuccess = true,
 }: {
   onCreated?: () => Promise<unknown>;
+  description?: string;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  initialIncidentAt?: Date | null;
+  initialLocation?: LocationValue;
+  onSubmit?: (input: DashboardReportInput) => Promise<{ id: string }>;
+  navigateOnSuccess?: boolean;
 }) {
-  const [open, setOpen] = useState(false);
-  const [values, setValues] = useState(empty);
+  const [internalOpen, setInternalOpen] = useState(false);
+  const dialogOpen = open ?? internalOpen;
+  const [values, setValues] = useState(() =>
+    valuesForDefaults(initialIncidentAt, initialLocation),
+  );
   const navigate = useNavigate();
+  const setDialogOpen = (next: boolean) => {
+    if (next) setValues(valuesForDefaults(initialIncidentAt, initialLocation));
+    if (open === undefined) setInternalOpen(next);
+    onOpenChange?.(next);
+  };
   const set =
     (
       field: Exclude<
@@ -186,30 +220,35 @@ export function NewReportDialog({
 
   const create = useMutation({
     mutationFn: (input: DashboardReportInput) =>
-      api.post('/intake/reports', input, createdReportSchema),
+      onSubmit
+        ? onSubmit(input)
+        : api.post('/intake/reports', input, createdReportSchema),
     onSuccess: async ({ id }) => {
       await onCreated?.();
-      setOpen(false);
-      setValues(empty);
+      setDialogOpen(false);
+      if (open === undefined) {
+        setValues(valuesForDefaults(initialIncidentAt, initialLocation));
+      }
       toast.success('Report created');
-      await navigate({ to: '/dashboard/incidents', search: { report: id } });
+      if (navigateOnSuccess) {
+        await navigate({ to: '/dashboard/incidents', search: { report: id } });
+      }
     },
     onError: () => toast.error("Couldn't create the report. Try again."),
   });
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={<Button size="sm" />}>
-        <Plus />
-        New report
-      </DialogTrigger>
+    <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+      {open === undefined && (
+        <DialogTrigger render={<Button size="sm" />}>
+          <Plus />
+          New report
+        </DialogTrigger>
+      )}
       <DialogContent className="max-h-[calc(100svh-2rem)] grid-rows-[auto_minmax(0,1fr)_auto] sm:max-w-md lg:max-w-3xl">
         <DialogHeader>
           <DialogTitle>New report</DialogTitle>
-          <DialogDescription>
-            Log an incident received by phone or radio. Leave unknown details
-            blank.
-          </DialogDescription>
+          <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
         {/* Only the fields scroll, so the header and actions stay in view: the whole form when stacked, each column on its own side by side. */}
         <form

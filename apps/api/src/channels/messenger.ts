@@ -28,14 +28,18 @@ const GRAPH_API = 'https://graph.facebook.com/v21.0';
 
 /**
  * Sends text with tappable quick replies, which Chat SDK's adapter doesn't
- * support. A tap arrives as an ordinary message whose text is the title.
+ * support. A tap returns the title and payload as an inbound message.
  * Returns the sent message's ID.
  */
 export async function sendQuickReplies(
   recipientId: string,
   text: string,
   choices: string[],
+  choicePayloads?: string[],
 ): Promise<string> {
+  if (choicePayloads && choicePayloads.length !== choices.length) {
+    throw new Error('Messenger quick reply payload count must match choices');
+  }
   const url = new URL(`${GRAPH_API}/me/messages`);
   url.searchParams.set('access_token', env.FACEBOOK_PAGE_ACCESS_TOKEN ?? '');
   const response = await fetch(url, {
@@ -46,11 +50,13 @@ export async function sendQuickReplies(
       messaging_type: 'RESPONSE',
       message: {
         text,
-        quick_replies: choices.slice(0, MAX_QUICK_REPLIES).map((choice) => ({
-          content_type: 'text',
-          title: choice.slice(0, MAX_QUICK_REPLY_TITLE),
-          payload: choice,
-        })),
+        quick_replies: choices
+          .slice(0, MAX_QUICK_REPLIES)
+          .map((choice, index) => ({
+            content_type: 'text',
+            title: choice.slice(0, MAX_QUICK_REPLY_TITLE),
+            payload: choicePayloads?.[index] ?? choice,
+          })),
       },
     }),
   });

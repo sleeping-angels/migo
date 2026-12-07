@@ -11,6 +11,7 @@ import {
   type VictimInput,
   type WebReport,
 } from '@repo/shared';
+import type { Executor } from '../database/transaction.js';
 import { BarangayService } from '../geo/barangay.service.js';
 import { RealtimeService } from '../realtime/realtime.service.js';
 import { ResidentsService } from '../residents/residents.service.js';
@@ -58,6 +59,16 @@ export class IntakeService {
     const created = await this.repository.insertReport(input);
     await this.publish('created', created.id);
     return created;
+  }
+
+  /** Saves a report inside a caller's transaction; publish after it commits. */
+  createReportInTransaction(input: ReportInput, tx: Executor) {
+    return this.repository.insertReport(input, tx);
+  }
+
+  /** Publishes a newly committed report to the dashboard feed. */
+  notifyReportCreated(id: string) {
+    return this.publish('created', id);
   }
 
   /** A report a responder logs from the dashboard, e.g. from a phone call (FR38). */

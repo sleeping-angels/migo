@@ -20,7 +20,12 @@ type Handler = (
   thread: Thread,
   message: Message,
   recorded: RecordedMessage,
-) => Promise<void>;
+) => Promise<boolean | void>;
+
+interface RegisteredHandler {
+  priority: number;
+  handle: Handler;
+}
 
 export interface SendOptions {
   reportId?: string;
@@ -31,6 +36,8 @@ export interface SendOptions {
    * message with that text. Listed in the text where taps aren't supported.
    */
   choices?: string[];
+  /** Opaque values sent by a platform quick reply instead of its title. */
+  choicePayloads?: string[];
 }
 
 /** Messenger shares locations as coordinates, which Chat SDK drops. */
@@ -67,7 +74,7 @@ function attachmentsOf(message: Message) {
 @Injectable()
 export class ChannelsService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(ChannelsService.name);
-  private readonly handlers: Handler[] = [];
+  private readonly handlers: RegisteredHandler[] = [];
   /** Each resident's pending handler runs, so their messages go in order. */
   private readonly queues = new Map<string, Promise<void>>();
 
@@ -94,8 +101,9 @@ export class ChannelsService implements OnModuleInit, OnModuleDestroy {
    * Runs for each new resident message, after it is saved and the webhook is
    * answered. A resident's messages reach handlers one at a time, in order.
    */
-  onMessage(handler: Handler) {
-    this.handlers.push(handler);
+  onMessage(handler: Handler, priority = 0) {
+    this.handlers.push({ priority, handle: handler });
+    this.handlers.sort((left, right) => right.priority - left.priority);
   }
 
   /**
@@ -146,10 +154,15 @@ export class ChannelsService implements OnModuleInit, OnModuleDestroy {
     if (!recipient) {
       throw new Error(`Resident ${residentId} has no ${channel} identity`);
     }
-    const { choices, ...record } = options;
+    const { choices, choicePayloads, ...record } = options;
     let externalId: string;
     if (choices?.length && channel === 'messenger') {
-      externalId = await sendQuickReplies(recipient, text, choices);
+      externalId = await sendQuickReplies(
+        recipient,
+        text,
+        choices,
+        choicePayloads,
+      );
     } else {
       const body = choices?.length ? `${text}\n${choices.join(' · ')}` : text;
       externalId = (await this.bot.thread(`${channel}:${recipient}`).post(body))
@@ -165,11 +178,12 @@ export class ChannelsService implements OnModuleInit, OnModuleDestroy {
   }
 
   private async receive(thread: Thread, message: Message) {
+    const text = typeof message.text === 'string' ? message.text.trim() : '';
     const recorded = await this.repository.recordInbound({
       channel: thread.adapter.name as SourceChannel,
       senderExternalId: message.author.userId,
       externalId: message.id,
-      body: message.text.trim() || null,
+      body: text || null,
       attachments: attachmentsOf(message),
     });
     if (!recorded) return;
@@ -191,7 +205,8 @@ export class ChannelsService implements OnModuleInit, OnModuleDestroy {
   ) {
     for (const handler of this.handlers) {
       try {
-        await handler(thread, message, recorded);
+        const handled = await handler.handle(thread, message, recorded);
+        if (handled) return;
       } catch (error) {
         this.logger.error(`Message handler failed: ${String(error)}`);
       }

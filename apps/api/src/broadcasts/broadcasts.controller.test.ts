@@ -8,6 +8,8 @@ import type {
   BroadcastListItem,
   BroadcastPage,
   BroadcastSummary,
+  DashboardReportInput,
+  SurveyCreate,
 } from '@repo/shared';
 import { ZodSerializerInterceptor, ZodValidationPipe } from 'nestjs-zod';
 import request from 'supertest';
@@ -40,6 +42,9 @@ const advisory: BroadcastSummary = {
 };
 const details: BroadcastDetail = {
   ...advisory,
+  respondBy: null,
+  options: [],
+  responses: [],
   target: {
     barangays: [
       {
@@ -70,15 +75,23 @@ const details: BroadcastDetail = {
 };
 const listItem: BroadcastListItem = { ...advisory, target: details.target };
 const page: BroadcastPage = { items: [listItem], page: 2, total: 11 };
+const surveySummary: BroadcastSummary = {
+  ...advisory,
+  kind: 'survey',
+  title: null,
+  messageBody: 'Are you safe?',
+};
 
 describe('/broadcasts/advisories', () => {
   let app: INestApplication;
   const broadcasts = {
     createAdvisory: vi.fn(),
+    createSurvey: vi.fn(),
     findRecentAdvisories: vi.fn(),
     findBroadcastPage: vi.fn(),
     findBroadcastDetails: vi.fn(),
     setAdvisoryPublished: vi.fn(),
+    escalateSurveyResponse: vi.fn(),
   };
 
   beforeAll(async () => {
@@ -100,10 +113,12 @@ describe('/broadcasts/advisories', () => {
 
   beforeEach(() => {
     broadcasts.createAdvisory.mockReset();
+    broadcasts.createSurvey.mockReset();
     broadcasts.findRecentAdvisories.mockReset();
     broadcasts.findBroadcastPage.mockReset();
     broadcasts.findBroadcastDetails.mockReset();
     broadcasts.setAdvisoryPublished.mockReset();
+    broadcasts.escalateSurveyResponse.mockReset();
   });
 
   afterAll(async () => {
@@ -205,6 +220,34 @@ describe('/broadcasts/advisories', () => {
     expect(broadcasts.setAdvisoryPublished).not.toHaveBeenCalled();
   });
 
+  it('escalates a survey response as the signed-in responder', async () => {
+    const responseId = 'c0bfba10-2177-4e78-b379-fb7ddf3e73ad';
+    const input: DashboardReportInput = { severity: 'high' };
+    broadcasts.escalateSurveyResponse.mockResolvedValue({ id });
+
+    const res = await request(app.getHttpServer())
+      .post(`/broadcasts/${id}/responses/${responseId}/escalate`)
+      .send(input);
+
+    expect(res.status).toBe(201);
+    expect(res.body).toEqual({ id });
+    expect(broadcasts.escalateSurveyResponse).toHaveBeenCalledWith(
+      id,
+      responseId,
+      { ...input, victims: [] },
+      'responder-1',
+    );
+  });
+
+  it('rejects malformed survey response escalation IDs', async () => {
+    const res = await request(app.getHttpServer()).post(
+      `/broadcasts/${id}/responses/not-an-id/escalate`,
+    );
+
+    expect(res.status).toBe(400);
+    expect(broadcasts.escalateSurveyResponse).not.toHaveBeenCalled();
+  });
+
   it('creates an advisory and returns the persisted delivery counts', async () => {
     broadcasts.createAdvisory.mockResolvedValue(advisory);
     const input: AdvisoryCreate = {
@@ -226,5 +269,44 @@ describe('/broadcasts/advisories', () => {
       input,
       'responder-1',
     );
+  });
+
+  it('creates a check-in survey and returns its broadcast summary', async () => {
+    broadcasts.createSurvey.mockResolvedValue(surveySummary);
+    const input: SurveyCreate = {
+      question: 'Are you safe?',
+      options: ['Safe', 'Need help'],
+      respondBy: new Date(Date.now() + 60 * 60_000),
+      targetBarangayIds: [],
+      targetHazards: [],
+      targetLandTypes: [],
+    };
+
+    const res = await request(app.getHttpServer())
+      .post('/broadcasts/surveys')
+      .send({
+        ...input,
+        respondBy: input.respondBy.toISOString(),
+      });
+
+    expect(res.status).toBe(201);
+    expect(res.body).toEqual({
+      ...surveySummary,
+      sentAt: at.toISOString(),
+    });
+    expect(broadcasts.createSurvey).toHaveBeenCalledWith(input, 'responder-1');
+  });
+
+  it('rejects a survey with duplicate quick replies', async () => {
+    const res = await request(app.getHttpServer())
+      .post('/broadcasts/surveys')
+      .send({
+        question: 'Are you safe?',
+        options: ['Safe', 'safe'],
+        respondBy: new Date(Date.now() + 60 * 60_000).toISOString(),
+      });
+
+    expect(res.status).toBe(400);
+    expect(broadcasts.createSurvey).not.toHaveBeenCalled();
   });
 });
