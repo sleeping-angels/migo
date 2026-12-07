@@ -14,7 +14,16 @@ vi.mock('@/components/map', () => ({
 vi.mock('@/components/ui/map', () => ({
   MapMarker: () => null,
   MarkerContent: () => null,
-  MapControls: () => null,
+  // Stands in for the map's "my location" button.
+  MapControls: ({
+    onLocate,
+  }: {
+    onLocate: (coords: { longitude: number; latitude: number }) => void;
+  }) => (
+    <button onClick={() => onLocate({ longitude: 122.05, latitude: 10.57 })}>
+      My location
+    </button>
+  ),
   useMap: () => ({ map: null }),
 }));
 
@@ -41,6 +50,28 @@ describe('LocationPicker', () => {
         barangayId: id,
       }),
     );
+  });
+
+  it('keeps a pin outside every barangay and says it is outside Miagao', async () => {
+    respondWith(200, { label: null, barangay: null });
+    const onChange = vi.fn();
+    renderWithProviders(
+      <LocationPicker
+        value={{ ...emptyLocation, barangayId: id }}
+        onChange={onChange}
+      />,
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: 'My location' }));
+
+    expect((await screen.findByRole('status')).textContent).toContain(
+      'outside Miagao',
+    );
+    expect(onChange).toHaveBeenLastCalledWith({
+      text: '',
+      point: { lng: 122.05, lat: 10.57 },
+      barangayId: null,
+    });
   });
 
   it('leaves the pin alone when no place matches', async () => {
