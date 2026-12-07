@@ -3,7 +3,7 @@ import { type QueryClient, useQueryClient } from '@tanstack/react-query';
 import { useRef } from 'react';
 import { authQueries } from '@/features/auth';
 import { useRealtimeEvent, useRealtimeReconnect } from '@/features/realtime';
-import { playReportSound } from '../lib/report-sounds';
+import { playSound } from '@/lib/sound';
 import { reportQueries } from '../queries';
 
 type Severity = ReportEventPayload['severity'];
@@ -34,20 +34,24 @@ function cachedSeverity(queryClient: QueryClient, id: string) {
  *
  * Sounds an alert too, so responders notice reports off the feed (FR42): a
  * chime for a new report, and a more urgent one when a pending report turns
- * critical. Chat reports usually get their severity after they're created, so updates are checked as well as
+ * critical, or the chime if they switched that one off. Chat reports usually
+ * get their severity after they're created, so updates are checked as well as
  * new reports. A report the responder logged themselves stays quiet.
  */
 export function useReportLiveUpdates() {
   const queryClient = useQueryClient();
   // Each report's severity as last seen, to tell when it turns critical.
   const lastSeverity = useRef(new Map<string, Severity>());
+  // Reports that turned critical while the alert was off, to alert once it's on.
+  const unalerted = useRef(new Set<string>());
   const refresh = () =>
     void queryClient.invalidateQueries({ queryKey: reportQueries.all() });
 
   /**
-   * Plays the critical alert if `report` just turned critical; true if it
-   * did. `before` is its severity before this event, undefined if unknown, so
-   * a report already critical when the page loaded stays quiet.
+   * Plays the critical alert if `report` just turned critical, or did while
+   * the alert was off; true if it played. `before` is its severity before
+   * this event, undefined if unknown, so a report already critical when the
+   * page loaded stays quiet.
    */
   const alertIfCritical = (
     report: ReportEventPayload,
@@ -55,11 +59,15 @@ export function useReportLiveUpdates() {
   ) => {
     lastSeverity.current.set(report.id, report.severity);
     if (report.severity !== 'critical' || report.status !== 'pending') {
+      unalerted.current.delete(report.id);
       return false;
     }
-    if (before === undefined || before === 'critical') return false;
-    playReportSound('critical');
-    return true;
+    const turned = before !== undefined && before !== 'critical';
+    if (!turned && !unalerted.current.has(report.id)) return false;
+    const played = playSound('criticalReport');
+    if (played) unalerted.current.delete(report.id);
+    else unalerted.current.add(report.id);
+    return played;
   };
 
   const loggedByMe = (report: ReportEventPayload) => {
@@ -73,7 +81,10 @@ export function useReportLiveUpdates() {
       lastSeverity.current.set(report.id, report.severity);
       return;
     }
-    if (!alertIfCritical(report, null)) playReportSound('new');
+    // The chime stands in for a critical alert switched off.
+    if (!alertIfCritical(report, null) && playSound('newReport')) {
+      unalerted.current.delete(report.id);
+    }
   });
   useRealtimeEvent<ReportEventPayload>(REPORT_EVENTS.updated, (report) => {
     const before = lastSeverity.current.has(report.id)

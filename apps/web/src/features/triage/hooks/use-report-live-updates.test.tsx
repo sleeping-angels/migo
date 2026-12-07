@@ -20,8 +20,13 @@ vi.mock('@/features/realtime', async (importOriginal) => ({
 }));
 
 // jsdom has no Web Audio; which sound plays is the outcome to check.
-const playSound = vi.hoisted(() => vi.fn());
-vi.mock('../lib/report-sounds', () => ({ playReportSound: playSound }));
+const playSound = vi.hoisted(() =>
+  vi.fn<(name: string) => boolean>(() => true),
+);
+vi.mock('@/lib/sound', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/sound')>()),
+  playSound,
+}));
 
 /** Fires `event` with `payload` as if the realtime server pushed it. */
 function emit(event: string, payload: unknown = item) {
@@ -98,7 +103,8 @@ describe('useReportLiveUpdates', () => {
      * waits until it listens for events.
      */
     async function renderLive(items: unknown[] = []) {
-      playSound.mockClear();
+      // Back to playing every sound, and no calls yet.
+      playSound.mockReset();
       respondWithPage(items);
       const queryClient = new QueryClient({
         defaultOptions: { queries: { retry: false } },
@@ -118,13 +124,20 @@ describe('useReportLiveUpdates', () => {
     it('chimes for a new report', async () => {
       await renderLive();
       emit(REPORT_EVENTS.created);
-      expect(playSound.mock.calls).toEqual([['new']]);
+      expect(playSound.mock.calls).toEqual([['newReport']]);
     });
 
     it('plays only the critical alert for a new critical report', async () => {
       await renderLive();
       emit(REPORT_EVENTS.created, critical);
-      expect(playSound.mock.calls).toEqual([['critical']]);
+      expect(playSound.mock.calls).toEqual([['criticalReport']]);
+    });
+
+    it('chimes for a new critical report when the critical alert is off', async () => {
+      await renderLive();
+      playSound.mockImplementation((name) => name !== 'criticalReport');
+      emit(REPORT_EVENTS.created, critical);
+      expect(playSound.mock.calls.at(-1)).toEqual(['newReport']);
     });
 
     it('plays the critical alert once when a pending report turns critical', async () => {
@@ -132,13 +145,27 @@ describe('useReportLiveUpdates', () => {
       emit(REPORT_EVENTS.updated);
       emit(REPORT_EVENTS.updated, critical);
       emit(REPORT_EVENTS.updated, critical);
-      expect(playSound.mock.calls).toEqual([['critical']]);
+      expect(playSound.mock.calls).toEqual([['criticalReport']]);
     });
 
     it('stays quiet for a report already critical when the page loaded', async () => {
       await renderLive([critical]);
       emit(REPORT_EVENTS.updated, critical);
       expect(playSound).not.toHaveBeenCalled();
+    });
+
+    it('plays the critical alert once it is switched back on', async () => {
+      await renderLive();
+      emit(REPORT_EVENTS.updated);
+      playSound.mockImplementation((name) => name !== 'criticalReport');
+      emit(REPORT_EVENTS.updated, critical);
+      playSound.mockImplementation(() => true);
+      emit(REPORT_EVENTS.updated, critical);
+      emit(REPORT_EVENTS.updated, critical);
+      expect(playSound.mock.calls).toEqual([
+        ['criticalReport'],
+        ['criticalReport'],
+      ]);
     });
 
     it('stays quiet for a report the responder logged', async () => {
