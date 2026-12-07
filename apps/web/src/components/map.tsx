@@ -5,13 +5,14 @@ import { useContext, useEffect, useMemo } from 'react';
 import { Map as BaseMap, type MapRef, useMap } from '@/components/ui/map';
 import { ThemeContext } from '@/hooks/use-theme';
 import { paintStyle } from '@/lib/map-palette';
+import { MIAGAO_CENTER, MIAGAO_VIEW_BOUNDS } from '@/lib/miagao';
 
 /* Serve MapLibre's worker from our build, not unpkg, so maps work offline. */
 setWorkerUrl(workerUrl);
 
-/** [lng, lat] the app's maps open on: the municipality's poblacion. */
-const DEFAULT_CENTER: [number, number] = [122.24, 10.7];
 const DEFAULT_ZOOM = 11;
+/* The furthest out a map zooms. */
+const MIN_ZOOM = 9;
 
 /* OpenFreeMap's Liberty: detailed labels, roads and 3D buildings. */
 const LIBERTY = 'https://tiles.openfreemap.org/styles/liberty';
@@ -84,8 +85,11 @@ export function Map({
   return (
     <BaseMap
       ref={ref}
-      center={DEFAULT_CENTER}
+      center={MIAGAO_CENTER}
       zoom={DEFAULT_ZOOM}
+      // Panning and zooming out stop at Miagao.
+      maxBounds={MIAGAO_VIEW_BOUNDS}
+      minZoom={MIN_ZOOM}
       theme={theme === 'system' ? undefined : theme}
       // A blank base with the loader until our styles are ready; mapcn then swaps them in.
       {...(styles ? { styles } : { blank: true, loading: true })}

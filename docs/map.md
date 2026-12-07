@@ -21,6 +21,18 @@ Both maps draw pins with `ReportPins` and the colors with `SeverityLegend`.
 
 A picked barangay gets a dashed outline and the map frames its boundary (`FitBounds`); a place gets a teardrop pin, larger than incident pins, at `z-10` and the map flies to it at zoom 16 ([brand.md](specs/brand.md#search-result) explains the look). The box shows "No place in Miagao matches." for an empty answer and "Place search is unavailable…" for a 503. Clearing the box removes the result and leaves the map where it is. The search isn't kept in the URL.
 
+## Bounds
+
+Every map in the app is the shared `Map` in `apps/web/src/components/map.tsx`, which keeps the view on Miagao. `apps/web/src/lib/miagao.ts` holds the numbers:
+
+- `MIAGAO_BOUNDS`: the extent of the 119 barangay boundaries.
+- `MIAGAO_VIEW_BOUNDS`: that extent plus 0.05° (about 5.5 km) on every side, passed as `maxBounds`. Panning stops there, and so does zooming out once the box fills the map.
+- `MIAGAO_CENTER`: the middle of the extent, where maps open.
+
+The margin is that wide so a 16:9 map can frame the whole town. A map more than about twice as wide as it is tall can't, whatever the margin; it shows a band of the town and pans for the rest. A map can pass its own `maxBounds` to opt out; the barangay map does, since it is often far wider than that and frames whichever barangays are outlined, which can span the town.
+
+The box is a rectangle, so its corners are sea and neighbouring towns. It keeps the view near Miagao; it doesn't stop a pin from landing outside it ([#239](https://github.com/sleeping-angels/migo/issues/239)).
+
 ## Facilities
 
 `/dashboard/map` also pins emergency facilities (#187): MDRRMO, barangay halls, police, fire, health offices and evacuation centers. Each is a square with its kind's letter (`M B P F H E`), outlined and lettered in the kind's `--facility-*` color on a tint of it ([brand.md](specs/brand.md#facility-colors) explains the colors). Only incident pins are solid, so the two never read alike. Facility markers sit at `z-0` and incident markers at `z-1` (focused and the search pin `z-10`, popups `z-20`), so incidents stay on top whenever a kind is toggled on. The "Show on map" legend has a checkbox per kind that has facilities, with its count; barangay halls start shown. A facility's popup shows its name, kind, barangay, contact number when known, and its OpenStreetMap link.

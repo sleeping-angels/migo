@@ -58,7 +58,8 @@ export function BarangayMap({
     <div
       className={cn('relative overflow-hidden rounded-md border', className)}
     >
-      <AppMap className="size-full">
+      {/* No bounds, so a wide map can still frame outlined barangays far apart. */}
+      <AppMap className="size-full" maxBounds={undefined}>
         <MapGeoJSON
           id="barangays"
           data={{ type: 'FeatureCollection', features }}

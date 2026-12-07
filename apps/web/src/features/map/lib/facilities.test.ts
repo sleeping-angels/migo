@@ -1,16 +1,16 @@
 import { describe, expect, it } from 'vitest';
+import { MIAGAO_BOUNDS } from '@/lib/miagao';
 import { FACILITIES } from './facilities';
 
-/* Miagao's extent, from its barangay boundaries. */
-const BOUNDS = { west: 122.09, east: 122.28, south: 10.6, north: 10.76 };
+const [west, south, east, north] = MIAGAO_BOUNDS;
 
 describe('FACILITIES', () => {
   /* Catches swapped lat/lng and points copied from a neighboring town. */
   it.each(FACILITIES)('places $name inside Miagao', ({ lng, lat }) => {
-    expect(lng).toBeGreaterThan(BOUNDS.west);
-    expect(lng).toBeLessThan(BOUNDS.east);
-    expect(lat).toBeGreaterThan(BOUNDS.south);
-    expect(lat).toBeLessThan(BOUNDS.north);
+    expect(lng).toBeGreaterThan(west);
+    expect(lng).toBeLessThan(east);
+    expect(lat).toBeGreaterThan(south);
+    expect(lat).toBeLessThan(north);
   });
 
   /* Every point is traceable, and a source isn't used twice. */
