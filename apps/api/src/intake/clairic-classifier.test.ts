@@ -57,4 +57,19 @@ describe('ClairicClassifier', () => {
     expect(fields).not.toHaveProperty('barangay');
     expect(fields.hurtCount).toMatchObject({ type: 'number', integer: true });
   });
+
+  it('asks about the open report in newIncident’s instructions', async () => {
+    fetch.mockResolvedValueOnce(response({}));
+
+    await classifier.classify('may baha', {
+      openReport: {
+        incidentType: 'Fire',
+        barangay: null,
+      },
+    });
+
+    const { fields } = JSON.parse(fetch.mock.calls[0]![1]!.body as string);
+    expect(fields.newIncident).toMatchObject({ type: 'boolean' });
+    expect(fields.newIncident.instructions).toContain('open report: Fire.');
+  });
 });

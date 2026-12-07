@@ -26,12 +26,13 @@ describe('FallbackClassifier', () => {
     expect(third.classify).not.toHaveBeenCalled();
   });
 
-  it('passes the context to each classifier', async () => {
+  it('passes the options to each classifier', async () => {
     const first = classifier(null);
     const second = classifier(result);
-    await new FallbackClassifier(first, second).classify('x', 'context');
-    expect(first.classify).toHaveBeenCalledWith('x', 'context');
-    expect(second.classify).toHaveBeenCalledWith('x', 'context');
+    const options = { context: 'context' };
+    await new FallbackClassifier(first, second).classify('x', options);
+    expect(first.classify).toHaveBeenCalledWith('x', options);
+    expect(second.classify).toHaveBeenCalledWith('x', options);
   });
 
   it('returns null when every classifier fails', async () => {

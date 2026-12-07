@@ -32,6 +32,17 @@ describe('toClassified', () => {
     expect(fields.severity).toEqual({ value: null, confidence: 0.8 });
   });
 
+  it('reads newIncident, null when it was not asked', () => {
+    expect(toClassified({ newIncident: sure(true) }).newIncident).toEqual({
+      value: true,
+      confidence: 0.9,
+    });
+    expect(toClassified({}).newIncident).toEqual({
+      value: null,
+      confidence: 0,
+    });
+  });
+
   it('drops an invalid value with no confidence', () => {
     const { intent, fields } = toClassified({
       intent: sure('gossip'),
@@ -68,5 +79,37 @@ describe('ExtractionSpecService', () => {
       'It is now 2026-12-03T15:00',
     );
     expect(spec.fields.incidentAt!.instructions).toContain('never ending in Z');
+  });
+
+  it('asks whether the message is a new incident only with an open report', async () => {
+    const service = new ExtractionSpecService({
+      incidentTypes: () => Promise.resolve([]),
+    } as unknown as IntakeService);
+
+    expect((await service.spec()).fields).not.toHaveProperty('newIncident');
+
+    const { fields } = await service.spec(new Date(), {
+      incidentType: 'Fire',
+      barangay: 'Tacas',
+    });
+    expect(fields.newIncident).toMatchObject({ type: 'boolean' });
+    expect(fields.newIncident!.instructions).toContain(
+      'report: Fire in Tacas.',
+    );
+    expect(fields.newIncident!.instructions).toContain('other than Tacas');
+  });
+
+  it('counts only another kind as new when the open report has no barangay', async () => {
+    const service = new ExtractionSpecService({
+      incidentTypes: () => Promise.resolve([]),
+    } as unknown as IntakeService);
+
+    const { fields } = await service.spec(new Date(), {
+      incidentType: 'Fire',
+      barangay: null,
+    });
+    expect(fields.newIncident!.instructions).toContain(
+      'different incident: another kind of incident.',
+    );
   });
 });

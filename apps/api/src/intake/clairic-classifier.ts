@@ -1,7 +1,11 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { z } from 'zod';
 import { env } from '../config/env.js';
-import type { ClassifiedMessage, MessageClassifier } from './classifier.js';
+import type {
+  ClassifiedMessage,
+  ClassifyOptions,
+  MessageClassifier,
+} from './classifier.js';
 import {
   answersSchema,
   ExtractionSpecService,
@@ -31,9 +35,12 @@ export class ClairicClassifier implements MessageClassifier {
 
   constructor(private readonly extraction: ExtractionSpecService) {}
 
-  async classify(text: string): Promise<ClassifiedMessage | null> {
+  async classify(
+    text: string,
+    { openReport }: ClassifyOptions = {},
+  ): Promise<ClassifiedMessage | null> {
     try {
-      const spec = await this.extraction.spec();
+      const spec = await this.extraction.spec(new Date(), openReport);
       const response = await fetch(
         `https://api.cloudflare.com/client/v4/accounts/${env.CLOUDFLARE_ACCOUNT_ID}/ai/run/${env.CLAIRIC_MODEL}`,
         {
@@ -42,7 +49,8 @@ export class ClairicClassifier implements MessageClassifier {
             Authorization: `Bearer ${env.CLOUDFLARE_API_TOKEN}`,
             'Content-Type': 'application/json',
           },
-          // Clairic takes no context, only each field's instructions.
+          // Clairic takes no context, only each field's instructions, so the
+          // open report is in newIncident's.
           body: JSON.stringify({
             state: text,
             fields: toClairicFields(spec.fields),

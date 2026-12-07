@@ -22,6 +22,7 @@ import {
   NEW_REPORT_CHOICE,
   type IntakeState,
   RECEIVED_REPLY,
+  SPLIT_REPLY,
 } from './chat-intake.service.js';
 import type { IntakeService, ReviewSummary } from './intake.service.js';
 import {
@@ -73,6 +74,7 @@ describe('ChatIntakeService', () => {
     reviewSummary: vi.fn(),
     cancelReport: vi.fn(),
     reopenToCancel: vi.fn(),
+    openReportSummary: vi.fn(),
   };
   const barangays = {
     findByName: vi.fn(),
@@ -116,6 +118,15 @@ describe('ChatIntakeService', () => {
     ...fields,
   });
 
+  /** A classified incident the classifier is `confidence` sure is a new one. */
+  const newIncident = (
+    fields: Partial<ParsedReport> = {},
+    confidence = 0.9,
+  ): ClassifiedMessage => ({
+    ...classified(fields),
+    newIncident: { value: true, confidence },
+  });
+
   /** A classified incident, unless `intent` says otherwise. */
   const classified = (
     fields: Partial<ParsedReport> = {},
@@ -123,6 +134,7 @@ describe('ChatIntakeService', () => {
     confidence = 1,
   ): ClassifiedMessage => ({
     intent: { value: intent, confidence },
+    newIncident: { value: null, confidence: 1 },
     fields: parsed(fields),
   });
 
@@ -1383,10 +1395,9 @@ describe('ChatIntakeService', () => {
       it('gives the classifier the report as context', async () => {
         reviewing();
         await service.handle('messenger', recorded, 'ok lang', thread);
-        expect(classifier.classify).toHaveBeenCalledWith(
-          'ok lang',
-          expect.stringContaining(formatReview(summary)),
-        );
+        expect(classifier.classify).toHaveBeenCalledWith('ok lang', {
+          context: expect.stringContaining(formatReview(summary)),
+        });
       });
 
       it('asks about each person when someone turns out to be hurt', async () => {
@@ -1539,6 +1550,142 @@ describe('ChatIntakeService', () => {
       FOLLOW_UP_REPLY,
       { ...options, choices: FINISH_CHOICES },
     );
+  });
+
+  describe('another incident on an open report', () => {
+    const openReport = {
+      incidentType: 'Fire',
+      barangay: 'Tacas',
+    };
+    const fire = { incidentType: { value: 'fire', confidence: 0.9 } };
+
+    beforeEach(() => {
+      intake.openReportSummary.mockResolvedValue(openReport);
+    });
+
+    /** Filed under report-1 first, then moved to report-2. */
+    const splitting = () =>
+      intake.receiveMessage
+        .mockReset()
+        .mockResolvedValueOnce({ reportId: 'report-1', created: false })
+        .mockResolvedValueOnce({ reportId: 'report-2', created: true });
+
+    it('starts a new report for another incident sent instead of an answer', async () => {
+      splitting();
+      intake.missingFields
+        .mockResolvedValueOnce(ALL)
+        .mockResolvedValueOnce(ALL)
+        .mockResolvedValueOnce(['barangay']);
+      classifier.classify.mockResolvedValue(newIncident(fire));
+
+      await service.handle(
+        'messenger',
+        recorded,
+        'may sunog di sa may beans',
+        thread,
+      );
+
+      expect(classifier.classify).toHaveBeenCalledWith(
+        'may sunog di sa may beans',
+        { openReport },
+      );
+      expect(intake.receiveMessage).toHaveBeenLastCalledWith({
+        ...recorded,
+        channel: 'messenger',
+        newReport: true,
+      });
+      expect(intake.saveParse).toHaveBeenCalledWith(
+        'report-2',
+        expect.objectContaining({ incidentTypeId: 'type-fire' }),
+      );
+      expect(sent()).toEqual([
+        `${SPLIT_REPLY} ${RECEIVED_REPLY}`,
+        QUESTIONS.barangay.ask,
+      ]);
+    });
+
+    it('starts a new report for another incident sent after the report is complete', async () => {
+      splitting();
+      intake.missingFields
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce(ALL)
+        .mockResolvedValueOnce(['barangay']);
+      classifier.classify.mockResolvedValue(newIncident(fire));
+
+      await service.handle(
+        'messenger',
+        recorded,
+        'may sunog di sa may beans',
+        thread,
+      );
+
+      expect(intake.saveParse.mock.calls[0]![0]).toBe('report-2');
+      expect(sent()).toEqual([
+        `${SPLIT_REPLY} ${RECEIVED_REPLY}`,
+        QUESTIONS.barangay.ask,
+      ]);
+    });
+
+    it('keeps the message on the report when the classifier is not sure enough', async () => {
+      followUp([]);
+      classifier.classify.mockResolvedValue(newIncident(fire, 0.8));
+
+      await service.handle('messenger', recorded, 'dako na ang kalayo', thread);
+
+      expect(intake.receiveMessage).toHaveBeenCalledOnce();
+      expect(sent()).toEqual([FOLLOW_UP_REPLY]);
+    });
+
+    it('keeps a description sent at the type question on a report with no type', async () => {
+      followUp(ALL);
+      intake.openReportSummary.mockResolvedValue(null);
+      classifier.classify.mockResolvedValue(classified(fire));
+
+      await service.handle('messenger', recorded, 'may sunog sa Tacas', thread);
+
+      expect(classifier.classify).toHaveBeenCalledWith('may sunog sa Tacas', {
+        openReport: undefined,
+      });
+      expect(intake.receiveMessage).toHaveBeenCalledOnce();
+      expect(intake.saveParse).toHaveBeenCalledWith(
+        'report-1',
+        expect.objectContaining({ incidentTypeId: 'type-fire' }),
+      );
+    });
+
+    it('keeps a status question on the report', async () => {
+      followUp([]);
+      classifier.classify.mockResolvedValue({
+        ...newIncident(fire),
+        intent: { value: 'status', confidence: 0.9 },
+      });
+
+      await service.handle(
+        'messenger',
+        recorded,
+        'ano na status sang report ko?',
+        thread,
+      );
+
+      expect(intake.receiveMessage).toHaveBeenCalledOnce();
+      expect(sent()).toEqual([FOLLOW_UP_REPLY]);
+    });
+
+    it('keeps the message on the report when it names no type or place', async () => {
+      followUp([]);
+      classifier.classify.mockResolvedValue(newIncident());
+
+      await service.handle('messenger', recorded, 'isa pa gid', thread);
+
+      expect(intake.receiveMessage).toHaveBeenCalledOnce();
+      expect(sent()).toEqual([FOLLOW_UP_REPLY]);
+    });
+
+    it('never classifies a fitting answer', async () => {
+      followUp(['anyoneHurt']);
+      await service.handle('messenger', recorded, 'yes', thread);
+      expect(classifier.classify).not.toHaveBeenCalled();
+    });
   });
 
   describe('profile', () => {
