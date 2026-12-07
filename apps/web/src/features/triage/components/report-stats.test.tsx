@@ -22,12 +22,18 @@ describe('ReportStats', () => {
     ).toBeDefined();
   });
 
-  it('opens the incidents page from each card', async () => {
+  it('opens the incidents page filtered to what each card counts', async () => {
     respondWith(200, summary);
     renderWithProviders(<ReportStats />);
-    const link = await screen.findByRole('link', { name: /Critical/ });
-    expect(link.getAttribute('href')).toBe('/dashboard/incidents');
-    expect(screen.getAllByRole('link')).toHaveLength(4);
+    const href = (name: RegExp) =>
+      screen.getByRole('link', { name }).getAttribute('href');
+    await screen.findByRole('link', { name: /Critical/ });
+    expect(href(/Open reports/)).toBe('/dashboard/incidents?status=open');
+    expect(href(/New today/)).toBe('/dashboard/incidents?received=today');
+    expect(href(/Pending review/)).toBe('/dashboard/incidents?status=pending');
+    expect(href(/Critical/)).toBe(
+      '/dashboard/incidents?status=open&severity=critical',
+    );
   });
 
   it('offers a retry when the counts fail', async () => {

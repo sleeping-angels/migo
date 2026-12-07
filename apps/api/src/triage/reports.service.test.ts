@@ -83,6 +83,8 @@ describe('ReportsService', () => {
     barangayExists: vi.fn(),
     findDetail: vi.fn(),
     findFeedItem: vi.fn(),
+    findFeedMatching: vi.fn(),
+    findFeedPage: vi.fn(),
     findLatestEdit: vi.fn(),
   };
   const realtime = { toDashboard: vi.fn() };
@@ -102,6 +104,67 @@ describe('ReportsService', () => {
     repository.findActiveVictims.mockResolvedValue([hurt]);
     repository.findDetail.mockResolvedValue({ id });
     repository.findFeedItem.mockResolvedValue(feedItem);
+  });
+
+  describe('findFeedPage', () => {
+    const list = { search: 'baha', sort: 'severity', dir: 'asc' } as const;
+    const query = { page: 2, ...list };
+    // 09:00 on Dec 7 in the Philippines.
+    const now = new Date('2026-12-07T01:00:00.000Z');
+
+    beforeEach(() => {
+      repository.findFeedPage.mockResolvedValue({
+        items: [feedItem],
+        total: 26,
+      });
+    });
+
+    it('returns the page with its size and the total that matches', async () => {
+      await expect(service.findFeedPage(query, now)).resolves.toEqual({
+        items: [feedItem],
+        page: 2,
+        pageSize: 25,
+        total: 26,
+      });
+      expect(repository.findFeedPage).toHaveBeenCalledWith({
+        ...query,
+        pageSize: 25,
+        statuses: undefined,
+        receivedSince: undefined,
+      });
+    });
+
+    it('filters the unpaged list by the same rules', async () => {
+      repository.findFeedMatching.mockResolvedValue([feedItem]);
+      await expect(
+        service.findFeed({ ...list, status: 'open', received: 'today' }, now),
+      ).resolves.toEqual([feedItem]);
+      expect(repository.findFeedMatching).toHaveBeenCalledWith({
+        ...list,
+        statuses: ['pending', 'validated', 'dispatched'],
+        receivedSince: new Date('2026-12-06T16:00:00.000Z'),
+      });
+    });
+
+    it('reads open as the three open statuses and one status as itself', async () => {
+      await service.findFeedPage({ ...query, status: 'open' }, now);
+      expect(repository.findFeedPage.mock.lastCall![0].statuses).toEqual([
+        'pending',
+        'validated',
+        'dispatched',
+      ]);
+      await service.findFeedPage({ ...query, status: 'closed' }, now);
+      expect(repository.findFeedPage.mock.lastCall![0].statuses).toEqual([
+        'closed',
+      ]);
+    });
+
+    it('starts today at midnight in the Philippines', async () => {
+      await service.findFeedPage({ ...query, received: 'today' }, now);
+      expect(repository.findFeedPage.mock.lastCall![0].receivedSince).toEqual(
+        new Date('2026-12-06T16:00:00.000Z'),
+      );
+    });
   });
 
   describe('correct', () => {

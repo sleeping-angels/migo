@@ -2,13 +2,25 @@ import {
   attentionQueueSchema,
   reportDetailSchema,
   reportFeedItemSchema,
+  type ReportListQuery,
+  type ReportPageQuery,
+  reportPageSchema,
   reportSummarySchema,
   reportTrendsSchema,
   responseTimesSchema,
   type TrendRange,
 } from '@repo/shared';
-import { queryOptions } from '@tanstack/react-query';
+import { keepPreviousData, queryOptions } from '@tanstack/react-query';
 import { api } from '@/lib/api';
+
+/** The search, filters and sort as the API reads them from the URL; unset ones are left out. */
+function feedParams(query: Partial<ReportPageQuery>) {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(query)) {
+    if (value !== undefined && value !== '') params.set(key, String(value));
+  }
+  return params.toString();
+}
 
 /** Report queries. Invalidating `all()` refreshes the feed and every open report. */
 export const reportQueries = {
@@ -20,6 +32,33 @@ export const reportQueries = {
       queryKey: [...reportQueries.all(), 'feed'],
       queryFn: ({ signal }) =>
         api.get('/triage/reports', reportFeedItemSchema.array(), { signal }),
+    }),
+
+  /**
+   * Every report the search and filters match, in the asked order, for the
+   * board. The last list stays up while the next loads.
+   */
+  list: (query: Partial<ReportListQuery>) =>
+    queryOptions({
+      queryKey: [...reportQueries.all(), 'feed', 'list', query],
+      queryFn: ({ signal }) =>
+        api.get(
+          `/triage/reports?${feedParams(query)}`,
+          reportFeedItemSchema.array(),
+          { signal },
+        ),
+      placeholderData: keepPreviousData,
+    }),
+
+  /** One page of the same list, with how many match in all, for the feed and table. */
+  page: (query: Partial<ReportPageQuery>) =>
+    queryOptions({
+      queryKey: [...reportQueries.all(), 'feed', 'page', query],
+      queryFn: ({ signal }) =>
+        api.get(`/triage/reports/page?${feedParams(query)}`, reportPageSchema, {
+          signal,
+        }),
+      placeholderData: keepPreviousData,
     }),
 
   /** Open report counts by status and severity, and how many came in today. */

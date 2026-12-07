@@ -15,6 +15,9 @@ import {
   reportDetailSchema,
   reportFeedItemSchema,
   reportIdParamsSchema,
+  reportListQuerySchema,
+  reportPageQuerySchema,
+  reportPageSchema,
   reportStatusChangeSchema,
   reportStatusUndoSchema,
   reportSummarySchema,
@@ -35,6 +38,9 @@ class ReportFeedItemDto extends createZodDto(reportFeedItemSchema, {
 class ReportDetailDto extends createZodDto(reportDetailSchema, {
   codec: true,
 }) {}
+class ReportPageDto extends createZodDto(reportPageSchema, { codec: true }) {}
+class ReportPageQueryDto extends createZodDto(reportPageQuerySchema) {}
+class ReportListQueryDto extends createZodDto(reportListQuerySchema) {}
 class ReportSummaryDto extends createZodDto(reportSummarySchema) {}
 class ResponseTimesDto extends createZodDto(responseTimesSchema) {}
 class ReportTrendsDto extends createZodDto(reportTrendsSchema, {
@@ -60,14 +66,21 @@ export class ReportsController {
     private readonly insights: ReportInsightsService,
   ) {}
 
-  /** The feed list for /dashboard/incidents. */
+  /** Every report that matches `?search=`, `?sort=`, `?dir=` and the filters; all of them without any. */
   @Get()
   @ZodResponse({ type: [ReportFeedItemDto] })
-  findAll() {
-    return this.reports.findFeed();
+  findAll(@Query() query: ReportListQueryDto) {
+    return this.reports.findFeed(query);
   }
 
-  // The dashboard home's routes are declared before `:id` so they match first.
+  // These routes are declared before `:id` so they match first.
+
+  /** One page of the feed: `?page=`, `?search=`, `?sort=`, `?dir=` and the filters. */
+  @Get('page')
+  @ZodResponse({ type: ReportPageDto })
+  findPage(@Query() query: ReportPageQueryDto) {
+    return this.reports.findFeedPage(query);
+  }
 
   /** Open report counts. */
   @Get('summary')

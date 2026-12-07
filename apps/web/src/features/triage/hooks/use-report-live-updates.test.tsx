@@ -1,7 +1,7 @@
 import { REPORT_EVENTS } from '@repo/shared';
 import { act, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { renderWithProviders, respondWith } from '@/testing/render';
+import { renderWithProviders } from '@/testing/render';
 import { IncidentsWorkspace } from '../components/incidents-workspace';
 import { useReportLiveUpdates } from './use-report-live-updates';
 
@@ -46,6 +46,23 @@ const item = {
   updatedAt: at,
 };
 
+/**
+ * Answers every request with a page of `items`, a fresh response each time:
+ * the page also loads its filters' lists, and a response reads only once.
+ */
+function respondWithPage(items: unknown[]) {
+  const body = JSON.stringify({
+    items,
+    page: 1,
+    pageSize: 25,
+    total: items.length,
+  });
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(() => Promise.resolve(new Response(body))),
+  );
+}
+
 /** The incidents page as the dashboard layout runs it: listening for report events. */
 function LiveIncidents() {
   useReportLiveUpdates();
@@ -54,11 +71,11 @@ function LiveIncidents() {
 
 describe('useReportLiveUpdates', () => {
   it('shows a new report in the feed without a page refresh', async () => {
-    respondWith(200, []);
+    respondWithPage([]);
     renderWithProviders(<LiveIncidents />, { path: '/dashboard/incidents' });
     expect(await screen.findByText('No reports yet')).toBeDefined();
 
-    respondWith(200, [item]);
+    respondWithPage([item]);
     emit(REPORT_EVENTS.created);
 
     expect(await screen.findByText('Gataas na baha diri')).toBeDefined();

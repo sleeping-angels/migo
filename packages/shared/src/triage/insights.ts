@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { stringToDate } from '../codecs.js';
 import { reportStatusSchema, severityLevelSchema } from '../enums.js';
-import { reportFeedItemSchema } from './report.js';
+import { type ReceivedRange, reportFeedItemSchema } from './report.js';
 
 /** Statuses of a report still being handled; the rest are done or retired. */
 export const openReportStatusSchema = reportStatusSchema.extract([
@@ -10,6 +10,24 @@ export const openReportStatusSchema = reportStatusSchema.extract([
   'dispatched',
 ]);
 export type OpenReportStatus = z.infer<typeof openReportStatusSchema>;
+
+/** The Philippines is UTC+8 all year, with no daylight saving. */
+const PHILIPPINE_OFFSET_MS = 8 * 60 * 60 * 1000;
+
+/** Midnight in the Philippines on the day `now` falls in there. */
+export function startOfPhilippineDay(now: Date): Date {
+  const local = new Date(now.getTime() + PHILIPPINE_OFFSET_MS);
+  local.setUTCHours(0, 0, 0, 0);
+  return new Date(local.getTime() - PHILIPPINE_OFFSET_MS);
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** The cutoff time for `range`: reports received before it are filtered out. */
+export function receivedSince(range: ReceivedRange, now: Date): Date {
+  if (range === 'today') return startOfPhilippineDay(now);
+  return new Date(now.getTime() - (range === '7d' ? 7 : 30) * DAY_MS);
+}
 
 const count = z.int().min(0);
 

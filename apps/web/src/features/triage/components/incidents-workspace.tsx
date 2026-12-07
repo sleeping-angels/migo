@@ -1,9 +1,10 @@
-import type { ReportFeedItem } from '@repo/shared';
+import { REPORT_PAGE_SIZE, type ReportFeedItem } from '@repo/shared';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { ArrowDownUp, SearchIcon } from 'lucide-react';
 import { cn } from 'cn';
 import { useState, type ReactNode } from 'react';
+import { useDebounce } from 'use-debounce';
 import { IncidentTypeLabel } from '@/components/incident-type-label';
 import { LoadError } from '@/components/load-error';
 import { ResidentLabel } from '@/components/resident-label';
@@ -13,6 +14,7 @@ import { SeverityBadge, StatusBadge } from '@/components/report-badges';
 import { QuickViewSheet } from './quick-view-sheet';
 import { ReportDetails, SelectReportPrompt } from './report-details';
 import { ReportBoard } from './report-board';
+import { ReportFilters as ReportFiltersMenu } from './report-filters';
 import { ReportTable } from './report-table';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -38,15 +40,16 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { formatLocation, formatTimeAgo, label } from '@/lib/format';
 import { useNow } from '@/hooks/use-now';
-import type {
-  IncidentsSearch,
-  IncidentView,
-  ReportSort,
-  SortDir,
+import {
+  countFilters,
+  type IncidentsSearch,
+  type IncidentView,
+  NO_FILTERS,
+  type ReportFilters,
+  type ReportSort,
+  type SortDir,
 } from '../lib/incidents-search';
 import { isNewReport } from '../lib/is-new-report';
-import { matchesSearch } from '../lib/match-report';
-import { sortReports } from '../lib/sort-reports';
 import { reportQueries } from '../queries';
 
 /** Sort menu choices: a field and a direction, as `?sort=` and `?dir=` hold them. */
@@ -60,23 +63,30 @@ const SORT_OPTIONS: { label: string; sort: ReportSort; dir: SortDir }[] = [
 ];
 
 /**
- * `/dashboard/incidents`: the reports as a feed, a table or a board (`?view=`),
- * sorted by `?sort=` and `?dir=`. The quick view of `selectedId` (from
- * `?report=`) always sits beside the feed, and opens in a sheet over the table
- * or board once a report is picked.
+ * `/dashboard/incidents`: the reports as a feed, a table or a board (`?view=`).
+ * The API searches, filters and sorts them (`filters`, `?sort=`, `?dir=`); the
+ * feed and table show one `page` at a time and the board every match. The
+ * quick view of `selectedId` (from `?report=`) always sits beside the feed,
+ * and opens in a sheet over the table or board once a report is picked.
  */
 export function IncidentsWorkspace({
   selectedId,
   view = 'feed',
   sort = 'received',
   dir = 'desc',
+  filters = NO_FILTERS,
+  page = 1,
 }: {
   selectedId?: string;
   view?: IncidentView;
   sort?: ReportSort;
   dir?: SortDir;
+  filters?: ReportFilters;
+  page?: number;
 }) {
   const [search, setSearch] = useState('');
+  // The box shows each keystroke; the request follows once typing pauses.
+  const [searched] = useDebounce(search.trim(), 300);
   const isMobile = useIsMobile();
   const navigate = useNavigate();
   const sortLabel = SORT_OPTIONS.find(
@@ -91,16 +101,33 @@ export function IncidentsWorkspace({
     });
   }
 
+  // A new view, sort or filter changes which reports match, so it starts at the first page.
+  function setListParams(params: IncidentsSearch) {
+    setSearchParams({ page: undefined, ...params });
+  }
+
+  // What every view's list asks the API for.
+  const listProps = {
+    query: { search: searched, sort, dir, ...filters },
+    onClearFilters: () => setListParams(NO_FILTERS),
+  };
+  const pageProps = {
+    ...listProps,
+    page,
+    onPageChange: (next: number) =>
+      setSearchParams({ page: next > 1 ? next : undefined }),
+  };
+
   const list = (
     <section aria-label="Reports" className="h-full overflow-y-auto">
-      <Reports search={search} sort={sort} dir={dir}>
+      <Reports {...pageProps}>
         {(reports) => <ReportList reports={reports} selectedId={selectedId} />}
       </Reports>
     </section>
   );
   const table = (
     <section aria-label="Reports" className="h-full overflow-auto">
-      <Reports search={search} sort={sort} dir={dir}>
+      <Reports {...pageProps}>
         {(reports) => (
           <ReportTable
             reports={reports}
@@ -114,7 +141,7 @@ export function IncidentsWorkspace({
   );
   const board = (
     <section aria-label="Reports" className="h-full overflow-hidden">
-      <Reports search={search} sort={sort} dir={dir}>
+      <Reports {...listProps}>
         {(reports) => <ReportBoard reports={reports} selectedId={selectedId} />}
       </Reports>
     </section>
@@ -132,7 +159,7 @@ export function IncidentsWorkspace({
         <Tabs
           value={view}
           onValueChange={(value) =>
-            setSearchParams({ view: value as IncidentView })
+            setListParams({ view: value as IncidentView })
           }
         >
           <TabsList>
@@ -149,20 +176,29 @@ export function IncidentsWorkspace({
             aria-label="Search incidents"
             placeholder="Search incidents"
             value={search}
-            onChange={(event) => setSearch(event.target.value)}
+            onChange={(event) => {
+              setSearch(event.target.value);
+              // Different text matches different reports: back to the first page.
+              if (page > 1) setSearchParams({ page: undefined });
+            }}
           />
         </InputGroup>
+        <ReportFiltersMenu filters={filters} onChange={setListParams} />
         <DropdownMenu>
           <DropdownMenuTrigger render={<Button variant="outline" />}>
             <ArrowDownUp /> Sort: {sortLabel}
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="start">
+          {/* Sized to its longest choice instead of the trigger, and never wraps one. */}
+          <DropdownMenuContent
+            align="start"
+            className="w-auto whitespace-nowrap"
+          >
             <DropdownMenuRadioGroup
               value={sortLabel}
               onValueChange={(value) => {
                 const option = SORT_OPTIONS.find((o) => o.label === value);
                 if (option)
-                  setSearchParams({ sort: option.sort, dir: option.dir });
+                  setListParams({ sort: option.sort, dir: option.dir });
               }}
             >
               {SORT_OPTIONS.map((option) => (
@@ -208,22 +244,41 @@ export function IncidentsWorkspace({
   );
 }
 
-/**
- * Loads the reports, then searches and sorts them for `children` to draw.
- * Loading, error and empty states are the same for every view.
- */
-function Reports({
-  search,
-  sort,
-  dir,
-  children,
-}: {
+/** The search, filters and sort every view sends to the API. */
+type ListQuery = ReportFilters & {
   search: string;
   sort: ReportSort;
   dir: SortDir;
+};
+
+/**
+ * Loads the reports that match `query` for `children` to draw: one page when
+ * `page` is given, with a pager under it, and every match otherwise. Loading,
+ * error and empty states are the same for every view.
+ */
+function Reports({
+  query,
+  page,
+  onPageChange,
+  onClearFilters,
+  children,
+}: {
+  query: ListQuery;
+  page?: number;
+  onPageChange?: (page: number) => void;
+  onClearFilters: () => void;
   children: (reports: ReportFeedItem[]) => ReactNode;
 }) {
-  const { data, isPending, isError, refetch } = useQuery(reportQueries.feed());
+  const paged = page !== undefined;
+  // Only the one this view needs is sent.
+  const pageQuery = useQuery({
+    ...reportQueries.page({ ...query, page: page ?? 1 }),
+    enabled: paged,
+  });
+  const listQuery = useQuery({ ...reportQueries.list(query), enabled: !paged });
+  const { isPending, isError, refetch } = paged ? pageQuery : listQuery;
+  const reports = paged ? pageQuery.data?.items : listQuery.data;
+  const total = paged ? pageQuery.data?.total : listQuery.data?.length;
 
   if (isPending) {
     return (
@@ -238,7 +293,7 @@ function Reports({
     );
   }
 
-  if (isError) {
+  if (isError || !reports) {
     return (
       <div className="p-4">
         <LoadError what="reports" onRetry={() => void refetch()} />
@@ -246,17 +301,101 @@ function Reports({
     );
   }
 
-  const shown = data.filter((report) => matchesSearch(report, search));
-
-  if (!shown.length) {
+  if (!total) {
+    // Filters are named first: clearing them is one click away.
+    if (countFilters(query)) {
+      return (
+        <div className="flex flex-col items-start gap-2 p-4">
+          <p className="text-sm text-muted-foreground">
+            No reports match your filters
+          </p>
+          <Button variant="outline" size="sm" onClick={onClearFilters}>
+            Clear filters
+          </Button>
+        </div>
+      );
+    }
     return (
       <p className="p-4 text-sm text-muted-foreground">
-        {data.length ? 'No reports match your search' : 'No reports yet'}
+        {query.search ? 'No reports match your search' : 'No reports yet'}
       </p>
     );
   }
 
-  return children(sortReports(shown, sort, dir));
+  if (!paged || !onPageChange) return children(reports);
+
+  return (
+    <>
+      {reports.length ? (
+        children(reports)
+      ) : (
+        // A page past the last one, e.g. from an old link.
+        <div className="flex flex-col items-start gap-2 p-4">
+          <p className="text-sm text-muted-foreground">
+            No reports on this page
+          </p>
+          <Button variant="outline" size="sm" onClick={() => onPageChange(1)}>
+            Go to the first page
+          </Button>
+        </div>
+      )}
+      <Pager
+        page={page}
+        shown={reports.length}
+        total={total}
+        onPageChange={onPageChange}
+      />
+    </>
+  );
+}
+
+/** "Showing 26–50 of 120 reports", with Previous and Next once there is more than one page. */
+function Pager({
+  page,
+  shown,
+  total,
+  onPageChange,
+}: {
+  page: number;
+  shown: number;
+  total: number;
+  onPageChange: (page: number) => void;
+}) {
+  const pageCount = Math.ceil(total / REPORT_PAGE_SIZE);
+  const start = (page - 1) * REPORT_PAGE_SIZE;
+
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 border-t p-3">
+      <p aria-live="polite" className="text-sm text-muted-foreground">
+        {shown
+          ? `Showing ${start + 1}–${start + shown} of ${total} reports`
+          : `${total} reports`}
+      </p>
+      {pageCount > 1 && (
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={page <= 1}
+            onClick={() => onPageChange(Math.min(page, pageCount + 1) - 1)}
+          >
+            Previous
+          </Button>
+          <span className="text-sm text-muted-foreground">
+            Page {page} of {pageCount}
+          </span>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={page >= pageCount}
+            onClick={() => onPageChange(page + 1)}
+          >
+            Next
+          </Button>
+        </div>
+      )}
+    </div>
+  );
 }
 
 /** The feed; each item opens its report's quick view beside the list. */

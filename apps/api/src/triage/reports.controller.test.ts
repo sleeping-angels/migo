@@ -64,6 +64,7 @@ describe('/triage/reports', () => {
   const reports = {
     findDetail: vi.fn(),
     findFeed: vi.fn(),
+    findFeedPage: vi.fn(),
   };
   const insights = {
     summarize: vi.fn(),
@@ -90,6 +91,7 @@ describe('/triage/reports', () => {
   beforeEach(() => {
     reports.findDetail.mockReset();
     reports.findFeed.mockReset();
+    reports.findFeedPage.mockReset();
     insights.summarize.mockReset();
     insights.attention.mockReset();
     insights.responseTimes.mockReset();
@@ -137,7 +139,67 @@ describe('/triage/reports', () => {
     expect(res.status).toBe(200);
     expect(res.body[0].firstMessage).toBe('tulong');
     expect(res.body[0].createdAt).toBe(at.toISOString());
+    // With no query, every report, newest first.
+    expect(reports.findFeed).toHaveBeenCalledWith({
+      search: '',
+      sort: 'received',
+      dir: 'desc',
+    });
   });
+
+  it('passes the list its search, filters and sort, and refuses a page', async () => {
+    reports.findFeed.mockResolvedValue([]);
+    const ok = await request(app.getHttpServer()).get(
+      '/triage/reports?status=open&search=baha&sort=severity&dir=asc',
+    );
+    expect(ok.status).toBe(200);
+    expect(reports.findFeed).toHaveBeenCalledWith({
+      search: 'baha',
+      sort: 'severity',
+      dir: 'asc',
+      status: 'open',
+    });
+    // Pages belong to /triage/reports/page.
+    const paged = await request(app.getHttpServer()).get(
+      '/triage/reports?page=2',
+    );
+    expect(paged.status).toBe(400);
+  });
+
+  it('returns a feed page with the query read from the URL and its defaults', async () => {
+    reports.findFeedPage.mockResolvedValue({
+      items: [],
+      page: 2,
+      pageSize: 25,
+      total: 30,
+    });
+    const res = await request(app.getHttpServer()).get(
+      '/triage/reports/page?page=2&status=open&severity=critical',
+    );
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ items: [], page: 2, pageSize: 25, total: 30 });
+    // The page arrives as text and is read as a number; the rest fall back to newest first.
+    expect(reports.findFeedPage).toHaveBeenCalledWith({
+      page: 2,
+      search: '',
+      sort: 'received',
+      dir: 'desc',
+      status: 'open',
+      severity: 'critical',
+    });
+    expect(reports.findDetail).not.toHaveBeenCalled();
+  });
+
+  it.each(['severity=banana', 'page=0', 'received=1y', 'unknown=1'])(
+    'rejects a feed page query with %s',
+    async (query) => {
+      const res = await request(app.getHttpServer()).get(
+        `/triage/reports/page?${query}`,
+      );
+      expect(res.status).toBe(400);
+      expect(reports.findFeedPage).not.toHaveBeenCalled();
+    },
+  );
 
   it('returns the summary instead of treating "summary" as an ID', async () => {
     const summary = {

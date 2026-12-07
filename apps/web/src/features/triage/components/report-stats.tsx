@@ -15,6 +15,7 @@ import {
 import { Skeleton } from '@/components/ui/skeleton';
 import { label } from '@/lib/format';
 import { statusStyles } from '@/lib/report-states';
+import type { ReportFilters } from '../lib/incidents-search';
 import { reportQueries } from '../queries';
 
 type Stat = {
@@ -23,6 +24,8 @@ type Stat = {
   value: (summary: ReportSummary) => number;
   /** A short line under the number saying what it counts. */
   hint: (summary: ReportSummary) => React.ReactNode;
+  /** The incidents page filters that list what the card counts. */
+  filters: ReportFilters;
   /** Draws a nonzero value in the danger color. */
   alarming?: boolean;
 };
@@ -36,29 +39,33 @@ const STATS: Stat[] = [
     icon: Inbox,
     value: openTotal,
     hint: (summary) => <StatusSplit summary={summary} />,
+    filters: { status: 'open' },
   },
   {
     label: 'New today',
     icon: Sun,
     value: (summary) => summary.newToday,
     hint: () => 'Since midnight',
+    filters: { received: 'today' },
   },
   {
     label: 'Pending review',
     icon: CircleDashed,
     value: (summary) => summary.openByStatus.pending,
     hint: () => 'Not yet confirmed by a responder',
+    filters: { status: 'pending' },
   },
   {
     label: 'Critical',
     icon: Siren,
     value: (summary) => summary.openBySeverity.critical,
     hint: () => 'Open reports rated critical',
+    filters: { status: 'open', severity: 'critical' },
     alarming: true,
   },
 ];
 
-/** Headline report counts for the dashboard home; each card opens the incidents page. */
+/** Headline report counts for the dashboard home; each card opens the incidents page filtered to what it counts. */
 export function ReportStats() {
   const { data, isPending, isError, refetch } = useQuery(
     reportQueries.summary(),
@@ -79,10 +86,10 @@ export function ReportStats() {
       {STATS.map((stat) => {
         const value = data && stat.value(data);
         return (
-          // TODO(#40): open the list filtered to what the card counts once the feed has filters.
           <Link
             key={stat.label}
             to="/dashboard/incidents"
+            search={stat.filters}
             className="group rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
           >
             <Card className="h-full gap-2 transition-colors group-hover:bg-muted/60 group-hover:ring-foreground/25">

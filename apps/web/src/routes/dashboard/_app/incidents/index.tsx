@@ -3,16 +3,18 @@ import { IncidentsWorkspace, parseIncidentsSearch } from '@/features/triage';
 
 // /dashboard/incidents: the reports as a feed, a table or a board, with the selected report's quick view.
 export const Route = createFileRoute('/dashboard/_app/incidents/')({
-  // ?view, ?sort and ?dir pick the view and order; ?report picks the quick view's report.
+  // ?view, ?sort, ?dir and ?page pick the view, order and page; ?report picks the quick view's report; the rest are filters.
   validateSearch: parseIncidentsSearch,
   component: function IncidentsPage() {
-    const { report, view, sort, dir } = Route.useSearch();
+    const { report, view, sort, dir, page, ...filters } = Route.useSearch();
     return (
       <IncidentsWorkspace
         selectedId={report}
         view={view}
         sort={sort}
         dir={dir}
+        filters={filters}
+        page={page}
       />
     );
   },
