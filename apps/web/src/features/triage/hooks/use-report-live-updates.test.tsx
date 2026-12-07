@@ -15,6 +15,12 @@ vi.mock('@/features/realtime', async (importOriginal) => ({
   useRealtimeReconnect: () => {},
 }));
 
+// jsdom has no Web Audio; the chime is the outcome to check.
+const playSound = vi.hoisted(() => vi.fn());
+vi.mock('../lib/play-new-report-sound', () => ({
+  playNewReportSound: playSound,
+}));
+
 /** Fires `event` as if the realtime server pushed it. */
 function emit(event: string) {
   act(() => handlers.get(event)?.());
@@ -80,5 +86,17 @@ describe('useReportLiveUpdates', () => {
 
     expect(await screen.findByText('Gataas na baha diri')).toBeDefined();
     expect(screen.getByText('New')).toBeDefined();
+  });
+
+  it('plays a sound for a new report but not for an update', () => {
+    playSound.mockClear();
+    respondWithPage([]);
+    renderWithProviders(<LiveIncidents />, { path: '/dashboard/incidents' });
+
+    emit(REPORT_EVENTS.updated);
+    expect(playSound).not.toHaveBeenCalled();
+
+    emit(REPORT_EVENTS.created);
+    expect(playSound).toHaveBeenCalledOnce();
   });
 });

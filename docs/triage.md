@@ -50,7 +50,7 @@ Triage exports these widgets for `/dashboard`:
 - `ResponseTimes`: the typical (median) time from report to confirmed, confirmed to help sent and report to help sent, with the change from last week.
 - `ReportTrends`: the Trends section (#64): reports over time stacked by severity, and by severity, incident type and barangay, as shadcn charts colored with the report state tokens. The caller owns the range; the home keeps it in `?range=` (7 days when absent), and the last range's charts stay up while the next loads.
 
-Each has its own loading, empty and error state. `useReportLiveUpdates()` refetches every report query on `report:created` and `report:updated`, and after the socket reconnects. `DashboardLayout` calls it once, so every dashboard page that shows reports (home, incidents, full report, map) stays current without a refresh.
+Each has its own loading, empty and error state. `useReportLiveUpdates()` refetches every report query on `report:created` and `report:updated`, and after the socket reconnects. On `report:created` it also plays a two-note chime (`playNewReportSound`, synthesized with Web Audio, so there's no audio file), so responders notice a new report when they aren't watching the feed. Browsers keep it silent until the responder has interacted with the page. `DashboardLayout` calls it once, so every dashboard page that shows reports (home, incidents, full report, map) stays current without a refresh.
 
 ## Incidents workspace
 
