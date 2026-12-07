@@ -53,3 +53,5 @@ Chat intake resolves a location typed by the resident with `findByName`, then `r
 - Choosing a barangay in its combobox pins its centroid and names it in the text.
 
 Only the latest pin's lookup is applied, so a quick second click doesn't get the first one's answer.
+
+Maps stop at a rectangle around Miagao ([map.md](map.md)), which also covers sea and parts of neighboring towns, so a pin can land inside no barangay. The picker keeps that pin, clears the barangay and says "That spot is outside Miagao" under the map until the pin moves; it never blocks the form, since an incident at sea or on the border still needs its coordinates. The API stores the point as sent, and responders see it marked on the report ([triage.md](triage.md#endpoints)). Searches can't land there: `search` drops those hits.

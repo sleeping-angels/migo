@@ -21,6 +21,7 @@ import {
   gte,
   ilike,
   inArray,
+  isNotNull,
   isNull,
   ne,
   or,
@@ -303,7 +304,25 @@ export class TriageRepository {
         (e) => e.field === 'status' && !e.responder,
       ),
       intakeOpen: await this.isIntakeOpen(id),
+      locationOutsideMiagao: await this.isOutsideMiagao(id),
     };
+  }
+
+  /** Whether the report's point lies inside no barangay's boundary; false without a point. */
+  private async isOutsideMiagao(id: string): Promise<boolean> {
+    const [row] = await this.db
+      .select({ id: report.id })
+      .from(report)
+      .where(
+        and(
+          eq(report.id, id),
+          isNotNull(report.location),
+          // The same check as geo's findBarangayContaining.
+          sql`not exists (select 1 from ${barangay} where ST_Covers(${barangay.boundary}, ${report.location}))`,
+        ),
+      )
+      .limit(1);
+    return Boolean(row);
   }
 
   /** Stored edits keep IDs; the history shows incident type and barangay names instead. */

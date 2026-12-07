@@ -63,7 +63,8 @@ function FlyTo({
  * A location field over a map, with an optional barangay select, kept in
  * sync: searching the text, clicking the map, dragging the pin or "my
  * location" moves the pin and selects its barangay, and a pin names its
- * place; choosing a barangay moves the pin to it.
+ * place; choosing a barangay moves the pin to it. A pin inside no barangay
+ * is kept and said to be outside Miagao.
  */
 export function LocationPicker({
   value,
@@ -87,6 +88,8 @@ export function LocationPicker({
     zoom: number;
   } | null>(null);
   const [searching, setSearching] = useState(false);
+  // The pinned point lies inside no barangay's boundary.
+  const [outside, setOutside] = useState(false);
   // Lookups answer after more edits; they merge into the latest value.
   const latest = useRef(value);
   useEffect(() => {
@@ -112,6 +115,7 @@ export function LocationPicker({
     );
     if (named) {
       pinId.current++;
+      setOutside(false);
       update({ point: null, barangayId: named.id });
       setFlyTarget({ point: named.centroid, zoom: BARANGAY_ZOOM });
       toast.info(
@@ -129,6 +133,7 @@ export function LocationPicker({
         return;
       }
       update({ point: found.point, barangayId: found.barangay?.id ?? null });
+      setOutside(false);
       setFlyTarget({ point: found.point, zoom: PLACE_ZOOM });
     } catch {
       toast.error("Couldn't search for the place. Try again.");
@@ -140,9 +145,11 @@ export function LocationPicker({
   async function pin(point: GeoPoint) {
     const id = ++pinId.current;
     update({ point });
+    setOutside(false);
     try {
       const place = await queryClient.fetchQuery(geoQueries.reverse(point));
       if (id !== pinId.current) return;
+      setOutside(!place.barangay);
       update({
         ...(place.label && { text: place.label }),
         barangayId: place.barangay?.id ?? null,
@@ -155,6 +162,7 @@ export function LocationPicker({
   /** Pins the barangay's centroid and names it, as a pin names its place. */
   function selectBarangay(barangay: Barangay | null) {
     pinId.current++;
+    setOutside(false);
     if (!barangay) {
       update({ barangayId: null });
       return;
@@ -254,6 +262,12 @@ export function LocationPicker({
         <FieldDescription>
           Search the place, click the map or use your location to pin it.
         </FieldDescription>
+        {outside && (
+          <FieldDescription role="status" className="text-warning">
+            That spot is outside Miagao. Move the pin if that isn't where it
+            happened.
+          </FieldDescription>
+        )}
       </Field>
     </>
   );

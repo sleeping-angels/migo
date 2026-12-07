@@ -159,6 +159,8 @@ export const reportDetailSchema = reportFeedItemSchema
     edits: z.array(reportEditSchema),
     /** The resident is still answering intake's questions, so fields can't be edited yet. */
     intakeOpen: z.boolean(),
+    /** The pinned point lies inside no barangay's boundary; false without a point. */
+    locationOutsideMiagao: z.boolean(),
   });
 export type ReportDetail = z.output<typeof reportDetailSchema>;
 
