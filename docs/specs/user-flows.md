@@ -75,7 +75,7 @@ flowchart TD
 ```
 
 - The same three buttons are always in Messenger's persistent menu.
-- A message the AI can't classify because it's down starts a report, so an emergency never waits on a tap. Responders mark the non-incidents invalid.
+- A message the AI can't classify because it's down, or can't classify within a couple of seconds, starts a report, so an emergency never waits on a tap or a slow model. Responders mark the non-incidents invalid.
 - A general question is answered from MDRRMO's office info and public hotlines (FR16) and starts no report. When no content covers it, the reply carries the hotline and a link to `/faq`. The answer offers a "New report" button in case the resident meant to report.
 - Tapping Report an incident after an unclear message makes that message the report's first message, so the resident doesn't repeat it.
 - The bot replies in the resident's language preference (Hiligaynon, Kinaray-a, Tagalog or English), Tagalog by default. Changing it through Edit profile is Stretch.
