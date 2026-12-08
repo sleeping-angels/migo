@@ -29,7 +29,7 @@ import {
 } from 'drizzle-orm';
 import type { Database } from '../database/client.js';
 import { DB } from '../database/database.module.js';
-import type { Executor } from '../database/transaction.js';
+import { advisoryLock, type Executor } from '../database/transaction.js';
 import {
   barangay,
   broadcast,
@@ -97,6 +97,15 @@ const PUBLIC_ADVISORY_PAGE_SIZE = 10;
 @Injectable()
 export class BroadcastsRepository {
   constructor(@Inject(DB) private readonly db: Database) {}
+
+  transaction<T>(fn: (tx: Executor) => Promise<T>): Promise<T> {
+    return this.db.transaction(fn);
+  }
+
+  /** Holds a lock on `key` until `tx` ends. */
+  lock(key: string, tx: Executor) {
+    return advisoryLock(tx, key);
+  }
 
   /** Saves an advisory and one Messenger delivery record per targeted opt-in. */
   async createAdvisory(input: CreateAdvisoryData): Promise<{

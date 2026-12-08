@@ -55,6 +55,6 @@ import { IntakeService } from './intake.service.js';
       },
     },
   ],
-  exports: [IntakeService, IntakeRepository],
+  exports: [IntakeService],
 })
 export class IntakeModule {}
