@@ -2,11 +2,11 @@ import { QueryClient } from '@tanstack/react-query';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-// MapLibre can't draw in jsdom.
-vi.mock('@/components/map', () => ({
-  Map: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-}));
+// MapLibre can't draw in jsdom; it fails the way it does without WebGL.
 vi.mock('@/components/ui/map', () => ({
+  Map: () => {
+    throw new Error('Failed to initialize WebGL');
+  },
   MapMarker: () => null,
   MarkerContent: () => null,
   MapControls: () => null,
@@ -101,6 +101,17 @@ describe('ReportPage', () => {
     expect(JSON.parse(post()![1]!.body as string)).toMatchObject({
       isProxy: true,
     });
+  });
+
+  it('still takes a report when the map can’t load', async () => {
+    respondWith(201, { trackingToken: 'tok' });
+    renderWithProviders(<ReportPage />, { queryClient: seeded() });
+
+    await screen.findByText(/Map unavailable/);
+    await typeNumber('09171234567');
+    fireEvent.click(screen.getByRole('button', { name: 'Send report' }));
+
+    await screen.findByRole('heading', { name: 'Report sent' });
   });
 
   it('tells the resident to wait when rate limited', async () => {

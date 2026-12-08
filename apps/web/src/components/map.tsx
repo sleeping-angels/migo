@@ -1,10 +1,11 @@
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import { queryOptions, useQuery } from '@tanstack/react-query';
 import { setWorkerUrl, type StyleSpecification } from 'maplibre-gl';
-import { useContext, useEffect, useMemo } from 'react';
+import { Component, useContext, useEffect, useMemo } from 'react';
 import { Map as BaseMap, type MapRef, useMap } from '@/components/ui/map';
 import { ThemeContext } from '@/hooks/use-theme';
 import { paintStyle } from '@/lib/map-palette';
+import { cn } from '@/lib/utils';
 import { MIAGAO_CENTER, MIAGAO_VIEW_BOUNDS } from '@/lib/miagao';
 
 /* Serve MapLibre's worker from our build, not unpkg, so maps work offline. */
@@ -71,12 +72,50 @@ function CollapsedAttribution() {
   return null;
 }
 
+type MapProps = React.ComponentProps<typeof BaseMap> & {
+  ref?: React.Ref<MapRef>;
+};
+
+/**
+ * Shows a note in the map's place when it fails, most often because the
+ * browser has no WebGL2, so the rest of the page keeps working.
+ */
+class MapBoundary extends Component<
+  { className?: string; children: React.ReactNode },
+  { failed: boolean }
+> {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  render() {
+    if (!this.state.failed) return this.props.children;
+    return (
+      <div
+        role="note"
+        className={cn(
+          'flex items-center justify-center bg-muted p-4 text-center text-sm text-muted-foreground',
+          this.props.className,
+        )}
+      >
+        Map unavailable on this device.
+      </div>
+    );
+  }
+}
+
 /** The app's map: mapcn's `Map` with our base map, view and theme; any prop overrides them. */
-export function Map({
-  ref,
-  children,
-  ...props
-}: React.ComponentProps<typeof BaseMap> & { ref?: React.Ref<MapRef> }) {
+export function Map(props: MapProps) {
+  return (
+    <MapBoundary className={props.className}>
+      <ThemedMap {...props} />
+    </MapBoundary>
+  );
+}
+
+function ThemedMap({ ref, children, ...props }: MapProps) {
   // mapcn only reads a `dark` or `light` class on <html> and otherwise follows
   // the OS, but our toggle sets no class in light mode. Pass the chosen theme;
   // leave "system" (or no provider) to mapcn, which then follows the OS as we do.

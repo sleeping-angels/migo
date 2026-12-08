@@ -33,6 +33,8 @@ The margin is that wide so a 16:9 map can frame the whole town. A map more than 
 
 The box is a rectangle, so its corners are sea and neighbouring towns. It keeps the view near Miagao; it doesn't stop a pin from landing outside it ([#239](https://github.com/sleeping-angels/migo/issues/239)).
 
+When a map can't start, most often because the browser has no WebGL2, the shared `Map` shows "Map unavailable on this device." in its place and the rest of the page keeps working. On `/report` the barangay select and the place field still take the location.
+
 ## Facilities
 
 `/dashboard/map` also pins emergency facilities (#187): MDRRMO, barangay halls, police, fire, health offices and evacuation centers. Each is a square with its kind's letter (`M B P F H E`), outlined and lettered in the kind's `--facility-*` color on a tint of it ([brand.md](specs/brand.md#facility-colors) explains the colors). Only incident pins are solid, so the two never read alike. Facility markers sit at `z-0` and incident markers at `z-1` (focused and the search pin `z-10`, popups `z-20`), so incidents stay on top whenever a kind is toggled on. The "Show on map" legend has a checkbox per kind that has facilities, with its count; barangay halls start shown. A facility's popup shows its name, kind, barangay, contact number when known, and its OpenStreetMap link.
