@@ -7,8 +7,8 @@ Incident map pins and, later, the heatmap (EP7).
 
 ## Dashboard
 
-- `/dashboard/map`: pins from `reportQueries.feed()`, filtered by type, severity, status and date. Loaded lazily (NFR9).
-- `/dashboard` (home): `OpenReportsMinimap` pins open reports and links to the full map. It frames every pin, keeps scroll zoom off so the page scrolls past it, and shows the map credits under the map so they never cover pins.
+- `/dashboard/map`: pins filtered by type, severity, status and date. Loaded lazily (NFR9). While the status filter holds only open statuses (the default), it fetches open reports only (`reportQueries.list({ status: 'open' })`); picking a closed status, or linking to a report that isn't open, fetches every report with `reportQueries.feed()`.
+- `/dashboard` (home): `OpenReportsMinimap` pins open reports (`reportQueries.list({ status: 'open' })`) and links to the full map. It frames every pin, keeps scroll zoom off so the page scrolls past it, and shows the map credits under the map so they never cover pins.
 
 Both maps draw pins with `ReportPins` and the colors with `SeverityLegend`.
 
@@ -32,6 +32,8 @@ Every map in the app is the shared `Map` in `apps/web/src/components/map.tsx`, w
 The margin is that wide so a 16:9 map can frame the whole town. A map more than about twice as wide as it is tall can't, whatever the margin; it shows a band of the town and pans for the rest. A map can pass its own `maxBounds` to opt out; the barangay map does, since it is often far wider than that and frames whichever barangays are outlined, which can span the town.
 
 The box is a rectangle, so its corners are sea and neighbouring towns. It keeps the view near Miagao; it doesn't stop a pin from landing outside it ([#239](https://github.com/sleeping-angels/migo/issues/239)).
+
+MapLibre loads only when a map mounts: nothing imports `maplibre-gl` statically (take classes such as `LngLatBounds` from `useMap().mapLib`), and its worker URL is set when the library loads. The service worker doesn't precache it; it's cached on first use.
 
 When a map can't start, most often because the browser has no WebGL2, the shared `Map` shows "Map unavailable on this device." in its place and the rest of the page keeps working. On `/report` the barangay select and the place field still take the location.
 

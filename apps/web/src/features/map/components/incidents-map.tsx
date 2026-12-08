@@ -42,6 +42,8 @@ import { MapControls, useMap } from '@/components/ui/map';
 
 const FOCUS_ZOOM = 16;
 
+const OPEN: readonly ReportStatus[] = openReportStatusSchema.options;
+
 /* Most severe first, for the filter and legend. */
 const SEVERITIES = severityLevelSchema.options.toReversed();
 
@@ -100,8 +102,27 @@ function typesIn(reports: ReportFeedItem[]) {
 /* /dashboard/map: filters and a pin per located report, centered on `focusId` if given. */
 // TODO(#66): place reports without a point at their barangay's centroid.
 export function IncidentsMap({ focusId }: { focusId?: string }) {
-  const { data, isError, refetch } = useQuery(reportQueries.feed());
   const [filters, setFilters] = useState(DEFAULT_FILTERS);
+  // Open reports are a small slice of the archive, so fetch only them while
+  // the filters show nothing else; a closed status, or a linked report that
+  // isn't open, needs every report.
+  const openOnly =
+    filters.statuses.length > 0 &&
+    filters.statuses.every((status) => OPEN.includes(status));
+  const openReports = useQuery({
+    ...reportQueries.list({ status: 'open' }),
+    enabled: openOnly,
+  });
+  const focusClosed =
+    !!focusId &&
+    !!openReports.data &&
+    !openReports.data.some((report) => report.id === focusId);
+  const everyReport = useQuery({
+    ...reportQueries.feed(),
+    enabled: !openOnly || focusClosed,
+  });
+  const { data, isError, refetch } =
+    openOnly && !focusClosed ? openReports : everyReport;
   const [facilityKinds, setFacilityKinds] = useState(DEFAULT_FACILITY_KINDS);
   const [searchHit, setSearchHit] = useState<SearchHit | null>(null);
 

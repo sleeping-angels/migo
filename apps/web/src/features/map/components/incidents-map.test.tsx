@@ -147,6 +147,22 @@ async function pinsAfter(expected: number) {
     .sort();
 }
 
+/** Answers `?status=open` with `open` and the unfiltered feed with `all`, failing when `all` isn't given. */
+function respondByStatus(open: unknown[], all?: unknown[]) {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((url: string) =>
+      Promise.resolve(
+        url.endsWith('/triage/reports?status=open')
+          ? new Response(JSON.stringify(open), { status: 200 })
+          : all
+            ? new Response(JSON.stringify(all), { status: 200 })
+            : new Response('{}', { status: 500 }),
+      ),
+    ),
+  );
+}
+
 afterEach(() => {
   flyTo.mockClear();
   fitBounds.mockClear();
@@ -172,6 +188,32 @@ describe('IncidentsMap', () => {
     renderWithProviders(<IncidentsMap />);
 
     expect(await pinsAfter(1)).toEqual([122.1]);
+  });
+
+  /* The whole archive is too big to fetch while the filters only show open reports. */
+  it('asks only for open reports with the default filters', async () => {
+    respondByStatus([item({ lng: 122.1 })]);
+    renderWithProviders(<IncidentsMap />);
+
+    expect(await pinsAfter(1)).toEqual([122.1]);
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+  });
+
+  /* Picking a closed status needs every report. */
+  it('fetches every report once a closed status is picked', async () => {
+    const pending = item({ lng: 122.1 });
+    respondByStatus(
+      [pending],
+      [pending, item({ lng: 122.2, status: 'resolved' })],
+    );
+    renderWithProviders(<IncidentsMap />);
+    await pinsAfter(1);
+
+    fireEvent.click(screen.getByRole('combobox', { name: 'Status' }));
+    const resolved = await screen.findByRole('option', { name: 'Resolved' });
+    fireEvent.pointerDown(resolved);
+    fireEvent.click(resolved);
+    expect(await pinsAfter(2)).toEqual([122.1, 122.2]);
   });
 
   /* Picking a severity shows only its reports. */

@@ -1,6 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { RouteError } from '@/components/route-error';
-import { AdvisoryPage, broadcastQueries } from '@/features/broadcasts';
+import { AdvisoryPage } from '@/features/broadcasts';
+import { broadcastQueries } from '@/features/broadcasts/routing';
 import { advisoryHead, noindexHead } from '@/lib/seo';
 
 export const Route = createFileRoute('/_resident/advisories/$advisoryId')({

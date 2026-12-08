@@ -1,5 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { IncidentsWorkspace, parseIncidentsSearch } from '@/features/triage';
+import { IncidentsWorkspace } from '@/features/triage';
+import { parseIncidentsSearch } from '@/features/triage/routing';
 import { noindexHead } from '@/lib/seo';
 
 // /dashboard/incidents: the reports as a feed, a table or a board, with the selected report's quick view.

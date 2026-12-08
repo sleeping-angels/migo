@@ -1,15 +1,11 @@
-import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import { queryOptions, useQuery } from '@tanstack/react-query';
-import { setWorkerUrl, type StyleSpecification } from 'maplibre-gl';
+import type { StyleSpecification } from 'maplibre-gl';
 import { Component, useContext, useEffect, useMemo } from 'react';
 import { Map as BaseMap, type MapRef, useMap } from '@/components/ui/map';
 import { ThemeContext } from '@/hooks/use-theme';
 import { paintStyle } from '@/lib/map-palette';
 import { cn } from '@/lib/utils';
 import { MIAGAO_CENTER, MIAGAO_VIEW_BOUNDS } from '@/lib/miagao';
-
-/* Serve MapLibre's worker from our build, not unpkg, so maps work offline. */
-setWorkerUrl(workerUrl);
 
 const DEFAULT_ZOOM = 11;
 /* The furthest out a map zooms. */

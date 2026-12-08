@@ -72,11 +72,13 @@ A feature folder holds what it needs from:
 - `components/`: React components, with tests beside them
 - `hooks/`, `lib/`: feature-only hooks and helpers
 - `index.ts`: the public surface
+- `routing.ts`: what route options need, kept light (see Import rules)
 
 ## Import rules
 
 - Inside a feature, import with relative paths.
-- From outside a feature, import only from its `index.ts` (`@/features/triage`), never from a file inside it.
+- From outside a feature, import only from its `index.ts` (`@/features/triage`), never from a file inside it. The one exception is `routing.ts`.
+- Route options that run outside the page component (`validateSearch`, `loader`, `beforeLoad`) import from the feature's `routing.ts` (`@/features/auth/routing`). The route tree ships in the entry chunk, so a barrel import there would load every component of that feature, MapLibre and dashboard code included, on every page. Keep `routing.ts` to queries, guards and search parsers.
 - Feature dependencies go one way. `map` may import `triage`; `triage` never imports `map`.
 - Route files only wire a feature in: guards, search params, and the feature's page component.
 - Code moves to `components/` or `lib/` once a second feature needs it.

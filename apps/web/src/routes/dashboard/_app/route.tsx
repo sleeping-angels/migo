@@ -2,7 +2,7 @@ import { createFileRoute, redirect } from '@tanstack/react-router';
 import { DashboardLayout } from '@/components/dashboard-layout';
 import { NotFound } from '@/components/not-found';
 import { RouteError } from '@/components/route-error';
-import { authQueries } from '@/features/auth';
+import { authQueries } from '@/features/auth/routing';
 import { noindexHead } from '@/lib/seo';
 
 export const Route = createFileRoute('/dashboard/_app')({

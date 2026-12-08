@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { IncidentDetail } from '@/features/triage';
-import { requireRole } from '@/features/auth';
+import { requireRole } from '@/features/auth/routing';
 import { noindexHead } from '@/lib/seo';
 
 // /dashboard/incidents/:reportId: the full report page.
