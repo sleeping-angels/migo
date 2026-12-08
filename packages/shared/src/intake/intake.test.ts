@@ -5,7 +5,6 @@ import {
   isDontKnow,
   parseAnyoneHurt,
   parseIsProxy,
-  parseSeverity,
   parseSex,
 } from './intake.js';
 
@@ -22,18 +21,6 @@ describe('matchChoice', () => {
 
   it('returns null without a match', () => {
     expect(matchChoice('quake', types, namesOf)).toBeNull();
-  });
-});
-
-describe('parseSeverity', () => {
-  it('matches values and labels in any case', () => {
-    expect(parseSeverity('high')).toBe('high');
-    expect(parseSeverity(' Moderate ')).toBe('moderate');
-    expect(parseSeverity('CRITICAL')).toBe('critical');
-  });
-
-  it('rejects anything else', () => {
-    expect(parseSeverity('very bad')).toBeNull();
   });
 });
 

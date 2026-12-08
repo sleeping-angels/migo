@@ -34,6 +34,11 @@ export const incidentType = pgTable('incident_type', {
   name: text('name').notNull(),
   /** Inactive types are hidden from the classifier and forms. */
   isActive: boolean('is_active').default(true).notNull(),
+  /**
+   * The least severity a resident report of this type gets (fire is
+   * critical), since residents aren't asked. Null sets no floor.
+   */
+  defaultSeverity: severityLevel('default_severity'),
 });
 
 /**
@@ -76,6 +81,11 @@ export const report = pgTable(
       onDelete: 'restrict',
     }),
     severity: severityLevel('severity'),
+    /**
+     * MIGO set `severity` (the classifier, the type's default or the
+     * answers), not a person; cleared when a responder corrects it.
+     */
+    severityEstimated: boolean('severity_estimated').default(false).notNull(),
     /** Null until the reporter says; `yes` with no victims means no details yet. */
     anyoneHurt: anyoneHurt('anyone_hurt'),
     barangayId: uuid('barangay_id').references(() => barangay.id, {

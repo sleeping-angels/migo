@@ -3,7 +3,6 @@ import {
   type IntakeField,
   matchChoice,
   parseAnyoneHurt,
-  SEVERITY_LABELS,
 } from '@repo/shared';
 import type { ReviewSummary } from './intake.service.js';
 
@@ -37,7 +36,6 @@ export type ReviewChoice = keyof typeof REVIEW_CHOICES;
 export const FIELD_LABELS: Record<EditableField, string> = {
   incidentType: 'What happened',
   barangay: 'Where',
-  severity: 'How serious',
   anyoneHurt: 'Anyone hurt',
   contactNumber: 'Contact number',
   isProxy: 'Who it happened to',
@@ -79,7 +77,6 @@ function reviewValues(
   return {
     incidentType: summary.incidentType,
     barangay: where,
-    severity: summary.severity && SEVERITY_LABELS[summary.severity],
     anyoneHurt: hurt,
     contactNumber: summary.contactNumber,
     isProxy:
@@ -126,8 +123,8 @@ export function parseCancel(text: string): boolean | null {
 }
 
 /**
- * What a correction changed, one field a line ("How serious: High →
- * Critical"), or null if the card reads the same.
+ * What a correction changed, one field a line ("What happened: Fire →
+ * Flood"), or null if the card reads the same.
  */
 export function formatChanges(
   before: ReviewSummary,

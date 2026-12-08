@@ -11,10 +11,8 @@ import {
   parseAgeRange,
   parseAnyoneHurt,
   parseIsProxy,
-  parseSeverity,
   parseSex,
   PROXY_LABELS,
-  SEVERITY_LABELS,
   SEX_LABELS,
   type Sex,
   type SourceChannel,
@@ -172,18 +170,6 @@ export const QUESTIONS: Record<Exclude<IntakeField, 'victims'>, Question> = {
         locationText: text,
         location: place.location,
       });
-      return true;
-    },
-  },
-
-  severity: {
-    ask: 'How serious is it?',
-    retry: 'Please pick one.',
-    choices: () => Object.values(SEVERITY_LABELS),
-    async answer(text, turn, { intake }) {
-      const severity = parseSeverity(text);
-      if (!severity) return false;
-      await intake.answer(turn.reportId, { severity });
       return true;
     },
   },

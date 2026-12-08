@@ -1,4 +1,8 @@
-import type { IntakeField, ParsedReport } from '@repo/shared';
+import {
+  type IntakeField,
+  type ParsedReport,
+  PROXY_LABELS,
+} from '@repo/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ChannelsService } from '../channels/channels.service.js';
 import type { BarangayService } from '../geo/barangay.service.js';
@@ -52,7 +56,6 @@ vi.mock('../config/env.js', () => ({ env: {} }));
 const ALL: IntakeField[] = [
   'incidentType',
   'barangay',
-  'severity',
   'anyoneHurt',
   'victims',
   'contactNumber',
@@ -379,8 +382,8 @@ describe('ChatIntakeService', () => {
   });
 
   it('does not classify while a report is open', async () => {
-    followUp(['severity'], []);
-    await service.handle('messenger', recorded, 'High', thread);
+    followUp(['anyoneHurt'], []);
+    await service.handle('messenger', recorded, 'Yes', thread);
     expect(classifier.classify).not.toHaveBeenCalled();
   });
 
@@ -394,7 +397,7 @@ describe('ChatIntakeService', () => {
       // Before the parse, then after it.
       intake.missingFields
         .mockResolvedValueOnce(ALL)
-        .mockResolvedValue(['severity']);
+        .mockResolvedValue(['anyoneHurt']);
     });
 
     /** What the first message's classification saved. */
@@ -444,7 +447,7 @@ describe('ChatIntakeService', () => {
         incidentAt: new Date(at),
         isProxy: true,
       });
-      expect(sent()).toEqual([RECEIVED_REPLY, QUESTIONS.severity.ask]);
+      expect(sent()).toEqual([RECEIVED_REPLY, QUESTIONS.anyoneHurt.ask]);
     });
 
     it('drops an incident type code that is not active', async () => {
@@ -608,7 +611,7 @@ describe('ChatIntakeService', () => {
         await handled;
         expect(classifier.classify).toHaveBeenCalledTimes(1);
         expect(saved().answers.severity).toBe('high');
-        expect(sent()).toEqual([RECEIVED_REPLY, QUESTIONS.severity.ask]);
+        expect(sent()).toEqual([RECEIVED_REPLY, QUESTIONS.anyoneHurt.ask]);
       });
 
       it('files a late question as a report', async () => {
@@ -693,8 +696,8 @@ describe('ChatIntakeService', () => {
       expect(sent()).toEqual([QUESTIONS.barangay.ask]);
     });
 
-    it('never overwrites an answered field', async () => {
-      followUp(['severity'], []);
+    it('never overwrites an answered field, but saves the severity', async () => {
+      followUp(['anyoneHurt'], []);
       classifier.classify.mockResolvedValue(
         classified({
           incidentType: { value: 'flood', confidence: 1 },
@@ -746,7 +749,7 @@ describe('ChatIntakeService', () => {
   });
 
   it('matches the barangay by name', async () => {
-    followUp(['barangay', 'severity']);
+    followUp(['barangay', 'anyoneHurt']);
     barangays.findByName.mockResolvedValue({ id: 'brgy-1' });
     await service.handle('messenger', recorded, 'Tacas', thread);
     expect(barangays.findByName).toHaveBeenCalledWith('Tacas');
@@ -756,13 +759,13 @@ describe('ChatIntakeService', () => {
     expect(channels.send).toHaveBeenLastCalledWith(
       'resident-1',
       'messenger',
-      QUESTIONS.severity.ask,
-      { ...options, choices: ['Low', 'Moderate', 'High', 'Critical'] },
+      QUESTIONS.anyoneHurt.ask,
+      { ...options, choices: ['Yes', 'No', "Don't know"] },
     );
   });
 
   it('geocodes a place that is not a barangay name', async () => {
-    followUp(['barangay', 'severity']);
+    followUp(['barangay', 'anyoneHurt']);
     barangays.findByName.mockResolvedValue(null);
     const point = { lng: 122.23, lat: 10.64 };
     geocoding.geocode.mockResolvedValue({ point, barangay: { id: 'brgy-1' } });
@@ -773,11 +776,11 @@ describe('ChatIntakeService', () => {
       locationText: 'Miagao Church',
       location: point,
     });
-    expect(sent()).toEqual([QUESTIONS.severity.ask]);
+    expect(sent()).toEqual([QUESTIONS.anyoneHurt.ask]);
   });
 
   it('takes the barangay a place names when it does not geocode', async () => {
-    followUp(['barangay', 'severity']);
+    followUp(['barangay', 'anyoneHurt']);
     barangays.findByName.mockResolvedValue(null);
     barangays.findIn.mockResolvedValue({ id: 'brgy-tacas' });
     geocoding.geocode.mockResolvedValue(null);
@@ -787,11 +790,11 @@ describe('ChatIntakeService', () => {
       locationText: 'Purok 3, Tacas',
       location: null,
     });
-    expect(sent()).toEqual([QUESTIONS.severity.ask]);
+    expect(sent()).toEqual([QUESTIONS.anyoneHurt.ask]);
   });
 
   it('asks again when the place is not found in Miagao', async () => {
-    followUp(['barangay', 'severity'], ['barangay', 'severity']);
+    followUp(['barangay', 'anyoneHurt'], ['barangay', 'anyoneHurt']);
     barangays.findByName.mockResolvedValue(null);
     geocoding.geocode.mockResolvedValue(null);
     await service.handle('messenger', recorded, 'somewhere', thread);
@@ -802,11 +805,11 @@ describe('ChatIntakeService', () => {
   });
 
   it('asks again when the answer does not fit', async () => {
-    followUp(['severity', 'contactNumber'], ['severity', 'contactNumber']);
+    followUp(['anyoneHurt', 'contactNumber'], ['anyoneHurt', 'contactNumber']);
     await service.handle('messenger', recorded, 'very bad', thread);
     expect(intake.answer).not.toHaveBeenCalled();
     expect(sent()).toEqual([
-      `${QUESTIONS.severity.retry} ${QUESTIONS.severity.ask}`,
+      `${QUESTIONS.anyoneHurt.retry} ${QUESTIONS.anyoneHurt.ask}`,
     ]);
   });
 
@@ -936,10 +939,10 @@ describe('ChatIntakeService', () => {
     thread = threadWith({
       victim: { ...firstVictimDraft('report-0'), step: 'age' },
     });
-    followUp(['severity', 'contactNumber']);
-    await service.handle('messenger', recorded, 'High', thread);
+    followUp(['isProxy']);
+    await service.handle('messenger', recorded, PROXY_LABELS.true, thread);
     expect(intake.answer).toHaveBeenCalledWith('report-1', {
-      severity: 'high',
+      isProxy: true,
     });
   });
 
@@ -968,7 +971,6 @@ describe('ChatIntakeService', () => {
           'Please check your report:',
           'What happened: Fire',
           'Where: Kirayan Sur, near the plaza',
-          'How serious: High',
           'Anyone hurt: Yes, 2 people',
           'Contact number: 09171234567',
           'Who it happened to: You',
@@ -981,9 +983,7 @@ describe('ChatIntakeService', () => {
           anyoneHurt: 'unknown',
           victimCount: 0,
         }),
-      ).toContain(
-        "Where: Kirayan Sur\nHow serious: High\nAnyone hurt: Don't know",
-      );
+      ).toContain("Where: Kirayan Sur\nAnyone hurt: Don't know");
     });
 
     it('names the barangay once when the place already does', () => {
@@ -1035,11 +1035,11 @@ describe('ChatIntakeService', () => {
 
     it('asks the picked field again', async () => {
       reviewing({ step: 'pick' });
-      await service.handle('messenger', recorded, 'How serious', thread);
+      await service.handle('messenger', recorded, 'Who it happened to', thread);
       expect(thread.setState).toHaveBeenCalledWith({
-        review: { reportId: 'report-1', step: 'edit', field: 'severity' },
+        review: { reportId: 'report-1', step: 'edit', field: 'isProxy' },
       });
-      expect(sent()).toEqual([QUESTIONS.severity.ask]);
+      expect(sent()).toEqual([QUESTIONS.isProxy.ask]);
     });
 
     it('asks again for a field it does not know', async () => {
@@ -1049,11 +1049,11 @@ describe('ChatIntakeService', () => {
     });
 
     it('saves the new answer and shows the card again', async () => {
-      reviewing({ step: 'edit', field: 'severity' });
+      reviewing({ step: 'edit', field: 'isProxy' });
       intake.missingFields.mockResolvedValue([]);
-      await service.handle('messenger', recorded, 'Low', thread);
+      await service.handle('messenger', recorded, PROXY_LABELS.true, thread);
       expect(intake.answer).toHaveBeenCalledWith('report-1', {
-        severity: 'low',
+        isProxy: true,
       });
       expect(sent()).toEqual([formatReview(summary)]);
       expect(thread.setState).toHaveBeenLastCalledWith({
@@ -1158,11 +1158,11 @@ describe('ChatIntakeService', () => {
     });
 
     it('asks the field again when the new answer does not fit', async () => {
-      reviewing({ step: 'edit', field: 'severity' });
+      reviewing({ step: 'edit', field: 'isProxy' });
       await service.handle('messenger', recorded, 'grabe', thread);
       expect(thread.setState).not.toHaveBeenCalled();
       expect(sent()).toEqual([
-        `${QUESTIONS.severity.retry} ${QUESTIONS.severity.ask}`,
+        `${QUESTIONS.isProxy.retry} ${QUESTIONS.isProxy.ask}`,
       ]);
     });
 
@@ -1269,22 +1269,27 @@ describe('ChatIntakeService', () => {
 
       it('saves what the resident corrects and shows what changed', async () => {
         reviewing();
-        corrected({ severity: 'critical' });
+        corrected({ anyoneHurt: 'no', victimCount: 0 });
         classifier.classify.mockResolvedValue(
-          classified({ severity: { value: 'critical', confidence: 0.9 } }),
+          classified({ anyoneHurt: { value: 'no', confidence: 0.9 } }),
         );
 
-        await service.handle('messenger', recorded, 'grabe na', thread);
+        await service.handle(
+          'messenger',
+          recorded,
+          'wala gali napilasan',
+          thread,
+        );
 
         expect(intake.answer).toHaveBeenCalledWith('report-1', {
-          severity: 'critical',
+          anyoneHurt: 'no',
         });
         expect(sent()).toEqual([
           [
             'We updated your report:',
-            'How serious: High → Critical',
+            'Anyone hurt: Yes, 2 people → No',
             '',
-            formatReview({ ...summary, severity: 'critical' }),
+            formatReview({ ...summary, anyoneHurt: 'no', victimCount: 0 }),
           ].join('\n'),
         ]);
         expect(thread.setState).toHaveBeenLastCalledWith({
@@ -1460,19 +1465,40 @@ describe('ChatIntakeService', () => {
 
       it('takes a correction instead of a field to pick', async () => {
         reviewing({ step: 'pick' });
-        corrected({ severity: 'low' });
+        corrected({ incidentTypeId: 'type-flood', incidentType: 'Flood' });
+        classifier.classify.mockResolvedValue(
+          classified({ incidentType: { value: 'flood', confidence: 0.9 } }),
+        );
+        await service.handle('messenger', recorded, 'baha gali', thread);
+        expect(intake.answer).toHaveBeenCalledWith('report-1', {
+          incidentTypeId: 'type-flood',
+        });
+        expect(sent()[0]).toContain('What happened: Fire → Flood');
+      });
+
+      it('raises the severity quietly, keeping the message a detail', async () => {
+        reviewing();
+        classifier.classify.mockResolvedValue(
+          classified({ severity: { value: 'critical', confidence: 0.9 } }),
+        );
+        await service.handle('messenger', recorded, 'grabe na', thread);
+        expect(intake.answer).toHaveBeenCalledWith('report-1', {
+          severity: 'critical',
+        });
+        expect(sent()).toEqual([CARD_RETRY]);
+      });
+
+      it('never lowers the severity from a correction', async () => {
+        reviewing();
         classifier.classify.mockResolvedValue(
           classified({ severity: { value: 'low', confidence: 0.9 } }),
         );
         await service.handle('messenger', recorded, 'gamay lang', thread);
-        expect(intake.answer).toHaveBeenCalledWith('report-1', {
-          severity: 'low',
-        });
-        expect(sent()[0]).toContain('How serious: High → Low');
+        expect(intake.answer).not.toHaveBeenCalled();
       });
 
       it('takes a correction to another field than the one asked', async () => {
-        reviewing({ step: 'edit', field: 'severity' });
+        reviewing({ step: 'edit', field: 'isProxy' });
         corrected({ incidentTypeId: 'type-flood', incidentType: 'Flood' });
         classifier.classify.mockResolvedValue(
           classified({ incidentType: { value: 'flood', confidence: 0.9 } }),
@@ -1485,9 +1511,9 @@ describe('ChatIntakeService', () => {
       });
 
       it('reads the asked field before classifying', async () => {
-        reviewing({ step: 'edit', field: 'severity' });
+        reviewing({ step: 'edit', field: 'isProxy' });
         intake.missingFields.mockResolvedValue([]);
-        await service.handle('messenger', recorded, 'Critical', thread);
+        await service.handle('messenger', recorded, PROXY_LABELS.true, thread);
         expect(classifier.classify).not.toHaveBeenCalled();
       });
     });
@@ -1795,25 +1821,25 @@ describe('ChatIntakeService', () => {
     it('handles a message that is not a profile answer as usual', async () => {
       editing(card);
       profiles.answer.mockResolvedValue(null);
-      followUp(['severity', 'contactNumber']);
+      followUp(['anyoneHurt', 'contactNumber']);
 
-      await service.handle('messenger', recorded, 'High', thread);
+      await service.handle('messenger', recorded, 'No', thread);
 
       expect(thread.setState).toHaveBeenCalledWith({ profile: null });
       expect(intake.answer).toHaveBeenCalledWith('report-1', {
-        severity: 'high',
+        anyoneHurt: 'no',
       });
     });
 
     it('ignores a profile left long ago', async () => {
       editing({ ...card, askedAt: '2020-01-01T00:00:00.000Z' });
-      followUp(['severity', 'contactNumber']);
+      followUp(['anyoneHurt', 'contactNumber']);
 
-      await service.handle('messenger', recorded, 'High', thread);
+      await service.handle('messenger', recorded, 'No', thread);
 
       expect(profiles.answer).not.toHaveBeenCalled();
       expect(intake.answer).toHaveBeenCalledWith('report-1', {
-        severity: 'high',
+        anyoneHurt: 'no',
       });
     });
 
@@ -1838,12 +1864,12 @@ describe('ChatIntakeService', () => {
         state: null,
       });
       intake.openReport.mockResolvedValue('report-1');
-      intake.missingFields.mockResolvedValue(['severity']);
+      intake.missingFields.mockResolvedValue(['anyoneHurt']);
 
       await service.handle('messenger', recorded, 'Done', thread);
 
       expect(sent()).toEqual([
-        `${PROFILE_SAVED_REPLY} ${QUESTIONS.severity.ask}`,
+        `${PROFILE_SAVED_REPLY} ${QUESTIONS.anyoneHurt.ask}`,
       ]);
     });
 
