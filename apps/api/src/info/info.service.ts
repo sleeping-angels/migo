@@ -19,7 +19,9 @@ export const NATIONAL_HOTLINE: Hotline = {
 };
 
 /** Ends every feedback message and the first chat reply, so help is a call away (NFR5). */
-export const EMERGENCY_LINE = `For emergencies, call ${NATIONAL_HOTLINE.contactNumber} or ${defaultOfficeInfo.name} at ${defaultOfficeInfo.phone}.`;
+export function emergencyLine(office: Pick<OfficeInfo, 'name' | 'phone'>) {
+  return `For emergencies, call ${NATIONAL_HOTLINE.contactNumber} or ${office.name} at ${office.phone}.`;
+}
 
 /** Words that ask for a number to call. */
 const CONTACT_WORDS = [
@@ -395,6 +397,11 @@ export class InfoService {
     );
     if (!row) throw new NotFoundException('Knowledge entry not found');
     return row;
+  }
+
+  /** The emergency line with the saved office name and phone. */
+  async emergencyLine(): Promise<string> {
+    return emergencyLine(await this.office());
   }
 
   /** Saves every office field and records the admin who made the change. */

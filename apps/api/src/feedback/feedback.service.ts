@@ -12,7 +12,7 @@ import {
 import { ChannelsService } from '../channels/channels.service.js';
 import { MESSAGING_WINDOW_MS } from '../channels/messenger.js';
 import { env } from '../config/env.js';
-import { EMERGENCY_LINE } from '../info/info.service.js';
+import { InfoService } from '../info/info.service.js';
 import { FeedbackRepository, type ReportLink } from './feedback.repository.js';
 
 export const CONFIRMED_REPLY =
@@ -51,6 +51,7 @@ export class FeedbackService implements OnModuleDestroy {
   constructor(
     private readonly repository: FeedbackRepository,
     private readonly channels: ChannelsService,
+    private readonly info: InfoService,
   ) {}
 
   onModuleDestroy() {
@@ -74,7 +75,7 @@ export class FeedbackService implements OnModuleDestroy {
     return [
       CONFIRMED_REPLY,
       ...(link ? [`Track it here: ${statusUrl(link.trackingToken)}`] : []),
-      EMERGENCY_LINE,
+      await this.info.emergencyLine(),
     ].join('\n');
   }
 
@@ -84,8 +85,9 @@ export class FeedbackService implements OnModuleDestroy {
    */
   async statusReply(residentId: string): Promise<string> {
     const link = await this.repository.findLatestReport(residentId);
-    if (!link) return `${NO_REPORT_REPLY}\n${EMERGENCY_LINE}`;
-    return statusMessage(`Your latest ${subject(link)}`, link);
+    const emergency = await this.info.emergencyLine();
+    if (!link) return `${NO_REPORT_REPLY}\n${emergency}`;
+    return statusMessage(`Your latest ${subject(link)}`, link, emergency);
   }
 
   /**
@@ -120,7 +122,11 @@ export class FeedbackService implements OnModuleDestroy {
       await this.channels.send(
         target.residentId,
         'messenger',
-        statusMessage(`Update on your ${subject(target)}`, target),
+        statusMessage(
+          `Update on your ${subject(target)}`,
+          target,
+          await this.info.emergencyLine(),
+        ),
         { reportId },
       );
     } catch (error) {
@@ -137,11 +143,11 @@ export function statusUrl(token: string) {
 }
 
 /** A status message: what it means now, the link and the hotline. */
-function statusMessage(heading: string, link: ReportLink) {
+function statusMessage(heading: string, link: ReportLink, emergency: string) {
   return [
     `${heading}: ${STATUS_COPY[link.status]}`,
     `Track it here: ${statusUrl(link.trackingToken)}`,
-    EMERGENCY_LINE,
+    emergency,
   ].join('\n');
 }
 

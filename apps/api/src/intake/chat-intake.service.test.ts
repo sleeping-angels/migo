@@ -1,4 +1,5 @@
 import {
+  defaultOfficeInfo,
   type IntakeField,
   type ParsedReport,
   PROXY_LABELS,
@@ -8,7 +9,7 @@ import type { ChannelsService } from '../channels/channels.service.js';
 import type { BarangayService } from '../geo/barangay.service.js';
 import type { FeedbackService } from '../feedback/feedback.service.js';
 import type { GeocodingService } from '../geo/geocoding.service.js';
-import { EMERGENCY_LINE, type InfoService } from '../info/info.service.js';
+import { emergencyLine, type InfoService } from '../info/info.service.js';
 import {
   EDIT_PROFILE_CHOICE,
   PROFILE_SAVED_REPLY,
@@ -23,11 +24,11 @@ import {
   FINISH_CHOICES,
   FOLLOW_UP_REPLY,
   GET_STARTED_PAYLOAD,
-  GREETING_REPLY,
+  greetingReply,
   INTENT_DEADLINE_MS,
   NEW_REPORT_CHOICE,
   type IntakeState,
-  RECEIVED_REPLY,
+  receivedReply,
   SPLIT_REPLY,
 } from './chat-intake.service.js';
 import type { IntakeService, ReviewSummary } from './intake.service.js';
@@ -38,6 +39,16 @@ import {
   VICTIM_STEPS,
   type VictimDraft,
 } from './questions.js';
+
+/** Saved office info that differs from the defaults, so replies must read it. */
+const office = {
+  ...defaultOfficeInfo,
+  name: 'MDRRMO Miagao (edited)',
+  phone: '(033) 111-2222',
+};
+const EMERGENCY_LINE = emergencyLine(office);
+const RECEIVED_REPLY = receivedReply(EMERGENCY_LINE);
+const GREETING_REPLY = greetingReply(office);
 import {
   CANCEL_ASK,
   CANCEL_CHOICES,
@@ -88,7 +99,11 @@ describe('ChatIntakeService', () => {
   };
   const geocoding = { geocode: vi.fn() };
   const classifier = { classify: vi.fn() };
-  const info = { answer: vi.fn() };
+  const info = {
+    answer: vi.fn(),
+    office: () => Promise.resolve(office),
+    emergencyLine: () => Promise.resolve(EMERGENCY_LINE),
+  };
   const residents = { saveDetails: vi.fn() };
   const profiles = { start: vi.fn(), answer: vi.fn() };
   const privacyNotice = { show: vi.fn() };
@@ -331,7 +346,7 @@ describe('ChatIntakeService', () => {
     expect(classifier.classify).not.toHaveBeenCalled();
     expect(intake.receiveMessage).not.toHaveBeenCalled();
     expect(sent()).toEqual([GREETING_REPLY]);
-    expect(sent()[0]).toContain(EMERGENCY_LINE);
+    expect(sent()[0]).toContain(office.phone);
   });
 
   it('answers the Check status tap without classifying or touching a report', async () => {

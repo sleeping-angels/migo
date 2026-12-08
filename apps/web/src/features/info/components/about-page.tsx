@@ -1,4 +1,5 @@
 import { defaultOfficeInfo } from '@repo/shared';
+import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { cn } from 'cn';
 import {
@@ -11,6 +12,7 @@ import type { ReactNode } from 'react';
 import { buttonVariants } from '@/components/ui/button';
 import { MESSENGER_URL } from '@/lib/env';
 import { toTelHref } from '@/lib/format';
+import { infoQueries } from '../queries';
 
 /** Tall enough for a thumb tap (44px+), even in a hurry. */
 const touchTarget = 'h-11 px-4 text-base';
@@ -49,6 +51,8 @@ const steps: { title: string; body: ReactNode }[] = [
 
 /** What MIGO is, who runs it and how reporting works, for people new to it. */
 export function AboutPage() {
+  const { data } = useQuery(infoQueries.office());
+  const office = data ?? defaultOfficeInfo;
   return (
     <article className="flex max-w-prose flex-col gap-8 text-pretty">
       <header className="flex flex-col gap-2">
@@ -112,8 +116,8 @@ export function AboutPage() {
         <p>
           MIGO doesn't replace radio or calling the office. You can still reach
           MDRRMO at{' '}
-          <a href={toTelHref(defaultOfficeInfo.phone)} className={link}>
-            {defaultOfficeInfo.phone}
+          <a href={toTelHref(office.phone)} className={link}>
+            {office.phone}
           </a>
           .
         </p>

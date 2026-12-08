@@ -2,7 +2,7 @@ import { Logger } from '@nestjs/common';
 import { UNDO_STATUS_GRACE_SECONDS } from '@repo/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ChannelsService } from '../channels/channels.service.js';
-import { EMERGENCY_LINE } from '../info/info.service.js';
+import type { InfoService } from '../info/info.service.js';
 import type { FeedbackRepository } from './feedback.repository.js';
 import {
   CONFIRMED_REPLY,
@@ -14,6 +14,8 @@ import {
 vi.mock('../config/env.js', () => ({
   env: { WEB_URL: 'https://migo.example' },
 }));
+
+const EMERGENCY_LINE = 'For emergencies, call 911 or the edited office.';
 
 const link = {
   status: 'pending' as const,
@@ -29,9 +31,11 @@ describe('FeedbackService', () => {
     findNotifyTarget: vi.fn(),
   };
   const channels = { send: vi.fn() };
+  const info = { emergencyLine: () => Promise.resolve(EMERGENCY_LINE) };
   const service = new FeedbackService(
     repository as unknown as FeedbackRepository,
     channels as unknown as ChannelsService,
+    info as unknown as InfoService,
   );
 
   afterEach(() => vi.resetAllMocks());

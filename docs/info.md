@@ -27,7 +27,8 @@ dashboard without a deploy.
 - `/about`: what MIGO is and who runs it, how reporting works from message
   to status page, that it doesn't replace 911, radio or calling the office, a
   short note on data with a link to `/privacy`, and links to report and to the
-  hotlines. Static text in `about-page.tsx`; linked from the home page and the
+  hotlines. Static text in `about-page.tsx`, except the office phone, which
+  comes from `GET /info/office` like `/info`; linked from the home page and the
   resident footer.
 - `/privacy`, `/terms`: privacy policy (the FR41 notice) and terms of use,
   linked from the resident footer. Static text in `privacy-page.tsx` and
@@ -41,8 +42,9 @@ Info owns the content editors. They sit under the admin-only dashboard routes:
   retire or restore it from the table. Retiring hides it from `/faq` and chat
   at once.
 - `/dashboard/admin/office`: the office's name, address, hours, phone,
-  Facebook page and staff roles. Saving replaces every field; `/info` and chat
-  answers use the new text immediately.
+  Facebook page and staff roles. Saving replaces every field; `/info`,
+  `/about`'s office phone, chat answers and the emergency line that ends chat
+  and feedback replies use the new text immediately.
 
 ## Chat answers
 

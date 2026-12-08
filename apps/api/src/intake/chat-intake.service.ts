@@ -2,9 +2,9 @@ import { Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import {
   APP_NAME,
   confidenceOf,
-  defaultOfficeInfo,
   type IntakeField,
   type MessageIntent,
+  type OfficeInfo,
   type ParsedReport,
   type SourceChannel,
 } from '@repo/shared';
@@ -17,7 +17,7 @@ import { BarangayService } from '../geo/barangay.service.js';
 import { GeocodingService } from '../geo/geocoding.service.js';
 import { FeedbackService } from '../feedback/feedback.service.js';
 import { resolvePlace } from '../geo/place.js';
-import { EMERGENCY_LINE, InfoService } from '../info/info.service.js';
+import { emergencyLine, InfoService } from '../info/info.service.js';
 import {
   EDIT_PROFILE_CHOICE,
   isActiveProfile,
@@ -71,10 +71,13 @@ import {
 } from './questions.js';
 import { higherSeverity } from './severity.js';
 
-export const RECEIVED_REPLY = `We received your report. MDRRMO responders can see it now.\n${EMERGENCY_LINE}`;
+/** The first reply to a new report, ending with the emergency line. */
+export function receivedReply(emergency: string) {
+  return `We received your report. MDRRMO responders can see it now.\n${emergency}`;
+}
 export const FOLLOW_UP_REPLY =
   'Added to your report. Tap "New report" if this is a different incident.';
-/** Before {@link RECEIVED_REPLY} when a message is split off to a new report. */
+/** Before {@link receivedReply} when a message is split off to a new report. */
 export const SPLIT_REPLY =
   'This looks like a different incident, so I started a new report.';
 
@@ -94,7 +97,10 @@ export const CHECK_STATUS_CHOICE = 'Check status';
 /** The payload of Messenger's Get Started button, set by `messenger:profile`. */
 export const GET_STARTED_PAYLOAD = 'Get started';
 
-export const GREETING_REPLY = `Hi! This is ${APP_NAME}, ${defaultOfficeInfo.name}'s incident line. Tell us what happened and where, or tap a button below.\n${EMERGENCY_LINE}`;
+/** The reply to Messenger's Get Started, with the saved office name and phone. */
+export function greetingReply(office: Pick<OfficeInfo, 'name' | 'phone'>) {
+  return `Hi! This is ${APP_NAME}, ${office.name}'s incident line. Tell us what happened and where, or tap a button below.\n${emergencyLine(office)}`;
+}
 
 /** The quick replies once a report is confirmed. */
 export const FINISH_CHOICES = [
@@ -186,7 +192,8 @@ export class ChatIntakeService implements OnModuleInit {
     await this.privacyNotice.show(residentId, channel);
     // Answered from any step: these start nothing and change no report.
     if (text === GET_STARTED_PAYLOAD) {
-      await this.channels.send(residentId, channel, GREETING_REPLY, {
+      const greeting = greetingReply(await this.info.office());
+      await this.channels.send(residentId, channel, greeting, {
         choices: [NEW_REPORT_CHOICE, CHECK_STATUS_CHOICE, EDIT_PROFILE_CHOICE],
       });
       return;
@@ -365,7 +372,8 @@ export class ChatIntakeService implements OnModuleInit {
       ClassifiedMessage | null | undefined | Promise<ClassifiedMessage | null>,
     prefix?: string,
   ) {
-    await this.reply(turn, withPrefix(RECEIVED_REPLY, prefix));
+    const received = receivedReply(await this.info.emergencyLine());
+    await this.reply(turn, withPrefix(received, prefix));
     const classified = await classifying;
     if (classified) {
       await this.saveClassified(

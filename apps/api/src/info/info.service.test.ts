@@ -1,7 +1,7 @@
 import { defaultOfficeInfo } from '@repo/shared';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { InfoRepository } from './info.repository.js';
-import { InfoService } from './info.service.js';
+import { emergencyLine, InfoService } from './info.service.js';
 
 vi.mock('../config/env.js', () => ({
   env: { WEB_URL: 'http://localhost:5173' },
@@ -232,6 +232,19 @@ describe('InfoService.answer', () => {
 
     expect(answer).toContain('911');
     expect(answer).toContain('http://localhost:5173/faq');
+  });
+});
+
+describe('InfoService.emergencyLine', () => {
+  it('carries the saved office name and phone', async () => {
+    const saved = { ...office, name: 'Edited MDRRMO', phone: '(033) 999-0000' };
+    const repository = { findOfficeInfo: vi.fn().mockResolvedValue(saved) };
+    const info = new InfoService(repository as unknown as InfoRepository);
+
+    expect(await info.emergencyLine()).toBe(emergencyLine(saved));
+    expect(await info.emergencyLine()).toContain(
+      'Edited MDRRMO at (033) 999-0000',
+    );
   });
 });
 
