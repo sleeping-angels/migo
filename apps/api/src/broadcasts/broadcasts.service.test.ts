@@ -12,7 +12,6 @@ import type {
   ChannelsService,
   RecordedMessage,
 } from '../channels/channels.service.js';
-import type { IntakeRepository } from '../intake/intake.repository.js';
 import type { IntakeService } from '../intake/intake.service.js';
 import type { BroadcastRecipient } from './broadcasts.repository.js';
 import type { BroadcastsRepository } from './broadcasts.repository.js';
@@ -23,10 +22,6 @@ vi.mock('../config/env.js', () => ({ env: {} }));
 const broadcastId = '0b9a3f4e-8c1d-4e2a-9f6b-1c2d3e4f5a6b';
 const responderId = 'responder-1';
 const intake = { createReport: vi.fn() } as unknown as IntakeService;
-const intakeRepository = {
-  transaction: vi.fn(),
-  lock: vi.fn(),
-} as unknown as IntakeRepository;
 const testTransaction = {};
 const input: AdvisoryCreate = {
   title: 'Gale warning',
@@ -52,6 +47,10 @@ describe('BroadcastsService.escalateSurveyResponse', () => {
       victims: [],
     };
     const repository = {
+      transaction: vi.fn((run: (tx: object) => unknown) =>
+        run(testTransaction),
+      ),
+      lock: vi.fn().mockResolvedValue(undefined),
       findSurveyResponseForEscalation: vi.fn().mockResolvedValue({
         id: responseId,
         residentId: 'resident-1',
@@ -68,17 +67,10 @@ describe('BroadcastsService.escalateSurveyResponse', () => {
       createReportInTransaction: vi.fn().mockResolvedValue({ id: reportId }),
       notifyReportCreated: vi.fn().mockResolvedValue(undefined),
     };
-    const intakeRepo = {
-      transaction: vi.fn((run: (tx: object) => unknown) =>
-        run(testTransaction),
-      ),
-      lock: vi.fn().mockResolvedValue(undefined),
-    };
     const service = new BroadcastsService(
       repository as unknown as BroadcastsRepository,
       channels as unknown as ChannelsService,
       intakeService as unknown as IntakeService,
-      intakeRepo as unknown as IntakeRepository,
     );
 
     await expect(
@@ -111,6 +103,10 @@ describe('BroadcastsService.escalateSurveyResponse', () => {
   it('returns an existing report without creating another', async () => {
     const responseId = 'c0bfba10-2177-4e78-b379-fb7ddf3e73ad';
     const repository = {
+      transaction: vi.fn((run: (tx: object) => unknown) =>
+        run(testTransaction),
+      ),
+      lock: vi.fn().mockResolvedValue(undefined),
       findSurveyResponseForEscalation: vi.fn().mockResolvedValue({
         escalatedReportId: 'd83c4e94-6ab5-4e2e-8e17-d04fe74f37dc',
       }),
@@ -120,17 +116,10 @@ describe('BroadcastsService.escalateSurveyResponse', () => {
       createReportInTransaction: vi.fn(),
       notifyReportCreated: vi.fn(),
     };
-    const intakeRepo = {
-      transaction: vi.fn((run: (tx: object) => unknown) =>
-        run(testTransaction),
-      ),
-      lock: vi.fn().mockResolvedValue(undefined),
-    };
     const service = new BroadcastsService(
       repository as unknown as BroadcastsRepository,
       { send: vi.fn() } as unknown as ChannelsService,
       intakeService as unknown as IntakeService,
-      intakeRepo as unknown as IntakeRepository,
     );
 
     await expect(
@@ -150,6 +139,10 @@ describe('BroadcastsService.escalateSurveyResponse', () => {
     const responseId = 'c0bfba10-2177-4e78-b379-fb7ddf3e73ad';
     const respondedAt = new Date('2026-10-29T08:40:00.000Z');
     const repository = {
+      transaction: vi.fn((run: (tx: object) => unknown) =>
+        run(testTransaction),
+      ),
+      lock: vi.fn().mockResolvedValue(undefined),
       findSurveyResponseForEscalation: vi.fn().mockResolvedValue({
         residentId: 'resident-1',
         channel: 'messenger',
@@ -166,17 +159,10 @@ describe('BroadcastsService.escalateSurveyResponse', () => {
       }),
       notifyReportCreated: vi.fn().mockResolvedValue(undefined),
     };
-    const intakeRepo = {
-      transaction: vi.fn((run: (tx: object) => unknown) =>
-        run(testTransaction),
-      ),
-      lock: vi.fn().mockResolvedValue(undefined),
-    };
     const service = new BroadcastsService(
       repository as unknown as BroadcastsRepository,
       { send: vi.fn() } as unknown as ChannelsService,
       intakeService as unknown as IntakeService,
-      intakeRepo as unknown as IntakeRepository,
     );
 
     await service.escalateSurveyResponse(
@@ -269,7 +255,6 @@ describe('BroadcastsService.createAdvisory', () => {
       repository as unknown as BroadcastsRepository,
       channels as unknown as ChannelsService,
       intake,
-      intakeRepository,
     );
 
     await service.onModuleInit();
@@ -329,7 +314,6 @@ describe('BroadcastsService.createAdvisory', () => {
       repository as unknown as BroadcastsRepository,
       channels as unknown as ChannelsService,
       intake,
-      intakeRepository,
     );
     const summary: BroadcastSummary = {
       id: broadcastId,
@@ -431,7 +415,6 @@ describe('BroadcastsService.createAdvisory', () => {
       repository as unknown as BroadcastsRepository,
       channels as unknown as ChannelsService,
       intake,
-      intakeRepository,
     );
 
     await service.createAdvisory(input, responderId);
@@ -483,7 +466,6 @@ describe('BroadcastsService.createAdvisory', () => {
       repository as unknown as BroadcastsRepository,
       channels as unknown as ChannelsService,
       intake,
-      intakeRepository,
     );
 
     await service.createSurvey(survey, responderId);
@@ -547,7 +529,6 @@ describe('BroadcastsService.createAdvisory', () => {
       repository as unknown as BroadcastsRepository,
       channels as unknown as ChannelsService,
       intake,
-      intakeRepository,
     );
 
     await service.createSurvey(survey, responderId);
@@ -589,7 +570,6 @@ describe('BroadcastsService.createAdvisory', () => {
       repository as unknown as BroadcastsRepository,
       channels as unknown as ChannelsService,
       intake,
-      intakeRepository,
     );
     await service.onModuleInit();
 
@@ -643,7 +623,6 @@ describe('BroadcastsService.createAdvisory', () => {
       repository as unknown as BroadcastsRepository,
       channels as unknown as ChannelsService,
       intake,
-      intakeRepository,
     );
 
     await expect(
@@ -676,7 +655,6 @@ describe('BroadcastsService.createAdvisory', () => {
       repository as unknown as BroadcastsRepository,
       channels as unknown as ChannelsService,
       intake,
-      intakeRepository,
     );
 
     await expect(
@@ -705,7 +683,6 @@ describe('BroadcastsService.createAdvisory', () => {
       repository as unknown as BroadcastsRepository,
       channels as unknown as ChannelsService,
       intake,
-      intakeRepository,
     );
 
     await expect(
@@ -726,7 +703,6 @@ describe('BroadcastsService.createAdvisory', () => {
       repository as unknown as BroadcastsRepository,
       channels as unknown as ChannelsService,
       intake,
-      intakeRepository,
     );
 
     await expect(
@@ -788,7 +764,6 @@ describe('BroadcastsService.createAdvisory', () => {
       repository as unknown as BroadcastsRepository,
       channels as unknown as ChannelsService,
       intake,
-      intakeRepository,
     );
 
     await service.createAdvisory(input, responderId);
@@ -846,7 +821,6 @@ describe('BroadcastsService.setAdvisoryPublished', () => {
       repository as unknown as BroadcastsRepository,
       {} as ChannelsService,
       intake,
-      intakeRepository,
     );
 
     await expect(
@@ -867,7 +841,6 @@ describe('BroadcastsService.setAdvisoryPublished', () => {
       repository as unknown as BroadcastsRepository,
       {} as ChannelsService,
       intake,
-      intakeRepository,
     );
 
     await expect(

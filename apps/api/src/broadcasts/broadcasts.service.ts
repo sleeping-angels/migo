@@ -22,7 +22,6 @@ import {
 import type { Message } from 'chat';
 import { ChannelsService } from '../channels/channels.service.js';
 import { MESSAGING_WINDOW_MS } from '../channels/messenger.js';
-import { IntakeRepository } from '../intake/intake.repository.js';
 import { IntakeService } from '../intake/intake.service.js';
 import {
   BroadcastsRepository,
@@ -69,7 +68,6 @@ export class BroadcastsService implements OnModuleInit {
     private readonly repository: BroadcastsRepository,
     private readonly channels: ChannelsService,
     private readonly intake: IntakeService,
-    private readonly intakeRepository: IntakeRepository,
   ) {}
 
   async onModuleInit(): Promise<void> {
@@ -183,8 +181,8 @@ export class BroadcastsService implements OnModuleInit {
     input: DashboardReport,
     responderId: string,
   ): Promise<{ id: string }> {
-    const result = await this.intakeRepository.transaction(async (tx) => {
-      await this.intakeRepository.lock(`broadcast-response:${responseId}`, tx);
+    const result = await this.repository.transaction(async (tx) => {
+      await this.repository.lock(`broadcast-response:${responseId}`, tx);
       const response = await this.repository.findSurveyResponseForEscalation(
         broadcastId,
         responseId,
