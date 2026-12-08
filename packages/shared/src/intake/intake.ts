@@ -3,19 +3,18 @@ import {
   type AnyoneHurt,
   anyoneHurtSchema,
   type SeverityLevel,
-  severityLevelSchema,
   type Sex,
   sexSchema,
 } from '../enums.js';
 
 /**
- * Details intake asks residents for, in the order they're asked. Chat skips
- * the ones it already knows; the public form shows them all.
+ * Details chat asks residents for, in the order they're asked, skipping the
+ * ones it already knows. Severity isn't one: a resident in an emergency
+ * shouldn't have to judge it, so the API derives it (docs/intake.md).
  */
 export const intakeFieldSchema = z.enum([
   'incidentType',
   'barangay',
-  'severity',
   'anyoneHurt',
   /**
    * Missing when someone is hurt and no victim is known yet. Chat then asks
@@ -51,14 +50,6 @@ export function matchChoice<T>(
       namesOf(option).some((name) => name.toLowerCase() === key),
     ) ?? null
   );
-}
-
-/** Matches a severity as its value or label, ignoring case. */
-export function parseSeverity(text: string): SeverityLevel | null {
-  return matchChoice(text, severityLevelSchema.options, (level) => [
-    level,
-    SEVERITY_LABELS[level],
-  ]);
 }
 
 /** The "Don't know" choice offered on questions residents may not know. */

@@ -20,6 +20,7 @@ const wire = {
   incidentAt: at,
   sourceChannel: 'messenger',
   parsedAutomatically: true,
+  severityEstimated: false,
   parseConfidence: null,
   resident: { id, name: 'Juan Dela Cruz', contactNumber: '09171234567' },
   creator: null,

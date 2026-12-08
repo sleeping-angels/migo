@@ -20,6 +20,7 @@ import {
 } from '../database/schema/index.js';
 import { advisoryLock, type Executor } from '../database/transaction.js';
 import type { OpenReport } from './classifier.js';
+import { higherSeverity, severityFloor } from './severity.js';
 
 export interface CreatedReport {
   id: string;
@@ -55,7 +56,6 @@ export interface IntakeProgress {
   residentId: string | null;
   incidentTypeId: string | null;
   barangayId: string | null;
-  severity: string | null;
   anyoneHurt: string | null;
   isProxy: boolean | null;
   hasVictims: boolean;
@@ -110,6 +110,10 @@ export class IntakeRepository {
       const { id } = created!;
 
       await this.insertVictims(id, victims, inner);
+      // A responder's severity is theirs; a resident's only gets raised.
+      if (fields.sourceChannel !== 'dashboard') {
+        await this.raiseSeverity(id, null, inner);
+      }
 
       // The schema only allows messages on a resident's report.
       if (messageIds.length && fields.residentId) {
@@ -222,6 +226,7 @@ export class IntakeRepository {
         .for('update');
       if (!pending) return false;
       await this.insertVictims(reportId, victims, tx);
+      await this.raiseSeverity(reportId, null, tx);
       return true;
     });
   }
@@ -229,18 +234,23 @@ export class IntakeRepository {
   /**
    * Saves answers on a pending report. False, saving nothing, once it's no
    * longer pending, so a late answer or parse can't replace a responder's
-   * correction. An `anyoneHurt` other than `yes` retires the report's
+   * correction. A `severity`, which only the classifier gives, can only
+   * raise the report's ({@link raiseSeverity}). An `anyoneHurt` other than `yes` retires the report's
    * victims, each with a `report_edit` row by the resident, so a resident
    * who changes their answer leaves no one hurt on the report.
    */
-  updateReport(id: string, answers: ParsedAnswers): Promise<boolean> {
+  updateReport(
+    id: string,
+    { severity, ...answers }: ParsedAnswers,
+  ): Promise<boolean> {
     return this.db.transaction(async (tx) => {
       const [saved] = await tx
         .update(report)
-        .set(answers)
+        .set({ ...answers, updatedAt: new Date() })
         .where(and(eq(report.id, id), eq(report.status, 'pending')))
         .returning({ id: report.id });
       if (!saved) return false;
+      await this.raiseSeverity(id, severity, tx);
       if (!answers.anyoneHurt || answers.anyoneHurt === 'yes') return true;
       const removed = await tx
         .update(victim)
@@ -265,6 +275,41 @@ export class IntakeRepository {
       );
       return true;
     });
+  }
+
+  /**
+   * Raises the report's severity to `given` or the floor its answers call
+   * for (`severityFloor`), whichever is higher, and marks it estimated.
+   * Never lowers it: a resident's answers can't undo a higher severity.
+   */
+  private async raiseSeverity(
+    id: string,
+    given: SeverityLevel | null | undefined,
+    tx: Executor,
+  ) {
+    const row = await tx.query.report.findFirst({
+      where: eq(report.id, id),
+      columns: { severity: true, anyoneHurt: true },
+      with: {
+        incidentType: { columns: { defaultSeverity: true } },
+        victims: {
+          columns: { medicalCondition: true },
+          where: (v) => isNull(v.removedAt),
+        },
+      },
+    });
+    if (!row) return;
+    const floor = severityFloor({
+      typeDefault: row.incidentType?.defaultSeverity ?? null,
+      anyoneHurt: row.anyoneHurt,
+      conditions: row.victims.map((v) => v.medicalCondition),
+    });
+    const raised = higherSeverity(row.severity, higherSeverity(given, floor));
+    if (raised === row.severity) return;
+    await tx
+      .update(report)
+      .set({ severity: raised, severityEstimated: true })
+      .where(eq(report.id, id));
   }
 
   /**
@@ -354,7 +399,6 @@ export class IntakeRepository {
         residentId: true,
         incidentTypeId: true,
         barangayId: true,
-        severity: true,
         anyoneHurt: true,
         isProxy: true,
       },

@@ -90,6 +90,7 @@ export type EditableReport = Pick<
   | 'isProxy'
   | 'incidentTypeId'
   | 'severity'
+  | 'severityEstimated'
   | 'barangayId'
   | 'locationText'
   | 'location'
@@ -409,6 +410,7 @@ export class TriageRepository {
         isProxy: report.isProxy,
         incidentTypeId: report.incidentTypeId,
         severity: report.severity,
+        severityEstimated: report.severityEstimated,
         barangayId: report.barangayId,
         locationText: report.locationText,
         location: report.location,
@@ -500,7 +502,9 @@ export class TriageRepository {
 
   /**
    * The report's latest edit, and whether it's younger than `seconds` by the
-   * database's clock, the same clock that stamped it.
+   * database's clock, the same clock that stamped it. A `severityEstimated`
+   * edit only ever rides along with a status edit, so it's skipped;
+   * `confirmedSeverity` says whether one came with this edit.
    */
   async findLatestEdit(
     reportId: string,
@@ -512,6 +516,7 @@ export class TriageRepository {
     oldValue: unknown;
     newValue: unknown;
     recent: boolean;
+    confirmedSeverity: boolean;
   } | null> {
     const [row] = await tx
       .select({
@@ -520,9 +525,21 @@ export class TriageRepository {
         oldValue: reportEdit.oldValue,
         newValue: reportEdit.newValue,
         recent: sql<boolean>`${reportEdit.editedAt} > now() - make_interval(secs => ${seconds})`,
+        // Written in the same transaction, so it shares the edit's timestamp.
+        confirmedSeverity: sql<boolean>`exists (
+          select 1 from ${reportEdit} as c
+          where c.report_id = ${reportEdit.reportId}
+            and c.field = 'severityEstimated'
+            and c.edited_at = ${reportEdit.editedAt}
+        )`,
       })
       .from(reportEdit)
-      .where(eq(reportEdit.reportId, reportId))
+      .where(
+        and(
+          eq(reportEdit.reportId, reportId),
+          ne(reportEdit.field, 'severityEstimated'),
+        ),
+      )
       .orderBy(desc(reportEdit.editedAt))
       .limit(1);
     return row ?? null;

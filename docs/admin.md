@@ -39,12 +39,14 @@ All `/dashboard/admin/*` pages are admin-only (`requireRole` on the `admin` layo
 
 - `GET` lists every type, retired ones included, by name.
 - `POST { name }` adds an active type. Its `code`, the stable key the classifier returns, comes from the name through `incidentTypeCode` (`Storm surge` → `storm_surge`) and never changes. A taken code returns 409.
-- `PATCH /:id { name?, isActive? }` renames, retires or restores a type; 404 for an unknown ID.
+- `PATCH /:id { name?, isActive?, defaultSeverity? }` renames, retires or restores a type, or sets its default severity (`null` for none); 404 for an unknown ID.
 - `DELETE /:id` deletes a retired type nothing uses, such as a mistaken or test entry; 409 when it's active or in use, 404 for an unknown ID.
 
 Each type carries `inUse`: true when a report has it or a `report_edit` names its ID as the old or new value (those values have no foreign key). The page offers delete only for retired types not in use, so a type referenced by a report is never deleted. The delete locks the row and checks again, so a report filed or restore at the same moment wins.
 
 Retiring sets `is_active` to false: intake's `GET /intake/incident-types`, chat's "What happened?" choices and the report form list only active types, while past reports keep theirs. Types added here get the fallback icon unless their code is in `lib/incident-types.ts`.
+
+`default_severity` is the least severity a resident report of the type gets, since residents aren't asked ([intake.md](intake.md#severity)). The migration seeds fire as critical; flood, medical, landslide and earthquake as high; accident and evacuation as moderate; other with none. The page sets it per type from a picker.
 
 ## Agencies
 

@@ -19,6 +19,7 @@ const wire = {
   incidentAt: at,
   sourceChannel: 'messenger',
   parsedAutomatically: true,
+  severityEstimated: false,
   parseConfidence: { incidentType: 0.9 },
   resident: { id, name: 'Pedro Cruz', contactNumber: '09171234567' },
   creator: null,
@@ -120,6 +121,17 @@ describe('ReportDetails', () => {
     await screen.findByText('Flood');
     expect(screen.getByText('Location').nextSibling?.textContent).toBe(
       'Outside Miagao',
+    );
+  });
+
+  it('marks a severity MIGO estimated', async () => {
+    respondWith(200, { ...wire, severityEstimated: true });
+    renderWithProviders(<ReportDetails reportId={id} />);
+    await screen.findByText('Flood');
+    const severity = screen.getByText('Severity').nextSibling as HTMLElement;
+    expect(severity.textContent).toContain('(estimated)');
+    expect(severity.querySelector('[title]')?.getAttribute('title')).toMatch(
+      /Estimated by MIGO/,
     );
   });
 

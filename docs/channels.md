@@ -50,9 +50,9 @@ Broadcasts create a Messenger delivery record for every opted-in resident in the
 Pass `choices` to offer answers the resident can tap instead of typing:
 
 ```ts
-await this.channels.send(residentId, 'messenger', 'How serious is it?', {
+await this.channels.send(residentId, 'messenger', 'Is anyone hurt?', {
   reportId,
-  choices: ['Low', 'Moderate', 'High', 'Critical'],
+  choices: ['Yes', 'No', "Don't know"],
 });
 ```
 

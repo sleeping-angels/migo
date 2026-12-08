@@ -191,7 +191,6 @@ export class IntakeService {
     const known: Record<IntakeField, unknown> = {
       incidentType: progress.incidentTypeId,
       barangay: progress.barangayId,
-      severity: progress.severity,
       anyoneHurt: progress.anyoneHurt,
       // Only missing once someone is hurt; filled by the first victim.
       victims:

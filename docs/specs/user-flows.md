@@ -132,13 +132,13 @@ Only the missing ones are asked, in this order:
 flowchart TD
     Q1["1. What happened?<br/>buttons: incident types"] --> Q2
     Q2["2. Where? Share a pin,<br/>or type a place or barangay"] --> Q3
-    Q3["3. How serious?<br/>buttons: Low, Moderate, High, Critical"] --> Q4
-    Q4{"4. Is anyone hurt?"} -->|Yes| Q4a["Sex, age and condition<br/>per person, no names"]
-    Q4 -->|"No, or don't know"| Q5
-    Q4a --> Q5["5. Contact number"]
+    Q3{"3. Is anyone hurt?"} -->|Yes| Q3a["Sex, age and condition<br/>per person, no names"]
+    Q3 -->|"No, or don't know"| Q4
+    Q3a --> Q4["4. Contact number"]
 ```
 
 - There's no description question: the first message is the description.
+- There's no severity question: someone in a panic can't be expected to rate it. MIGO sets it from the incident type, whether anyone is hurt and how, and what the AI reads in the messages; responders confirm or correct it.
 - Every question has buttons, and residents can type instead. A typed answer is matched to an option ("nasusunog" → Fire); without a match, the buttons are shown again.
 - A typed place the map can't find counts as no pin. The bot asks once for a pin, then accepts whatever the resident gives.
 - The contact number is skipped when the profile has one.
@@ -148,7 +148,7 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    REV["Summary: type, location, severity,<br/>anyone hurt, contact"] --> D{"Resident taps"}
+    REV["Summary: type, location,<br/>anyone hurt, contact"] --> D{"Resident taps"}
     D -->|Confirm| OK(["Confirmation with status link<br/>and hotline"])
     D -->|Edit| E["Pick a field, answer again"] --> REV
     D -->|"Types a correction"| T["Apply what the AI is sure of,<br/>show what changed"] --> REV

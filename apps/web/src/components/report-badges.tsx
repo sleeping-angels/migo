@@ -39,16 +39,33 @@ function StateBadge({
   );
 }
 
+/**
+ * A report's severity. An `estimated` one, set by MIGO since residents
+ * aren't asked, gets a dashed border and says so on hover until a responder
+ * sets it.
+ */
 export function SeverityBadge({
   severity,
+  estimated = false,
   className,
 }: {
   severity: SeverityLevel;
+  estimated?: boolean;
   className?: string;
 }) {
   return (
-    <StateBadge style={severityStyles[severity]} track className={className}>
+    <StateBadge
+      style={severityStyles[severity]}
+      track
+      title={
+        estimated
+          ? 'Estimated by MIGO from the report. Edit the report to set it.'
+          : undefined
+      }
+      className={cn(estimated && 'border-dashed border-current/50', className)}
+    >
       {label(severity)}
+      {estimated && <span className="sr-only">(estimated)</span>}
     </StateBadge>
   );
 }

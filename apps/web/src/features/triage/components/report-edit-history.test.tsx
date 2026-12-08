@@ -17,6 +17,7 @@ const edits = [
   { field: 'victim', oldValue: victim, newValue: null },
   { field: 'barangayId', oldValue: 'Dingle', newValue: 'Damilisan' },
   { field: 'status', oldValue: 'pending', newValue: 'validated' },
+  { field: 'severityEstimated', oldValue: true, newValue: false },
 ].map((edit, n) =>
   reportEditSchema.parse({
     ...edit,
@@ -34,7 +35,8 @@ describe('ReportEditHistory', () => {
     ).toBeDefined();
     expect(screen.getByText('Dingle → Damilisan')).toBeDefined();
     expect(screen.getByText('Pending → Validated')).toBeDefined();
-    expect(screen.getAllByText(/Maria Santos/)).toHaveLength(3);
+    expect(screen.getByText("Confirmed MIGO's estimate")).toBeDefined();
+    expect(screen.getAllByText(/Maria Santos/)).toHaveLength(4);
   });
 
   it('names the resident for a change they made from chat', () => {

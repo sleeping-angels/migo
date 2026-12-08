@@ -67,6 +67,7 @@ import {
   VICTIM_STEPS,
   type VictimDraft,
 } from './questions.js';
+import { higherSeverity } from './severity.js';
 
 export const RECEIVED_REPLY = `We received your report. MDRRMO responders can see it now.\n${EMERGENCY_LINE}`;
 export const FOLLOW_UP_REPLY =
@@ -348,10 +349,7 @@ export class ChatIntakeService implements OnModuleInit {
     thread: IntakeThread,
     text: string,
     classifying:
-      | ClassifiedMessage
-      | null
-      | undefined
-      | Promise<ClassifiedMessage | null>,
+      ClassifiedMessage | null | undefined | Promise<ClassifiedMessage | null>,
     prefix?: string,
   ) {
     await this.reply(turn, withPrefix(RECEIVED_REPLY, prefix));
@@ -459,8 +457,9 @@ export class ChatIntakeService implements OnModuleInit {
       Object.assign(answers, await this.resolvePlace(text, parsed));
     }
 
+    // Saved even when set: it's never asked, and saving can only raise it.
     const severity = sure('severity');
-    if (severity && missing.includes('severity')) answers.severity = severity;
+    if (severity) answers.severity = severity;
 
     const anyoneHurt = sure('anyoneHurt');
     if (anyoneHurt && missing.includes('anyoneHurt')) {
@@ -564,8 +563,14 @@ export class ChatIntakeService implements OnModuleInit {
         Object.assign(answers, place);
       }
 
+      // Only a worse severity counts; the card doesn't show it.
       const severity = sure('severity');
-      if (severity && severity !== before.severity) answers.severity = severity;
+      if (
+        severity &&
+        higherSeverity(severity, before.severity) !== before.severity
+      ) {
+        answers.severity = severity;
+      }
 
       const anyoneHurt = sure('anyoneHurt');
       if (anyoneHurt && anyoneHurt !== before.anyoneHurt) {

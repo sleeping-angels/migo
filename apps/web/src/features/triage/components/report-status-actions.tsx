@@ -1,4 +1,8 @@
-import { REPORT_STATUS_TRANSITIONS, type ReportStatus } from '@repo/shared';
+import {
+  REPORT_STATUS_TRANSITIONS,
+  type ReportStatus,
+  type SeverityLevel,
+} from '@repo/shared';
 import { useState } from 'react';
 import {
   AlertDialog,
@@ -12,6 +16,7 @@ import {
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
+import { label } from '@/lib/format';
 import { useMoveStatus } from '../hooks/use-move-status';
 
 /** The button for moving a report to each status. */
@@ -40,13 +45,19 @@ const CONFIRMS: Partial<
   },
 };
 
-/** The legal next statuses as buttons; none once the report is closed or invalid. */
+/**
+ * The legal next statuses as buttons; none once the report is closed or
+ * invalid. Validating confirms an `estimatedSeverity`, so its dialog says so.
+ */
 export function ReportStatusActions({
   reportId,
   status,
+  estimatedSeverity = null,
 }: {
   reportId: string;
   status: ReportStatus;
+  /** The severity while it's still MIGO's estimate. */
+  estimatedSeverity?: SeverityLevel | null;
 }) {
   const { move, isPending } = useMoveStatus();
   // Saves the move, then offers Undo in the toast.
@@ -55,7 +66,13 @@ export function ReportStatusActions({
   return REPORT_STATUS_TRANSITIONS[status].map((to) => {
     // Invalid steps aside from the lifecycle, so it's the quieter button.
     const variant = to === 'invalid' ? 'outline' : 'default';
-    const confirm = CONFIRMS[to];
+    const confirm =
+      to === 'validated' && estimatedSeverity
+        ? {
+            ...CONFIRMS.validated!,
+            description: `${CONFIRMS.validated!.description} It also confirms the severity MIGO estimated, ${label(estimatedSeverity)}; edit the report first if that's wrong.`,
+          }
+        : CONFIRMS[to];
     if (!confirm) {
       return (
         <Button

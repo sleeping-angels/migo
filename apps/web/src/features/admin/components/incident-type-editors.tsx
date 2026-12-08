@@ -1,9 +1,22 @@
-import type { IncidentType } from '@repo/shared';
+import {
+  type IncidentType,
+  type SeverityLevel,
+  severityLevelSchema,
+} from '@repo/shared';
 import { Pencil } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
+import { label } from '@/lib/format';
 import { useUpdateIncidentTypeMutation } from '../mutations';
 import { IncidentTypeNameDialog } from './incident-type-name-dialog';
 
@@ -27,6 +40,51 @@ export function ActiveSwitch({ type }: { type: IncidentType }) {
         )
       }
     />
+  );
+}
+
+/**
+ * The least severity a resident report of the type gets, since residents
+ * aren't asked; None sets none.
+ */
+export function DefaultSeveritySelect({ type }: { type: IncidentType }) {
+  const { mutate, isPending } = useUpdateIncidentTypeMutation(type.id);
+  return (
+    <Select
+      value={type.defaultSeverity}
+      disabled={isPending}
+      onValueChange={(defaultSeverity: SeverityLevel | null) =>
+        mutate(
+          { defaultSeverity },
+          {
+            onError: () =>
+              toast.error(
+                `Couldn't change ${type.name}'s default severity. Try again.`,
+              ),
+          },
+        )
+      }
+    >
+      <SelectTrigger
+        aria-label={`${type.name} default severity`}
+        size="sm"
+        className="w-32"
+      >
+        <SelectValue>
+          {type.defaultSeverity ? label(type.defaultSeverity) : 'None'}
+        </SelectValue>
+      </SelectTrigger>
+      <SelectContent>
+        <SelectGroup>
+          <SelectItem value={null}>None</SelectItem>
+          {severityLevelSchema.options.map((level) => (
+            <SelectItem key={level} value={level}>
+              {label(level)}
+            </SelectItem>
+          ))}
+        </SelectGroup>
+      </SelectContent>
+    </Select>
   );
 }
 

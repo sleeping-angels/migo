@@ -149,7 +149,13 @@ function PageHeader({ report }: { report: ReportDetail }) {
               variant="default"
             />
           )}
-          <ReportStatusActions reportId={report.id} status={report.status} />
+          <ReportStatusActions
+            reportId={report.id}
+            status={report.status}
+            estimatedSeverity={
+              report.severityEstimated ? report.severity : null
+            }
+          />
         </div>
       </div>
     </div>
@@ -213,7 +219,12 @@ function DetailsCard({ report }: { report: ReportDetail }) {
           <DetailRow
             label="Severity"
             value={
-              report.severity && <SeverityBadge severity={report.severity} />
+              report.severity && (
+                <SeverityBadge
+                  severity={report.severity}
+                  estimated={report.severityEstimated}
+                />
+              )
             }
           />
           <DetailRow

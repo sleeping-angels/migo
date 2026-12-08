@@ -37,6 +37,7 @@ const report = (changes: Record<string, unknown> = {}) =>
     incidentAt: at,
     sourceChannel: 'messenger',
     parsedAutomatically: true,
+    severityEstimated: false,
     parseConfidence: null,
     resident: null,
     creator: null,

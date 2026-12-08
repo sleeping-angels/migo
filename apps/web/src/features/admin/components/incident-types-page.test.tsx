@@ -9,6 +9,7 @@ const fire: IncidentType = {
   code: 'fire',
   name: 'Fire',
   isActive: true,
+  defaultSeverity: 'critical',
   inUse: true,
 };
 const flood: IncidentType = {
@@ -16,6 +17,7 @@ const flood: IncidentType = {
   code: 'flood',
   name: 'Flood',
   isActive: false,
+  defaultSeverity: null,
   inUse: false,
 };
 
@@ -74,6 +76,37 @@ describe('IncidentTypesPage', () => {
         url: expect.stringMatching(/\/admin\/incident-types\/3b24.+$/),
         method: 'PATCH',
         body: { isActive: false },
+      },
+    ]);
+  });
+
+  it("sets a type's default severity", async () => {
+    let rows = [fire];
+    const fetch = stubApi(
+      () => rows,
+      () => {
+        rows = [{ ...fire, defaultSeverity: 'high' }];
+        return json(rows[0]);
+      },
+    );
+    renderWithProviders(<IncidentTypesPage />);
+
+    fireEvent.click(await screen.findByLabelText('Fire default severity'));
+    /* Base UI needs pointerdown before click to select an option. */
+    const high = await screen.findByRole('option', { name: 'High' });
+    fireEvent.pointerDown(high);
+    fireEvent.click(high);
+
+    await waitFor(() =>
+      expect(
+        screen.getByLabelText('Fire default severity').textContent,
+      ).toContain('High'),
+    );
+    expect(writes(fetch)).toEqual([
+      {
+        url: expect.stringMatching(/\/admin\/incident-types\/3b24.+$/),
+        method: 'PATCH',
+        body: { defaultSeverity: 'high' },
       },
     ]);
   });
