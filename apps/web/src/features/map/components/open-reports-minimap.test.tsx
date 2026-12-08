@@ -44,13 +44,26 @@ function item(status: string, located = true) {
   };
 }
 
+/** Answers `?status=open` with `open`; any other report request fails, as the whole archive is too big to fetch. */
+function respondOpen(open: unknown[]) {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((url: string) =>
+      Promise.resolve(
+        url.endsWith('/triage/reports?status=open')
+          ? new Response(JSON.stringify(open), { status: 200 })
+          : new Response('{}', { status: 500 }),
+      ),
+    ),
+  );
+}
+
 describe('OpenReportsMinimap', () => {
   it('pins located open reports and counts the ones without a location', async () => {
-    respondWith(200, [
+    respondOpen([
       item('pending'),
       item('dispatched'),
       item('validated', false),
-      item('resolved'),
     ]);
     renderWithProviders(<OpenReportsMinimap />);
     expect(

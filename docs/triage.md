@@ -46,7 +46,7 @@ On the full report page, the Details card's pencil opens `EditReportDialog`, the
 Triage exports these widgets for `/dashboard`:
 
 - `ReportStats`: open reports (split by status), new today, pending review and critical, from `reportQueries.summary()`, each with a line saying what it counts. Critical turns red above zero. Each card opens `/dashboard/incidents` filtered to what it counts: `?status=open`, `?received=today`, `?status=pending` and `?status=open&severity=critical`.
-- `ReportQueue`: two tabs. Needs attention lists `reportQueries.attention()` with each report's reasons in plain words; Latest lists the four newest from `reportQueries.feed()` (sharing the incidents page's cache). The attention query refetches every minute, since a report joins it by aging past 30 minutes with no event. Rows open the quick view at `/dashboard/incidents?report=<id>`, and a report under five minutes old reads New.
+- `ReportQueue`: two tabs. Needs attention lists `reportQueries.attention()` with each report's reasons in plain words; Latest lists the four newest from the feed's first page, `reportQueries.page({ page: 1 })`. The attention query refetches every minute, since a report joins it by aging past 30 minutes with no event. Rows open the quick view at `/dashboard/incidents?report=<id>`, and a report under five minutes old reads New.
 - `ResponseTimes`: the typical (median) time from report to confirmed, confirmed to help sent and report to help sent, with the change from last week.
 - `ReportTrends`: the Trends section (#64): reports over time stacked by severity, and by severity, incident type and barangay, as shadcn charts colored with the report state tokens. The caller owns the range; the home keeps it in `?range=` (7 days when absent), and the last range's charts stay up while the next loads.
 
@@ -70,7 +70,7 @@ The quick view's header links to `/dashboard/incidents/:reportId`, the full repo
 
 The chat pane labels messages by `direction` and `sender_id`: inbound is the resident, outbound with a sender is a responder, outbound without one is the bot.
 
-The incidents page reads the list with `reportQueries.page()` or `reportQueries.list()`, the map and the home read all of it with `reportQueries.feed()`, and each report comes from `reportQueries.detail(id)`. Invalidating `reportQueries.all()` refreshes them all, including open reports.
+The incidents page reads the list with `reportQueries.page()` or `reportQueries.list()`, the map and the home minimap read open reports with `reportQueries.list({ status: 'open' })` (the map reads every report with `reportQueries.feed()` only when its filters need closed ones), and each report comes from `reportQueries.detail(id)`. Invalidating `reportQueries.all()` refreshes them all, including open reports.
 
 ## Contracts
 

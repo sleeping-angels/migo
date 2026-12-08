@@ -179,14 +179,16 @@ function AttentionList({ now }: { now: Date }) {
 }
 
 function LatestList({ now }: { now: Date }) {
-  // The feed is newest first, and sharing its cache keeps the incidents page instant.
-  const { data, isPending, isError, refetch } = useQuery(reportQueries.feed());
+  // The feed's first page, newest first; only its top few are shown.
+  const { data, isPending, isError, refetch } = useQuery(
+    reportQueries.page({ page: 1 }),
+  );
 
   if (isPending) return <RowsSkeleton />;
   if (isError) {
     return <LoadError what="reports" onRetry={() => void refetch()} />;
   }
-  if (!data.length) {
+  if (!data.items.length) {
     return (
       <Empty>
         <EmptyHeader>
@@ -203,7 +205,7 @@ function LatestList({ now }: { now: Date }) {
   }
   return (
     <ItemGroup className="gap-1">
-      {data.slice(0, LATEST_LIMIT).map((report) => (
+      {data.items.slice(0, LATEST_LIMIT).map((report) => (
         <ReportRow key={report.id} report={report} now={now} />
       ))}
     </ItemGroup>
