@@ -6,12 +6,14 @@ import type { DataTableFeatures } from '@/lib/data-table-features';
 import { DeleteIncidentTypeButton } from './delete-incident-type-button';
 import {
   ActiveSwitch,
+  DefaultSeveritySelect,
   RenameIncidentTypeButton,
 } from './incident-type-editors';
 
 export const COLUMN_LABELS: Record<string, string> = {
   name: 'Name',
   code: 'Code',
+  defaultSeverity: 'Default severity',
   isActive: 'Active',
 };
 
@@ -35,6 +37,12 @@ export const columns = columnHelper.columns([
         {row.original.code}
       </span>
     ),
+  }),
+  columnHelper.accessor('defaultSeverity', {
+    header: ({ column }) => (
+      <DataTableColumnHeader column={column} title="Default severity" />
+    ),
+    cell: ({ row }) => <DefaultSeveritySelect type={row.original} />,
   }),
   columnHelper.accessor('isActive', {
     header: ({ column }) => (

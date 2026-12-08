@@ -27,6 +27,7 @@ const columns = {
   code: incidentType.code,
   name: incidentType.name,
   isActive: incidentType.isActive,
+  defaultSeverity: incidentType.defaultSeverity,
   inUse,
 };
 

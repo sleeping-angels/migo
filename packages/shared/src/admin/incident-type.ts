@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { severityLevelSchema } from '../enums.js';
 
 /** An incident type as admins manage it, retired ones included. */
 export const incidentTypeSchema = z.object({
@@ -8,6 +9,11 @@ export const incidentTypeSchema = z.object({
   name: z.string(),
   /** False once retired: hidden from intake and report forms. */
   isActive: z.boolean(),
+  /**
+   * The least severity a resident report of this type gets, since residents
+   * aren't asked; null sets none.
+   */
+  defaultSeverity: severityLevelSchema.nullable(),
   /**
    * Whether a report or correction references it. Only retired types not in
    * use can be deleted.
@@ -36,9 +42,13 @@ export const incidentTypeCreateSchema = z.object({
 });
 export type IncidentTypeCreate = z.infer<typeof incidentTypeCreateSchema>;
 
-/** A rename, a retirement or a restore; the code never changes. */
+/** A rename, a retirement, a restore or a default severity; the code never changes. */
 export const incidentTypeUpdateSchema = z
-  .object({ name: nameSchema, isActive: z.boolean() })
+  .object({
+    name: nameSchema,
+    isActive: z.boolean(),
+    defaultSeverity: severityLevelSchema.nullable(),
+  })
   .partial()
   .refine((changes) => Object.keys(changes).length > 0, {
     message: 'Nothing to change',

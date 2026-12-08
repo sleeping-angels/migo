@@ -19,6 +19,7 @@ const fire: IncidentType = {
   code: 'fire',
   name: 'Fire',
   isActive: true,
+  defaultSeverity: 'critical',
   inUse: true,
 };
 
@@ -71,6 +72,7 @@ describe('/admin/incident-types', () => {
       code: 'storm_surge',
       name: 'Storm surge',
       isActive: true,
+      defaultSeverity: null,
       inUse: false,
     };
     repository.insertIncidentType.mockResolvedValue(surge);
@@ -115,6 +117,26 @@ describe('/admin/incident-types', () => {
     expect(repository.updateIncidentType).toHaveBeenCalledWith(id, {
       isActive: false,
     });
+  });
+
+  it("sets or clears a type's default severity", async () => {
+    repository.updateIncidentType.mockResolvedValue({
+      ...fire,
+      defaultSeverity: null,
+    });
+    const res = await http()
+      .patch(`/admin/incident-types/${id}`)
+      .set('Cookie', admin)
+      .send({ defaultSeverity: null });
+    expect(res.status).toBe(200);
+    expect(repository.updateIncidentType).toHaveBeenCalledWith(id, {
+      defaultSeverity: null,
+    });
+    const bad = await http()
+      .patch(`/admin/incident-types/${id}`)
+      .set('Cookie', admin)
+      .send({ defaultSeverity: 'extreme' });
+    expect(bad.status).toBe(400);
   });
 
   it('returns 404 for an unknown type', async () => {
