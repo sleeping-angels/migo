@@ -123,7 +123,8 @@
   --muted-foreground: #5a6378;
   --accent: #f2f4f9;
   --accent-foreground: #233052;
-  --destructive: #dc2626;
+  /* Red 700: 4.5:1 or more as text on its own 10% and 20% tints (WCAG 1.4.3). */
+  --destructive: #b91c1c;
   --destructive-foreground: #ffffff;
   /* Life-ring orange: an accent only, for the logo, focus rings, and a few call-to-action spots. */
   --highlight: #f4511e;
