@@ -1,2 +1,6 @@
 export { healthQueries } from './queries';
-export { HealthPage, HealthStatusCard } from './components/health-status';
+export {
+  HealthPage,
+  HealthStatusCard,
+  ServiceStatus,
+} from './components/health-status';

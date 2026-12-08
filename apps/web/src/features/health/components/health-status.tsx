@@ -18,7 +18,11 @@ const statusLabel: Record<HealthStatus, string> = {
   error: 'Down',
 };
 
-function ServiceStatus({ status }: { status: HealthStatus | 'unreachable' }) {
+export function ServiceStatus({
+  status,
+}: {
+  status: HealthStatus | 'unreachable';
+}) {
   return (
     <span className="inline-flex items-center gap-2 text-sm font-medium">
       <span
