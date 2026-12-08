@@ -23,6 +23,11 @@ knowledge-base editor is not.
 - `/faq`: knowledge-base answers grouped by language, in an accordion. Shows
   the same active entries chat answers from; an empty base says no answers are
   published yet.
+- `/about`: what MIGO is and who runs it, how reporting works from message
+  to status page, that it doesn't replace 911, radio or calling the office, a
+  short note on data with a link to `/privacy`, and links to report and to the
+  hotlines. Static text in `about-page.tsx`; linked from the home page and the
+  resident footer.
 - `/privacy`, `/terms`: privacy policy (the FR41 notice) and terms of use,
   linked from the resident footer. Static text in `privacy-page.tsx` and
   `terms-page.tsx`; bump the "Last updated" date when it changes. Drafted by

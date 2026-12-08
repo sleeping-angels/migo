@@ -4,6 +4,7 @@ import {
   Building2,
   ChevronRight,
   CircleHelp,
+  Info,
   Megaphone,
   MessageCircle,
   NotebookPen,
@@ -23,6 +24,7 @@ const pages: { to: LinkProps['to']; icon: LucideIcon; title: string }[] = [
   { to: '/info/hotlines', icon: PhoneCall, title: 'Emergency hotlines' },
   { to: '/info', icon: Building2, title: 'About MDRRMO Miagao' },
   { to: '/faq', icon: CircleHelp, title: 'FAQ' },
+  { to: '/about', icon: Info, title: 'About MIGO' },
 ];
 
 export function Home() {

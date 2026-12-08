@@ -36,6 +36,12 @@ export const PUBLIC_PAGES: PublicPage[] = [
       "Report an incident to MDRRMO Miagao through MIGO, MDRRMO Miagao's incident reporting service.",
   },
   {
+    path: '/about',
+    title: 'About MIGO · MDRRMO Miagao',
+    description:
+      'What MIGO is, how reporting an incident to MDRRMO Miagao works, and what happens to your data.',
+  },
+  {
     path: '/report',
     title: 'Report an incident · MIGO',
     description:
