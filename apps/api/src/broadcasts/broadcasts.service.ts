@@ -11,6 +11,7 @@ import {
   type BroadcastDetail,
   type BroadcastPage,
   type BroadcastPageQuery,
+  type BroadcastReach,
   type BroadcastSummary,
   type PublicAdvisory,
   type PublicAdvisoryPage,
@@ -26,6 +27,7 @@ import { IntakeService } from '../intake/intake.service.js';
 import {
   BroadcastsRepository,
   type BroadcastRecipient,
+  type BroadcastTarget,
 } from './broadcasts.repository.js';
 
 const MAX_CONCURRENT_DELIVERIES = 5;
@@ -37,6 +39,20 @@ type MessengerRecipient = BroadcastRecipient & {
   lastInboundAt: Date;
   respondBy: Date | null;
 };
+
+/**
+ * Whether a recipient can get a send at `at`: Messenger only allows one
+ * within 24 hours of the resident's last message to the Page.
+ */
+function recipientReach(
+  lastInboundAt: Date | null,
+  at: Date,
+): keyof BroadcastReach {
+  if (lastInboundAt === null) return 'unreachable';
+  return at.getTime() - lastInboundAt.getTime() >= MESSAGING_WINDOW_MS
+    ? 'outsideWindow'
+    : 'reachable';
+}
 
 function surveyReplyFromPayload(message: Message) {
   const raw = message.raw as {
@@ -220,6 +236,21 @@ export class BroadcastsService implements OnModuleInit {
     });
     if (result.created) await this.intake.notifyReportCreated(result.id);
     return { id: result.id };
+  }
+
+  /** Counts who a broadcast to `target` would reach now, without sending. */
+  async estimateReach(target: BroadcastTarget): Promise<BroadcastReach> {
+    const recipients = await this.repository.findTargetRecipients(target);
+    const now = new Date();
+    const reach: BroadcastReach = {
+      reachable: 0,
+      outsideWindow: 0,
+      unreachable: 0,
+    };
+    for (const { lastInboundAt } of recipients) {
+      reach[recipientReach(lastInboundAt, now)] += 1;
+    }
+    return reach;
   }
 
   async createAdvisory(
@@ -426,10 +457,7 @@ export class BroadcastsService implements OnModuleInit {
       return;
     }
 
-    if (
-      sentAt.getTime() - recipient.lastInboundAt.getTime() >=
-      MESSAGING_WINDOW_MS
-    ) {
+    if (recipientReach(recipient.lastInboundAt, sentAt) === 'outsideWindow') {
       await this.repository.updateDeliveryStatus(
         recipient.deliveryId,
         'outside_window',

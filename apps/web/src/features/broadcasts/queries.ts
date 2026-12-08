@@ -1,17 +1,20 @@
 import {
   broadcastDetailSchema,
   broadcastPageSchema,
+  broadcastReachSchema,
   broadcastSummarySchema,
   publicAdvisoryPageSchema,
   publicAdvisorySchema,
   createdReportSchema,
   type BroadcastDetail,
+  type BroadcastReachQuery,
   type AdvisoryCreate,
   type BroadcastSummary,
   type DashboardReportInput,
   type SurveyCreateInput,
 } from '@repo/shared';
 import {
+  keepPreviousData,
   queryOptions,
   useMutation,
   useQueryClient,
@@ -69,6 +72,18 @@ export const broadcastQueries = {
         }),
       refetchInterval: (query) =>
         getBroadcastDetailRefetchInterval(query.state.data),
+    }),
+
+  /** Who a broadcast to `target` would reach now; sends nothing. */
+  reach: (target: BroadcastReachQuery) =>
+    queryOptions({
+      queryKey: [...broadcastQueries.all(), 'reach', target],
+      queryFn: ({ signal }) =>
+        api.post('/broadcasts/reach', target, broadcastReachSchema, {
+          signal,
+        }),
+      // Keeps the last estimate shown while a changed target loads.
+      placeholderData: keepPreviousData,
     }),
 
   /** One page of published advisories for the public site. */

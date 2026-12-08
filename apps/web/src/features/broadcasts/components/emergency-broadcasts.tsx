@@ -4,6 +4,7 @@ import {
   hazardTypeSchema,
   type Barangay,
   type BarangayLandType,
+  type BroadcastReachQuery,
   type HazardType,
   type SurveyCreateInput,
 } from '@repo/shared';
@@ -254,6 +255,13 @@ function ComposeCard() {
                     : `${targetBarangays?.length ?? 0} of ${barangays.length} barangays targeted`}
               </p>
             )}
+            {!barangaysPending &&
+              !barangaysError &&
+              targetBarangays?.length !== 0 && (
+                <ReachEstimate
+                  target={{ targetBarangayIds, targetHazards, targetLandTypes }}
+                />
+              )}
           </Field>
           <FieldSet className="gap-2">
             <FieldLegend variant="label">Hazard classification</FieldLegend>
@@ -553,6 +561,33 @@ function ComposeCard() {
 }
 
 /** Sent broadcasts, searchable and paginated, scrolling under a fixed header. */
+function residents(count: number) {
+  return `${count} ${count === 1 ? 'resident' : 'residents'}`;
+}
+
+/** How many opted-in residents in the target a send now would reach. */
+function ReachEstimate({ target }: { target: BroadcastReachQuery }) {
+  const { data, isError } = useQuery(broadcastQueries.reach(target));
+  if (isError) {
+    return (
+      <p className="text-xs text-muted-foreground">
+        Couldn't estimate how many residents this reaches.
+      </p>
+    );
+  }
+  if (!data) return null;
+  return (
+    <p
+      aria-live="polite"
+      aria-atomic="true"
+      className="text-xs text-muted-foreground"
+    >
+      Reaches {residents(data.reachable)} now · {data.outsideWindow} outside the
+      24-hour Messenger window · {data.unreachable} never messaged the Page
+    </p>
+  );
+}
+
 function SentAdvisories() {
   const [filter, setFilter] = useState('');
   const [page, setPage] = useState(1);

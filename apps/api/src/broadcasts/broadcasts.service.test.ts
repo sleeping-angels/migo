@@ -849,3 +849,44 @@ describe('BroadcastsService.setAdvisoryPublished', () => {
     expect(repository.findBroadcastDetails).not.toHaveBeenCalled();
   });
 });
+
+describe('BroadcastsService.estimateReach', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('counts target residents by what sending now would do', async () => {
+    const now = new Date('2026-10-29T08:30:00.000Z');
+    vi.useFakeTimers({ now });
+    const hoursAgo = (hours: number) =>
+      new Date(now.getTime() - hours * 60 * 60_000);
+    const repository = {
+      findTargetRecipients: vi.fn().mockResolvedValue(
+        [hoursAgo(1), hoursAgo(23), hoursAgo(24), hoursAgo(72), null].map(
+          (lastInboundAt, index) => ({
+            residentId: `resident-${index}`,
+            channel: 'messenger',
+            lastInboundAt,
+          }),
+        ),
+      ),
+    };
+    const service = new BroadcastsService(
+      repository as unknown as BroadcastsRepository,
+      {} as ChannelsService,
+      intake,
+    );
+    const target = {
+      targetBarangayIds: input.targetBarangayIds,
+      targetHazards: input.targetHazards,
+      targetLandTypes: input.targetLandTypes,
+    };
+
+    await expect(service.estimateReach(target)).resolves.toEqual({
+      reachable: 2,
+      outsideWindow: 2,
+      unreachable: 1,
+    });
+    expect(repository.findTargetRecipients).toHaveBeenCalledWith(target);
+  });
+});

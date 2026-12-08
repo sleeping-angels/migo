@@ -92,6 +92,7 @@ describe('/broadcasts/advisories', () => {
     findBroadcastDetails: vi.fn(),
     setAdvisoryPublished: vi.fn(),
     escalateSurveyResponse: vi.fn(),
+    estimateReach: vi.fn(),
   };
 
   beforeAll(async () => {
@@ -119,6 +120,7 @@ describe('/broadcasts/advisories', () => {
     broadcasts.findBroadcastDetails.mockReset();
     broadcasts.setAdvisoryPublished.mockReset();
     broadcasts.escalateSurveyResponse.mockReset();
+    broadcasts.estimateReach.mockReset();
   });
 
   afterAll(async () => {
@@ -308,5 +310,32 @@ describe('/broadcasts/advisories', () => {
 
     expect(res.status).toBe(400);
     expect(broadcasts.createSurvey).not.toHaveBeenCalled();
+  });
+
+  it('estimates reach for a target without sending', async () => {
+    const reach = { reachable: 12, outsideWindow: 30, unreachable: 5 };
+    broadcasts.estimateReach.mockResolvedValue(reach);
+    const target = {
+      targetBarangayIds: ['2f8c7e21-5d4a-4b79-9f31-c0a6e2d71548'],
+      targetHazards: ['flood'],
+      targetLandTypes: [],
+    };
+
+    const res = await request(app.getHttpServer())
+      .post('/broadcasts/reach')
+      .send(target);
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual(reach);
+    expect(broadcasts.estimateReach).toHaveBeenCalledWith(target);
+  });
+
+  it('returns 400 for a filtered reach estimate without barangays', async () => {
+    const res = await request(app.getHttpServer())
+      .post('/broadcasts/reach')
+      .send({ targetHazards: ['flood'] });
+
+    expect(res.status).toBe(400);
+    expect(broadcasts.estimateReach).not.toHaveBeenCalled();
   });
 });

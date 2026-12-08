@@ -244,6 +244,49 @@ describe('EmergencyBroadcasts', () => {
     expect(screen.getByText('No barangays match these targets')).toBeDefined();
   });
 
+  it('estimates reach for the current target and updates it as the target changes', async () => {
+    const fetchMock = vi.fn(
+      (_input: RequestInfo | URL, request?: RequestInit) => {
+        const target = JSON.parse(String(request?.body)) as {
+          targetBarangayIds: string[];
+        };
+        const reach = target.targetBarangayIds.length
+          ? { reachable: 1, outsideWindow: 4, unreachable: 2 }
+          : { reachable: 12, outsideWindow: 30, unreachable: 5 };
+        return Promise.resolve(
+          new Response(JSON.stringify(reach), { status: 200 }),
+        );
+      },
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    renderWorkspace();
+
+    expect(
+      await screen.findByText(
+        'Reaches 12 residents now · 30 outside the 24-hour Messenger window · 5 never messaged the Page',
+      ),
+    ).toBeDefined();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Select Tacas' }));
+
+    expect(
+      await screen.findByText(
+        'Reaches 1 resident now · 4 outside the 24-hour Messenger window · 2 never messaged the Page',
+      ),
+    ).toBeDefined();
+    expect(fetchMock).toHaveBeenLastCalledWith(
+      expect.stringMatching(/\/broadcasts\/reach$/),
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({
+          targetBarangayIds: [barangays[0]!.id],
+          targetHazards: [],
+          targetLandTypes: [],
+        }),
+      }),
+    );
+  });
+
   it('sends an empty barangay target for the whole municipality', async () => {
     const sentAt = '2026-10-29T08:30:00.000Z';
     vi.stubGlobal(
@@ -291,7 +334,10 @@ describe('EmergencyBroadcasts', () => {
     await screen.findByText('Advisory saved. 1 sent.');
     const [, request] = vi
       .mocked(fetch)
-      .mock.calls.find(([, options]) => options?.method === 'POST')!;
+      .mock.calls.find(
+        ([url, options]) =>
+          options?.method === 'POST' && !String(url).endsWith('/reach'),
+      )!;
     expect(JSON.parse(String(request?.body))).toEqual({
       title: 'Municipality update',
       message: 'Stay informed.',
@@ -364,7 +410,10 @@ describe('EmergencyBroadcasts', () => {
     expect(await screen.findByText('Survey sent. 1 sent.')).toBeDefined();
     const [url, request] = vi
       .mocked(fetch)
-      .mock.calls.find(([, options]) => options?.method === 'POST')!;
+      .mock.calls.find(
+        ([url, options]) =>
+          options?.method === 'POST' && !String(url).endsWith('/reach'),
+      )!;
     expect(url).toContain('/broadcasts/surveys');
     expect(JSON.parse(String(request?.body))).toMatchObject({
       question: 'Are you safe?',
@@ -448,7 +497,10 @@ describe('EmergencyBroadcasts', () => {
     ).toBeDefined();
     const [url, request] = vi
       .mocked(fetch)
-      .mock.calls.find(([, options]) => options?.method === 'POST')!;
+      .mock.calls.find(
+        ([url, options]) =>
+          options?.method === 'POST' && !String(url).endsWith('/reach'),
+      )!;
     expect(url).toContain('/broadcasts/advisories');
     expect(JSON.parse(String(request?.body))).toEqual({
       title: 'Gale warning',

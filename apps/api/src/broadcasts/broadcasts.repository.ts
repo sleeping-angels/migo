@@ -60,6 +60,13 @@ export interface QueuedBroadcastDelivery extends BroadcastRecipient {
   sentAt: Date;
 }
 
+/** Who a broadcast targets; empty lists don't filter. */
+export interface BroadcastTarget {
+  targetBarangayIds: string[];
+  targetHazards: HazardType[];
+  targetLandTypes: BarangayLandType[];
+}
+
 interface CreateAdvisoryData {
   createdBy: string;
   title: string | null;
@@ -171,68 +178,7 @@ export class BroadcastsRepository {
         );
       }
 
-      const rows = await tx
-        .select({
-          residentId: resident.id,
-          lastInboundAt: residentChannel.lastInboundAt,
-        })
-        .from(resident)
-        .leftJoin(barangay, eq(resident.barangayId, barangay.id))
-        .leftJoin(
-          residentChannel,
-          and(
-            eq(residentChannel.residentId, resident.id),
-            eq(residentChannel.channel, 'messenger'),
-          ),
-        )
-        .where(
-          and(
-            eq(resident.broadcastsOptIn, true),
-            input.targetBarangayIds.length
-              ? inArray(resident.barangayId, input.targetBarangayIds)
-              : undefined,
-            input.targetHazards.length
-              ? sql`${barangay.hazards} && ARRAY[${sql.join(
-                  input.targetHazards.map(
-                    (hazard) => sql`${hazard}::hazard_type`,
-                  ),
-                  sql`, `,
-                )}]::hazard_type[]`
-              : undefined,
-            input.targetLandTypes.length
-              ? or(
-                  ...input.targetLandTypes.map((landType) =>
-                    landType === 'coastal'
-                      ? eq(barangay.isCoastal, true)
-                      : eq(barangay.isUpland, true),
-                  ),
-                )
-              : undefined,
-          ),
-        )
-        .orderBy(desc(residentChannel.lastInboundAt));
-
-      const recipientsByResident = new Map<
-        string,
-        Omit<BroadcastRecipient, 'deliveryId'>
-      >();
-      for (const row of rows) {
-        const current = recipientsByResident.get(row.residentId);
-        if (
-          !current ||
-          (row.lastInboundAt !== null &&
-            (current.lastInboundAt === null ||
-              row.lastInboundAt > current.lastInboundAt))
-        ) {
-          recipientsByResident.set(row.residentId, {
-            residentId: row.residentId,
-            channel: 'messenger',
-            lastInboundAt: row.lastInboundAt,
-          });
-        }
-      }
-
-      const targetRecipients = [...recipientsByResident.values()];
+      const targetRecipients = await this.findTargetRecipients(input, tx);
       const deliveries = targetRecipients.length
         ? await tx
             .insert(broadcastDelivery)
@@ -264,6 +210,79 @@ export class BroadcastsRepository {
         }),
       };
     });
+  }
+
+  /**
+   * The opted-in residents a broadcast to `target` reaches, one per resident
+   * with their latest Messenger inbound time. Sending and the reach estimate
+   * both use it, so they target the same residents.
+   */
+  async findTargetRecipients(
+    target: BroadcastTarget,
+    executor: Executor = this.db,
+  ): Promise<Omit<BroadcastRecipient, 'deliveryId'>[]> {
+    const rows = await executor
+      .select({
+        residentId: resident.id,
+        lastInboundAt: residentChannel.lastInboundAt,
+      })
+      .from(resident)
+      .leftJoin(barangay, eq(resident.barangayId, barangay.id))
+      .leftJoin(
+        residentChannel,
+        and(
+          eq(residentChannel.residentId, resident.id),
+          eq(residentChannel.channel, 'messenger'),
+        ),
+      )
+      .where(
+        and(
+          eq(resident.broadcastsOptIn, true),
+          target.targetBarangayIds.length
+            ? inArray(resident.barangayId, target.targetBarangayIds)
+            : undefined,
+          target.targetHazards.length
+            ? sql`${barangay.hazards} && ARRAY[${sql.join(
+                target.targetHazards.map(
+                  (hazard) => sql`${hazard}::hazard_type`,
+                ),
+                sql`, `,
+              )}]::hazard_type[]`
+            : undefined,
+          target.targetLandTypes.length
+            ? or(
+                ...target.targetLandTypes.map((landType) =>
+                  landType === 'coastal'
+                    ? eq(barangay.isCoastal, true)
+                    : eq(barangay.isUpland, true),
+                ),
+              )
+            : undefined,
+        ),
+      )
+      .orderBy(desc(residentChannel.lastInboundAt));
+
+    const recipientsByResident = new Map<
+      string,
+      Omit<BroadcastRecipient, 'deliveryId'>
+    >();
+    for (const row of rows) {
+      const current = recipientsByResident.get(row.residentId);
+      if (
+        !current ||
+        (row.lastInboundAt !== null &&
+          (current.lastInboundAt === null ||
+            row.lastInboundAt > current.lastInboundAt))
+      ) {
+        recipientsByResident.set(row.residentId, {
+          residentId: row.residentId,
+          channel: 'messenger',
+          lastInboundAt: row.lastInboundAt,
+        });
+      }
+    }
+
+    return [...recipientsByResident.values()];
   }
 
   /** Finds an unanswered or already answered sent-survey choice. */

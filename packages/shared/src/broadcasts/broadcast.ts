@@ -34,6 +34,23 @@ function refineBroadcastTarget(
   }
 }
 
+/** A broadcast target to estimate reach for, before sending. */
+export const broadcastReachQuerySchema = broadcastTargetInputSchema.superRefine(
+  refineBroadcastTarget,
+);
+export type BroadcastReachQuery = z.output<typeof broadcastReachQuerySchema>;
+
+/** Opted-in residents in a target, by what sending now would do for each. */
+export const broadcastReachSchema = z.object({
+  /** Messaged the Page within 24 hours, so they get a send. */
+  reachable: z.int().min(0),
+  /** Last messaged the Page over 24 hours ago; recorded `outside_window`. */
+  outsideWindow: z.int().min(0),
+  /** Never messaged the Page on Messenger; recorded `failed`. */
+  unreachable: z.int().min(0),
+});
+export type BroadcastReach = z.output<typeof broadcastReachSchema>;
+
 export const advisoryCreateSchema = z
   .object({
     title: z.string().trim().min(1).max(100),
