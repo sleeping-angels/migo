@@ -8,6 +8,7 @@ import { Wordmark } from '@/components/wordmark';
 import { toTelHref } from '@/lib/format';
 
 const footerLinks: { to: LinkProps['to']; label: string }[] = [
+  { to: '/about', label: 'About' },
   { to: '/privacy', label: 'Privacy' },
   { to: '/terms', label: 'Terms' },
   { to: '/dashboard', label: 'Responder dashboard' },

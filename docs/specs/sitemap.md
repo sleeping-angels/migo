@@ -9,6 +9,7 @@ flowchart LR
         H --> ADV["/advisories"] --> ADVI["/advisories/:id"]
         H --> ST["/status/:token"]
         H --> IN["/info"] --> HL["/info/hotlines"]
+        H --> ABT["/about"]
         H --> FAQ["/faq"]:::stretch
         H --> PV["/privacy"]
         H --> TR["/terms"]
@@ -46,6 +47,7 @@ Dashed routes are Stretch or roadmap.
 | Route             | Purpose                                                        |
 | ----------------- | -------------------------------------------------------------- |
 | `/`               | Homepage/entry point, links sites below                        |
+| `/about`          | What MIGO is, how reporting works, what it is not              |
 | `/report`         | Report an incident through a public form (web chat is Stretch) |
 | `/advisories`     | Published advisories, newest first, filterable by barangay     |
 | `/advisories/:id` | One published advisory, shareable with its own preview         |
