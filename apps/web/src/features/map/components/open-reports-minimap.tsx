@@ -1,7 +1,6 @@
 import { openReportStatusSchema, type ReportStatus } from '@repo/shared';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { LngLatBounds } from 'maplibre-gl';
 import { ArrowRight } from 'lucide-react';
 import { cn } from 'cn';
 import { useEffect } from 'react';
@@ -86,15 +85,16 @@ export function OpenReportsMinimap({ className }: { className?: string }) {
 
 /** Frames every pin once the map is ready, and again when the pins change. */
 function FitToPins({ points }: { points: { lng: number; lat: number }[] }) {
-  const { map, isLoaded } = useMap();
+  const { map, mapLib, isLoaded } = useMap();
   // A string key, so a refetch with the same pins doesn't move the map.
   const key = points.map((p) => `${p.lng},${p.lat}`).join(';');
   useEffect(() => {
-    if (!map || !isLoaded || !points.length) return;
-    const bounds = new LngLatBounds();
+    if (!map || !mapLib || !isLoaded || !points.length) return;
+    // From the loaded library, so this file doesn't pull MapLibre into its chunk.
+    const bounds = new mapLib.LngLatBounds();
     for (const point of points) bounds.extend([point.lng, point.lat]);
     map.fitBounds(bounds, { padding: 40, maxZoom: 14, duration: 0 });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` stands for `points`.
-  }, [map, isLoaded, key]);
+  }, [map, mapLib, isLoaded, key]);
   return null;
 }

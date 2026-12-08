@@ -1,6 +1,7 @@
 'use client';
 
 import type * as MapLibreGL from 'maplibre-gl';
+import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import type { PopupOptions, MarkerOptions } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import type * as GeoJSON from 'geojson';
@@ -29,11 +30,8 @@ let maplibrePromise: Promise<MapLibreModule> | null = null;
 function loadMapLibre() {
   maplibrePromise ??= import('maplibre-gl')
     .then((lib) => {
-      if (!lib.getWorkerUrl()) {
-        lib.setWorkerUrl(
-          `https://unpkg.com/maplibre-gl@${lib.getVersion()}/dist/maplibre-gl-worker.mjs`,
-        );
-      }
+      // Serve MapLibre's worker from our build, not unpkg, so maps work offline.
+      lib.setWorkerUrl(workerUrl);
       return lib;
     })
     .catch((error) => {
@@ -42,8 +40,6 @@ function loadMapLibre() {
     });
   return maplibrePromise;
 }
-
-if (typeof window !== 'undefined') loadMapLibre().catch(() => {});
 
 const defaultStyles = {
   dark: 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json',
