@@ -2,7 +2,7 @@ import { Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import {
   APP_NAME,
   confidenceOf,
-  officeInfo,
+  defaultOfficeInfo,
   type IntakeField,
   type MessageIntent,
   type ParsedReport,
@@ -94,7 +94,7 @@ export const CHECK_STATUS_CHOICE = 'Check status';
 /** The payload of Messenger's Get Started button, set by `messenger:profile`. */
 export const GET_STARTED_PAYLOAD = 'Get started';
 
-export const GREETING_REPLY = `Hi! This is ${APP_NAME}, ${officeInfo.name}'s incident line. Tell us what happened and where, or tap a button below.\n${EMERGENCY_LINE}`;
+export const GREETING_REPLY = `Hi! This is ${APP_NAME}, ${defaultOfficeInfo.name}'s incident line. Tell us what happened and where, or tap a button below.\n${EMERGENCY_LINE}`;
 
 /** The quick replies once a report is confirmed. */
 export const FINISH_CHOICES = [

@@ -1,4 +1,4 @@
-import { officeInfo } from '@repo/shared';
+import { defaultOfficeInfo } from '@repo/shared';
 import { Link } from '@tanstack/react-router';
 import { cn } from 'cn';
 import {
@@ -112,8 +112,8 @@ export function AboutPage() {
         <p>
           MIGO doesn't replace radio or calling the office. You can still reach
           MDRRMO at{' '}
-          <a href={toTelHref(officeInfo.phone)} className={link}>
-            {officeInfo.phone}
+          <a href={toTelHref(defaultOfficeInfo.phone)} className={link}>
+            {defaultOfficeInfo.phone}
           </a>
           .
         </p>
