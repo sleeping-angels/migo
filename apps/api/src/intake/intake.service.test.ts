@@ -388,6 +388,25 @@ describe('IntakeService.missingFields', () => {
 
     await expect(intake.missingFields(id)).resolves.toEqual(['contactNumber']);
   });
+
+  it('asks for the contact number before anyone hurt', async () => {
+    repository.findProgress.mockResolvedValue({
+      ...progress,
+      anyoneHurt: null,
+      isProxy: null,
+    });
+    residents.details.mockResolvedValue({
+      name: null,
+      contactNumber: null,
+      barangayId: null,
+    });
+
+    await expect(intake.missingFields(id)).resolves.toEqual([
+      'contactNumber',
+      'anyoneHurt',
+      'isProxy',
+    ]);
+  });
 });
 
 describe('IntakeService report writes', () => {
