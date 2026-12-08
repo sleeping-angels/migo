@@ -151,6 +151,11 @@ export default defineConfig(({ mode }) => {
     test: {
       environment: 'jsdom',
       setupFiles: ['src/testing/setup.ts'],
+      // Turbo runs this suite beside the API tests and builds; under that load a
+      // page can take past Vitest's default 5s to render.
+      testTimeout: 15_000,
+      // Half the cores each, so this suite and the API one together fit the machine.
+      maxWorkers: '50%',
     },
   };
 });
