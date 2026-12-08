@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
   NotFoundException,
   Param,
   Patch,
@@ -15,6 +16,8 @@ import {
   broadcastIdParamsSchema,
   broadcastPageQuerySchema,
   broadcastPageSchema,
+  broadcastReachQuerySchema,
+  broadcastReachSchema,
   broadcastResponseParamsSchema,
   broadcastSummarySchema,
   createdReportSchema,
@@ -46,6 +49,8 @@ class DashboardReportInputDto extends createZodDto(
   dashboardReportInputSchema,
 ) {}
 class BroadcastPageQueryDto extends createZodDto(broadcastPageQuerySchema) {}
+class BroadcastReachQueryDto extends createZodDto(broadcastReachQuerySchema) {}
+class BroadcastReachDto extends createZodDto(broadcastReachSchema) {}
 class CreatedReportDto extends createZodDto(createdReportSchema) {}
 
 @Roles(['responder', 'admin'])
@@ -69,6 +74,14 @@ export class BroadcastsController {
     @Session() session: UserSession,
   ) {
     return this.broadcasts.createSurvey(input, session.user.id);
+  }
+
+  /** Counts who a broadcast to this target would reach; sends nothing. */
+  @Post('reach')
+  @HttpCode(200)
+  @ZodResponse({ type: BroadcastReachDto })
+  estimateReach(@Body() target: BroadcastReachQueryDto) {
+    return this.broadcasts.estimateReach(target);
   }
 
   @Get(['advisories', 'advisories/recent'])
