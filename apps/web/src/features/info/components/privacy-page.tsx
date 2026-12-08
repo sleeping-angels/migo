@@ -87,11 +87,16 @@ export function PrivacyPage() {
           </li>
           <li>
             service providers that operate MIGO on our behalf: Meta Platforms
-            (Messenger), Google (Gemini, which processes report text to classify
-            reports), Cloudflare, Render and Neon (hosting), each bound to
-            process data only to provide its service.
+            (Messenger); Cloudflare (Workers AI, which reads report text first
+            to classify reports, and hosting); Google (Gemini, which classifies
+            report text when Workers AI can't); and Render and Neon (hosting).
           </li>
         </ul>
+        <p>
+          Meta Platforms, Cloudflare, Render and Neon process data only to
+          provide their services. Under the Gemini terms MIGO currently uses,
+          Google may also use the text it receives to improve its products.
+        </p>
         <p>
           Any person holding a report's tracking link or code may view its
           status, incident type, barangay and timestamps. No other personal data
