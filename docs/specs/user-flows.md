@@ -132,10 +132,11 @@ Only the missing ones are asked, in this order:
 flowchart TD
     Q1["1. What happened?<br/>buttons: incident types"] --> Q2
     Q2["2. Where? Share a pin,<br/>or type a place or barangay"] --> Q3
-    Q3{"3. Is anyone hurt?"} -->|Yes| Q3a["Sex, age and condition<br/>per person, no names"]
-    Q3 -->|"No, or don't know"| Q4
-    Q3a --> Q4["4. Contact number"]
+    Q3["3. Contact number"] --> Q4
+    Q4{"4. Is anyone hurt?"} -->|Yes| Q4a["Sex, age and condition<br/>per person, no names"]
 ```
+
+- The contact number comes before the people hurt, so a report the resident abandons midway can still be called back.
 
 - There's no description question: the first message is the description.
 - There's no severity question: someone in a panic can't be expected to rate it. MIGO sets it from the incident type, whether anyone is hurt and how, and what the AI reads in the messages; responders confirm or correct it.

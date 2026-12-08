@@ -15,13 +15,14 @@ import {
 export const intakeFieldSchema = z.enum([
   'incidentType',
   'barangay',
+  /** Before anyone hurt, so a report abandoned mid-way can still be called back. */
+  'contactNumber',
   'anyoneHurt',
   /**
    * Missing when someone is hurt and no victim is known yet. Chat then asks
    * about each person in turn (`VICTIM_STEPS` in the API).
    */
   'victims',
-  'contactNumber',
   /** Whether it's about the sender; last, since triage can act without it. */
   'isProxy',
 ]);

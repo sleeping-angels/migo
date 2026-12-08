@@ -76,9 +76,9 @@ flowchart TD
 | --------------- | -------------------------------------------------------------- | ---------------------------------------------------------- |
 | `incidentType`  | What happened?                                                 | Tap or type an active incident type's name or code         |
 | `barangay`      | Where is it?                                                   | A barangay name (`findByName`), else geocoded (below)      |
+| `contactNumber` | What number can responders call you on?                        | PH mobile (`contactNumberSchema`); saved on the resident   |
 | `anyoneHurt`    | Is anyone hurt?                                                | Yes, No or Don't know (`parseAnyoneHurt`)                  |
 | `victims`       | Per person, see below                                          | Tap or type each detail, or "Don't know"                   |
-| `contactNumber` | What number can responders call you on?                        | PH mobile (`contactNumberSchema`); saved on the resident   |
 | `isProxy`       | Did this happen to you, or are you reporting for someone else? | "It happened to me" or "For someone else" (`parseIsProxy`) |
 
 Severity is never asked: a resident in an emergency shouldn't have to judge it, and many are obvious from the type. It's derived instead ([Severity](#severity)).
