@@ -15,11 +15,25 @@ export const officeInfoSchema = z.object({
 });
 export type OfficeInfo = z.infer<typeof officeInfoSchema>;
 
+const field = (message: string, max = 300) =>
+  z.string().trim().min(1, message).max(max);
+
+/** What the office-info form asks for; every field is edited together. */
+export const officeInfoUpdateSchema = z.object({
+  name: field('Enter the office name', 120),
+  address: field('Enter the address'),
+  hours: field('Enter the office hours', 120),
+  phone: field('Enter the phone number', 40),
+  facebook: field('Enter the Facebook page', 200),
+  staff: field('Enter the staff roles', 500),
+});
+export type OfficeInfoUpdate = z.infer<typeof officeInfoUpdateSchema>;
+
 /**
- * Static until admins edit it (#70). Matches the office entry seeded into the
- * knowledge base, so `/info` (#55) and chat answers agree.
+ * The office details a migration seeds and the API falls back to when the row
+ * can't be read, so `/info` and chat answers survive a database outage.
  */
-export const officeInfo = {
+export const defaultOfficeInfo = {
   name: 'MDRRMO Miagao',
   address: 'Municipal Hall, Poblacion, Miagao, Iloilo',
   hours: 'Open 24/7 for emergencies',

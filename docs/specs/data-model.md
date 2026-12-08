@@ -24,6 +24,7 @@ erDiagram
     AGENCY["Agency"]
     AGENCY_REFERRAL["AgencyReferral"]
     KNOWLEDGE_ENTRY["KnowledgeEntry"]
+    OFFICE_INFO["OfficeInfo"]
 
     USER ||--o{ INVITE : "sends"
     USER |o--o| INVITE : "accepts"
@@ -60,6 +61,7 @@ erDiagram
     USER ||--o{ AGENCY_REFERRAL : "makes"
 
     USER ||--o{ KNOWLEDGE_ENTRY : "maintains"
+    USER |o--o{ OFFICE_INFO : "updates"
 ```
 
 | Entity            | Is                                                                   |
@@ -82,6 +84,7 @@ erDiagram
 | Agency            | A partner agency for referrals and hotlines                          |
 | AgencyReferral    | A report handed to an agency                                         |
 | KnowledgeEntry    | MDRRMO's maintained content for chatbot answers                      |
+| OfficeInfo        | MDRRMO's office details for `/info` and chat answers, one row        |
 
 The schema includes the Stretch entities (surveys, referrals, invites, knowledge base, duplicates, responder-created reports) so later features need few migrations.
 
@@ -142,7 +145,8 @@ An email can have one pending invite at a time, and an expired invite still coun
 | **Delivery counts come from deliveries.** One Messenger row per opted-in resident in the target; residents without a usable Messenger identity or inbound timestamp are recorded as failed.                                                                                                                                        | Responders can see the outcome for every opted-in resident in the target, including those MIGO cannot currently reach.                                                          |
 | **Only published advisories are public.** `is_published` defaults true; the public site lists sent advisories where it is true, and unpublishing changes only that flag.                                                                                                                                                           | Residents without Messenger still need warnings, and a mistaken advisory can be withdrawn without deleting the record.                                                          |
 | **Tracking tokens are random 128-bit strings.**                                                                                                                                                                                                                                                                                    | They're the only key to the public status page, so they must not be guessable.                                                                                                  |
-| **Reference data is managed in the dashboard.** Incident types, agencies, barangay flags and knowledge entries are seeded by migration and edited by admins.                                                                                                                                                                       | They change without a code change (FR45–FR47).                                                                                                                                  |
+| **Reference data is managed in the dashboard.** Incident types, agencies, barangay flags and office info are seeded by migration; admins edit them and add knowledge entries without a code change.                                                                                                                                | They change without a code change (FR45–FR47).                                                                                                                                  |
+| **Office info is one row.** It has a fixed ID seeded by migration, and an admin save upserts that row; `updated_by` stays null until the first edit.                                                                                                                                                                               | `/info` and chat answers always read the same details, and the page works before an admin ever edits.                                                                           |
 | **Responders are Better Auth users.** No separate responder table; responder foreign keys are `text`.                                                                                                                                                                                                                              | One account table for auth and roles.                                                                                                                                           |
 | **Locations are PostGIS geometry in SRID 4326.** Points for reports and residents, multipolygons for barangays, with a centroid fallback.                                                                                                                                                                                          | Pins, containment checks and map queries.                                                                                                                                       |
 | **Enums are defined once** in `@repo/shared` and only gain values.                                                                                                                                                                                                                                                                 | Validation and the database agree, and older releases keep working.                                                                                                             |

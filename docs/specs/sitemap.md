@@ -29,6 +29,8 @@ flowchart LR
             AD --> AT["/admin/incident-types"]
             AD --> AA["/admin/agencies"]
             AD --> AB["/admin/barangays"]
+            AD --> AK["/admin/knowledge"]
+            AD --> AO["/admin/office"]
         end
         D --> AD
     end
@@ -81,5 +83,7 @@ Every route but `/login` and `/invite/:token` sits under `/dashboard`.
 | `/admin/incident-types` | Add, rename and retire incident types                                                                  | admin only       |
 | `/admin/agencies`       | Partner agencies and their hotline numbers                                                             | admin only       |
 | `/admin/barangays`      | Barangay coastal and upland flags and hazards, used for advisory targeting                             | admin only       |
+| `/admin/knowledge`      | Add, edit and retire knowledge-base answers for `/faq` and chat                                        | admin only       |
+| `/admin/office`         | Edit the office details `/info` and chat answers show                                                  | admin only       |
 | `/help`                 | In-app help and documentation (Stretch)                                                                | all roles        |
 | `/settings`             | Your own account: name, password, theme and sounds                                                     | all roles        |

@@ -1,4 +1,4 @@
-import { officeInfo } from '@repo/shared';
+import { defaultOfficeInfo } from '@repo/shared';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { InfoRepository } from './info.repository.js';
 import { InfoService } from './info.service.js';
@@ -7,17 +7,22 @@ vi.mock('../config/env.js', () => ({
   env: { WEB_URL: 'http://localhost:5173' },
 }));
 
+const office = {
+  ...defaultOfficeInfo,
+  address: 'Municipal Hall, Poblacion, Miagao, Iloilo',
+};
+
 const officeEntry = {
   id: '00000000-0000-4000-8000-000000000001',
   title: 'Where is the office and when is it open?',
-  body: 'The office is at the Municipal Hall and open every day.',
+  body: 'Old seeded office text.',
   language: 'eng' as const,
 };
 
 const staffEntry = {
   id: '00000000-0000-4000-8000-000000000002',
   title: 'Who are the staff at MDRRMO?',
-  body: `${officeInfo.name}'s staff, by role — ${officeInfo.staff}. Office phone: ${officeInfo.phone}.`,
+  body: 'Old seeded staff text.',
   language: 'eng' as const,
 };
 
@@ -32,14 +37,6 @@ const entries = [officeEntry, staffEntry, goBagEntry];
 
 /** Mirrors the seeded entries, so fallback tests cover the real titles. */
 const seededEntries = [
-  {
-    title: 'Where is the office and when is it open?',
-    body: `${officeInfo.name} is at ${officeInfo.address}. ${officeInfo.hours}`,
-  },
-  {
-    title: 'Who are the staff at MDRRMO?',
-    body: `${officeInfo.name}'s staff, by role — ${officeInfo.staff}. Office phone: ${officeInfo.phone}.`,
-  },
   {
     title: 'Ano ang dapat sulod sang go-bag?',
     body: 'Tubig para sa 3 ka adlaw, pagkaon nga indi madali madulot, flashlight, radyo, bulong, kopya sang ID kag mga dokumento, kag ekstra nga bayo.',
@@ -58,6 +55,7 @@ describe('InfoService.answer', () => {
   const repository = {
     findHotlines: vi.fn(),
     findActiveKnowledgeEntries: vi.fn(),
+    findOfficeInfo: vi.fn(),
   };
   const info = new InfoService(repository as unknown as InfoRepository);
 
@@ -65,6 +63,7 @@ describe('InfoService.answer', () => {
     vi.resetAllMocks();
     repository.findHotlines.mockResolvedValue([]);
     repository.findActiveKnowledgeEntries.mockResolvedValue([]);
+    repository.findOfficeInfo.mockResolvedValue(office);
   });
 
   it('answers a contact question with 911 and the public hotlines', async () => {
@@ -76,6 +75,7 @@ describe('InfoService.answer', () => {
 
     expect(answer).toContain('911');
     expect(answer).toContain('BFP: (033) 000-0101');
+    expect(answer).toContain(office.address);
   });
 
   it('still gives 911 when the hotline list fails', async () => {
@@ -105,14 +105,14 @@ describe('InfoService.answer', () => {
   it('matches an -es plural', async () => {
     const answer = await info.answer('What are your addresses?');
 
-    expect(answer).toContain(officeInfo.address);
+    expect(answer).toContain(office.address);
   });
 
   it('answers where the office is and when it is open', async () => {
     const answer = await info.answer('Saan ang opisina ninyo?');
 
-    expect(answer).toContain(officeInfo.address);
-    expect(answer).toContain(officeInfo.hours);
+    expect(answer).toContain(office.address);
+    expect(answer).toContain(office.hours);
   });
 
   it('answers from a matching knowledge-base entry', async () => {
@@ -124,28 +124,50 @@ describe('InfoService.answer', () => {
     expect(answer).toContain('flashlight');
   });
 
-  it('answers office questions from the entry, not the code', async () => {
+  it('answers office questions from office info, not a stale entry', async () => {
     repository.findActiveKnowledgeEntries.mockResolvedValue(entries);
 
     const answer = await info.answer('Where is the office?');
 
-    expect(answer).toBe(officeEntry.body);
+    expect(answer).toContain(office.address);
+    expect(answer).not.toBe(officeEntry.body);
   });
 
-  it('answers a staff question from the staff entry', async () => {
+  it('answers a staff question from office info, not a stale entry', async () => {
     repository.findActiveKnowledgeEntries.mockResolvedValue(entries);
 
     const answer = await info.answer('Who are the staff?');
 
-    expect(answer).toBe(staffEntry.body);
+    expect(answer).toContain(office.staff);
+    expect(answer).not.toBe(staffEntry.body);
   });
 
-  it('matches a Hiligaynon question through its synonyms', async () => {
+  it('matches a Hiligaynon staff question through its synonyms', async () => {
     repository.findActiveKnowledgeEntries.mockResolvedValue(entries);
 
     const answer = await info.answer('Sin-o ang mga kawani sa MDRRMO?');
 
-    expect(answer).toBe(staffEntry.body);
+    expect(answer).toContain(office.staff);
+  });
+
+  it('uses edited office details at once', async () => {
+    repository.findOfficeInfo.mockResolvedValue({
+      ...office,
+      address: 'New Municipal Hall, Miagao',
+    });
+
+    const answer = await info.answer('Where is the office?');
+
+    expect(answer).toContain('New Municipal Hall, Miagao');
+    expect(answer).not.toContain(office.address);
+  });
+
+  it('keeps answering with the defaults when office info cannot be read', async () => {
+    repository.findOfficeInfo.mockRejectedValue(new Error('db down'));
+
+    const answer = await info.answer('Where is the office?');
+
+    expect(answer).toContain(defaultOfficeInfo.address);
   });
 
   it('prefers the entry whose title names the topic', async () => {
@@ -190,8 +212,8 @@ describe('InfoService.answer', () => {
   it('answers whether the office is open from second-person wording', async () => {
     const answer = await info.answer('Are you open today?');
 
-    expect(answer).toContain(officeInfo.address);
-    expect(answer).toContain(officeInfo.hours);
+    expect(answer).toContain(office.address);
+    expect(answer).toContain(office.hours);
   });
 
   it('falls back when the knowledge base fails', async () => {
@@ -210,5 +232,76 @@ describe('InfoService.answer', () => {
 
     expect(answer).toContain('911');
     expect(answer).toContain('http://localhost:5173/faq');
+  });
+});
+
+describe('InfoService content', () => {
+  const repository = {
+    findHotlines: vi.fn(),
+    findActiveKnowledgeEntries: vi.fn(),
+    findOfficeInfo: vi.fn(),
+    findKnowledgeEntries: vi.fn(),
+    insertKnowledgeEntry: vi.fn(),
+    updateKnowledgeEntry: vi.fn(),
+    saveOfficeInfo: vi.fn(),
+  };
+  const info = new InfoService(repository as unknown as InfoRepository);
+  const entry = {
+    id: '00000000-0000-4000-8000-000000000003',
+    title: 'Go-bag',
+    body: 'Water and food.',
+    language: 'eng' as const,
+    isActive: true,
+    updatedAt: new Date('2026-12-01T00:00:00Z'),
+  };
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    repository.findOfficeInfo.mockResolvedValue(office);
+  });
+
+  it('records the admin who added an entry', async () => {
+    repository.insertKnowledgeEntry.mockResolvedValue(entry);
+
+    const input = {
+      title: 'Go-bag',
+      body: 'Water and food.',
+      language: 'eng' as const,
+    };
+    await expect(info.createKnowledge(input, 'admin-1')).resolves.toEqual(
+      entry,
+    );
+    expect(repository.insertKnowledgeEntry).toHaveBeenCalledWith({
+      ...input,
+      updatedBy: 'admin-1',
+    });
+  });
+
+  it('records the admin who edited an entry', async () => {
+    repository.updateKnowledgeEntry.mockResolvedValue(entry);
+
+    await info.updateKnowledge(entry.id, { isActive: false }, 'admin-1');
+
+    expect(repository.updateKnowledgeEntry).toHaveBeenCalledWith(
+      entry.id,
+      { isActive: false },
+      'admin-1',
+    );
+  });
+
+  it('returns 404 for an unknown entry', async () => {
+    repository.updateKnowledgeEntry.mockResolvedValue(null);
+
+    await expect(
+      info.updateKnowledge(entry.id, { isActive: false }, 'admin-1'),
+    ).rejects.toThrow('Knowledge entry not found');
+  });
+
+  it('saves office info and records its editor', async () => {
+    const values = { ...office, address: 'New address' };
+    repository.saveOfficeInfo.mockResolvedValue(values);
+
+    await expect(info.saveOffice(values, 'admin-1')).resolves.toEqual(values);
+    expect(repository.saveOfficeInfo).toHaveBeenCalledWith(values, 'admin-1');
   });
 });

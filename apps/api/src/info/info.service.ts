@@ -1,5 +1,14 @@
-import { Injectable, Logger } from '@nestjs/common';
-import { type FaqEntry, type Hotline, officeInfo } from '@repo/shared';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import {
+  defaultOfficeInfo,
+  type FaqEntry,
+  type Hotline,
+  type KnowledgeEntry,
+  type KnowledgeEntryCreate,
+  type KnowledgeEntryUpdate,
+  type OfficeInfo,
+  type OfficeInfoUpdate,
+} from '@repo/shared';
 import { env } from '../config/env.js';
 import { InfoRepository } from './info.repository.js';
 
@@ -29,8 +38,9 @@ const CONTACT_WORDS = [
 
 /**
  * Words that name the office or its address and hours. Only these answer with
- * `officeInfo` on their own: "where" and "open" also describe bridges, roads
- * and evacuation centers, so they need office context to mean the office.
+ * the office info on their own: "where" and "open" also describe bridges,
+ * roads and evacuation centers, so they need office context to mean the
+ * office.
  */
 const OFFICE_WORDS = [
   'office',
@@ -40,6 +50,17 @@ const OFFICE_WORDS = [
   'located',
   'hour',
   'oras',
+];
+
+/** Words that ask who works at the office. */
+const STAFF_WORDS = [
+  'staff',
+  'kawani',
+  'tauhan',
+  'empleyado',
+  'employee',
+  'role',
+  'tungkulin',
 ];
 
 /** Words that can ask when the office is open, or whether a bridge is. */
@@ -333,29 +354,82 @@ export class InfoService {
   }
 
   /**
+   * The office details `/info` shows, falling back to the seeded defaults when
+   * the row can't be read so the page and chat still answer.
+   */
+  async office(): Promise<OfficeInfo> {
+    try {
+      return (await this.repository.findOfficeInfo()) ?? defaultOfficeInfo;
+    } catch (error) {
+      this.logger.warn(`Reading office info failed: ${String(error)}`);
+      return defaultOfficeInfo;
+    }
+  }
+
+  /** Every entry, retired ones included, by title. */
+  knowledge(): Promise<KnowledgeEntry[]> {
+    return this.repository.findKnowledgeEntries();
+  }
+
+  /** Adds an active entry and records the admin who wrote it. */
+  createKnowledge(
+    input: KnowledgeEntryCreate,
+    editorId: string,
+  ): Promise<KnowledgeEntry> {
+    return this.repository.insertKnowledgeEntry({
+      ...input,
+      updatedBy: editorId,
+    });
+  }
+
+  /** Edits, retires or restores one entry. */
+  async updateKnowledge(
+    id: string,
+    changes: KnowledgeEntryUpdate,
+    editorId: string,
+  ): Promise<KnowledgeEntry> {
+    const row = await this.repository.updateKnowledgeEntry(
+      id,
+      changes,
+      editorId,
+    );
+    if (!row) throw new NotFoundException('Knowledge entry not found');
+    return row;
+  }
+
+  /** Saves every office field and records the admin who made the change. */
+  saveOffice(input: OfficeInfoUpdate, editorId: string): Promise<OfficeInfo> {
+    return this.repository.saveOfficeInfo(input, editorId);
+  }
+
+  /**
    * Answers a resident's question about MDRRMO from what MDRRMO maintains:
-   * the public hotlines and the knowledge base. When nothing matches, or the
-   * entries can't be read, it points to the hotline and `/faq` instead of
-   * guessing (FR17).
+   * its office details, the public hotlines and the knowledge base. When
+   * nothing matches, or the entries can't be read, it points to the hotline
+   * and `/faq` instead of guessing (FR17).
    */
   async answer(question: string): Promise<string> {
     const text = question.toLowerCase();
     const emergency = NATIONAL_HOTLINE.contactNumber;
+    const office = await this.office();
     if (mentions(text, CONTACT_WORDS)) {
       return [
         `For emergencies, call ${emergency}.`,
         ...(await this.hotlineLines()),
-        `For office matters, ${officeInfo.name} is at ${officeInfo.address}.`,
+        `For office matters, ${office.name} is at ${office.address}.`,
       ].join('\n');
     }
-    const grounded = await this.answerFromKnowledge(text);
-    if (grounded) return grounded;
+    if (mentions(text, STAFF_WORDS)) {
+      return `${office.name}'s staff, by role — ${office.staff}. Office phone: ${office.phone}.`;
+    }
     const asksAboutOffice =
       mentions(text, OFFICE_WORDS) ||
       (mentions(text, OPENING_WORDS) && mentions(text, SECOND_PERSON_WORDS));
     if (asksAboutOffice) {
-      return `${officeInfo.name} is at ${officeInfo.address}. ${officeInfo.hours} For emergencies, call ${emergency}.`;
+      return `${office.name} is at ${office.address}. ${office.hours} For emergencies, call ${emergency}.`;
     }
+    const grounded = await this.answerFromKnowledge(text);
+    if (grounded) return grounded;
     return `I don't have an answer for that yet. For emergencies, call ${emergency}, or check ${new URL('/faq', env.WEB_URL).toString()}.`;
   }
 

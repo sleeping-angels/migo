@@ -1,14 +1,20 @@
-import { officeInfo } from '@repo/shared';
+import { defaultOfficeInfo } from '@repo/shared';
+import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { cn } from 'cn';
 import { buttonVariants } from '@/components/ui/button';
 import { toTelHref } from '@/lib/format';
+import { infoQueries } from '../queries';
 
 /** Office contact details, location and staff roles (FR18). */
 export function OfficeInfoPage() {
+  const { data } = useQuery(infoQueries.office());
+  // The static defaults keep the emergency page readable when the API is down.
+  const info = data ?? defaultOfficeInfo;
+
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-2xl font-semibold">{officeInfo.name}</h1>
+      <h1 className="text-2xl font-semibold">{info.name}</h1>
 
       <section
         aria-labelledby="office-details"
@@ -20,26 +26,26 @@ export function OfficeInfoPage() {
         <dl className="flex flex-col gap-3">
           <div>
             <dt className="text-sm text-muted-foreground">Address</dt>
-            <dd>{officeInfo.address}</dd>
+            <dd>{info.address}</dd>
           </div>
           <div>
             <dt className="text-sm text-muted-foreground">Hours</dt>
-            <dd>{officeInfo.hours}</dd>
+            <dd>{info.hours}</dd>
           </div>
           <div>
             <dt className="text-sm text-muted-foreground">Phone</dt>
             <dd>
               <a
-                href={toTelHref(officeInfo.phone)}
+                href={toTelHref(info.phone)}
                 className="underline-offset-4 hover:underline"
               >
-                {officeInfo.phone}
+                {info.phone}
               </a>
             </dd>
           </div>
           <div>
             <dt className="text-sm text-muted-foreground">Facebook</dt>
-            <dd>{officeInfo.facebook}</dd>
+            <dd>{info.facebook}</dd>
           </div>
         </dl>
       </section>
@@ -56,7 +62,7 @@ export function OfficeInfoPage() {
         <h2 id="office-staff" className="text-lg font-semibold">
           Staff
         </h2>
-        <p className="text-muted-foreground">{officeInfo.staff}</p>
+        <p className="text-muted-foreground">{info.staff}</p>
       </section>
 
       <Link

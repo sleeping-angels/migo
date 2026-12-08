@@ -1,8 +1,9 @@
 # Info
 
 Public office info, hotlines and the knowledge base (EP4). The office info
-page, hotlines, knowledge-base chat answers and FAQ are built; the
-knowledge-base editor is not.
+page, hotlines, knowledge-base chat answers, FAQ and the admin content editors
+are built. Admins change the office details and knowledge-base entries from the
+dashboard without a deploy.
 
 - API: `apps/api/src/info/`
 - Web: `apps/web/src/features/info/`
@@ -13,10 +14,10 @@ knowledge-base editor is not.
   through `/report`, a tracking-code box for `/status/:token`, and links to the
   pages below.
 - `/info`: the office's address, hours, phone and Facebook page, a location
-  map placeholder, the staff roles, and a link to the hotlines page. Static
-  content from `officeInfo` in `packages/shared/src/info/office.ts` until admins
-  edit it (#70); staff are listed by role, with no names or public directory
-  yet.
+  map placeholder, the staff roles, and a link to the hotlines page. Reads
+  `GET /info/office`; while it loads or when the API fails, the page shows the
+  seeded defaults from `packages/shared/src/info/office.ts`. Staff are listed by
+  role, with no names or public directory yet.
 - `/info/hotlines`: emergency numbers, each a tap-to-call link: 911, then the
   public agencies from `GET /info/hotlines`. 911 stays on the page even when
   the agency list fails to load.
@@ -33,7 +34,15 @@ knowledge-base editor is not.
   `terms-page.tsx`; bump the "Last updated" date when it changes. Drafted by
   the team; MDRRMO must review it before go-live.
 
-Info also owns the knowledge-base edit pages when they are built.
+Info owns the content editors. They sit under the admin-only dashboard routes:
+
+- `/dashboard/admin/knowledge`: every knowledge-base entry, retired ones
+  included. Admins add an answer, edit its title, answer and language, and
+  retire or restore it from the table. Retiring hides it from `/faq` and chat
+  at once.
+- `/dashboard/admin/office`: the office's name, address, hours, phone,
+  Facebook page and staff roles. Saving replaces every field; `/info` and chat
+  answers use the new text immediately.
 
 ## Chat answers
 
@@ -48,6 +57,12 @@ knowledge:
 
 - contact and hotline questions: 911 plus the public agencies from
   `GET /info/hotlines` (911 stays even when the query fails);
+- staff questions, or location and hours questions: the office details from
+  the `office_info` row, so an admin's edit shows in chat at once. A question
+  reaches these answers when it names the office, its address, hours or staff,
+  or asks "you" whether you are open; "where" and "open" alone don't, because
+  they also describe bridges and evacuation centers. When the row can't be
+  read, the seeded defaults in `packages/shared/src/info/office.ts` answer;
 - everything else: the best active entry from the knowledge base. The entry is
   picked by the words the question and the entry share, weighting the title
   over the body. A title word the question itself uses is enough; otherwise
@@ -56,22 +71,27 @@ knowledge:
   entry shares (MIGO, MDRRMO, Miagao) don't count, so only topic words match.
   Synonyms are true equivalents only (English, Tagalog and Hiligaynon, so
   "oras" meets "hours" and "kawani" meets "staff"); the entry's `body` is the
-  answer, unchanged. Entries come from the development seed until admins edit
-  them (#70);
-- location and hours with no matching entry: `officeInfo` in
-  `packages/shared/src/info/office.ts`, the same text the seed uses, so a
-  database with no entries still answers. A question reaches this fallback only
-  when it names the office, its address or hours, or asks "you" whether you are
-  open; "where" and "open" alone don't, because they also describe bridges and
-  evacuation centers;
+  answer, unchanged. Admins maintain entries on `/dashboard/admin/knowledge`;
 - anything else, or an unreadable knowledge base: 911 and a link to `/faq`,
   instead of guessing (FR17).
 
-Staff questions are answered from the seeded "Who are the staff at MDRRMO?" entry.
 `/faq` lists every active entry; #58 links the info pages from chat.
 
 ## API
 
-`GET /info/faq` (public, no session) lists every active knowledge-base entry as `{ id, title, body, language }`, by title, for `/faq`.
+`GET /info/office` (public, no session) returns the office details as
+`{ name, address, hours, phone, facebook, staff }`. `PUT /info/office` (admin)
+replaces every field and records the admin as `updated_by`.
 
-`GET /info/hotlines` (public, no session) lists agencies that are public, active and have a contact number, by name, as `{ name, contactNumber }`. Admins manage them on `/dashboard/admin/agencies` (see [admin.md](admin.md)). The seeded numbers are placeholders until MDRRMO supplies the real ones.
+`GET /info/faq` (public, no session) lists every active knowledge-base entry as
+`{ id, title, body, language }`, by title, for `/faq`.
+
+`GET /info/knowledge` (admin) lists every entry, retired ones included, with
+`isActive` and `updatedAt`. `POST /info/knowledge` adds an active entry;
+`PATCH /info/knowledge/:id` edits, retires or restores one. Entries are never
+deleted; retiring sets `is_active` to false.
+
+`GET /info/hotlines` (public, no session) lists agencies that are public, active
+and have a contact number, by name, as `{ name, contactNumber }`. Admins manage
+them on `/dashboard/admin/agencies` (see [admin.md](admin.md)). The seeded
+numbers are placeholders until MDRRMO supplies the real ones.

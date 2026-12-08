@@ -60,7 +60,7 @@ Generated into `schema/auth.ts` by `pnpm --filter api auth:generate` and migrate
 
 ## Seed data
 
-Migrations seed reference data every environment needs: incident types, the 119 barangays and partner agencies. `pnpm db:seed` adds a development dataset on top, so everyone builds against the same realistic Miagao data:
+Migrations seed reference data every environment needs: incident types, the 119 barangays, partner agencies and the one office-info row. `pnpm db:seed` adds a development dataset on top, so everyone builds against the same realistic Miagao data:
 
 | Data                  | What's there                                                                                                                                                                                          |
 | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
