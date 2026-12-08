@@ -6,7 +6,7 @@ import {
   type OnModuleInit,
 } from '@nestjs/common';
 import type { SourceChannel } from '@repo/shared';
-import type { Message, Thread } from 'chat';
+import { type ActionEvent, Message, type Thread } from 'chat';
 import { BOT, type Bot } from './bot.js';
 import {
   ChannelsRepository,
@@ -83,6 +83,7 @@ export class ChannelsService implements OnModuleInit, OnModuleDestroy {
     private readonly repository: ChannelsRepository,
   ) {
     bot.onDirectMessage((thread, message) => this.receive(thread, message));
+    bot.onAction((event) => this.receiveAction(event));
   }
 
   async onModuleInit() {
@@ -98,8 +99,8 @@ export class ChannelsService implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
-   * Runs for each new resident message, after it is saved and the webhook is
-   * answered. A resident's messages reach handlers one at a time, in order.
+   * Runs for each new resident message, including postbacks, after it is
+   * saved and the webhook is answered. A resident's messages reach handlers one at a time, in order.
    */
   onMessage(handler: Handler, priority = 0) {
     this.handlers.push({ priority, handle: handler });
@@ -196,6 +197,32 @@ export class ChannelsService implements OnModuleInit, OnModuleDestroy {
     void run.then(() => {
       if (this.queues.get(key) === run) this.queues.delete(key);
     });
+  }
+
+  /**
+   * A postback, such as a persistent menu or Get Started tap, handled as a
+   * message whose text is its payload, so a tap works like typing it.
+   */
+  private async receiveAction(event: ActionEvent) {
+    if (!event.thread) return;
+    // Without a mid the adapter falls back to `postback:<timestamp>`, which
+    // two residents could share; the sender keeps it unique per channel.
+    const id = event.messageId.startsWith('postback:')
+      ? `${event.messageId}:${event.user.userId}`
+      : event.messageId;
+    await this.receive(
+      event.thread as Thread,
+      new Message({
+        id,
+        threadId: event.threadId,
+        text: event.actionId,
+        formatted: { type: 'root', children: [] },
+        raw: event.raw,
+        author: event.user,
+        metadata: { dateSent: new Date(), edited: false },
+        attachments: [],
+      }),
+    );
   }
 
   private async dispatch(
