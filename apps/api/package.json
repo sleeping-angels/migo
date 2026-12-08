@@ -16,6 +16,7 @@
     "db:seed": "nest build && node --env-file-if-exists=.env dist/database/seed/index.js",
     "db:reset": "nest build && node --env-file-if-exists=.env dist/database/reset.js && drizzle-kit migrate && node --env-file-if-exists=.env dist/database/seed/index.js",
     "db:seed-user": "nest build && node --env-file-if-exists=.env dist/database/seed-user.js",
+    "messenger:profile": "nest build && node --env-file-if-exists=.env dist/scripts/messenger-profile.js",
     "auth:generate": "auth generate --config src/auth/auth.ts --output src/database/schema/auth.ts --yes"
   },
   "dependencies": {

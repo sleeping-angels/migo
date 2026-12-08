@@ -24,7 +24,7 @@ export const MAX_QUICK_REPLIES = 13;
 const MAX_QUICK_REPLY_TITLE = 20;
 
 /** Matches the Graph API version Chat SDK's Messenger adapter uses. */
-const GRAPH_API = 'https://graph.facebook.com/v21.0';
+export const GRAPH_API = 'https://graph.facebook.com/v21.0';
 
 /**
  * Sends text with tappable quick replies, which Chat SDK's adapter doesn't

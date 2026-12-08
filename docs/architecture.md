@@ -51,6 +51,7 @@ Every API module that stores or reads data has the same three layers:
 - A module may own a view over another module's data if the dependency goes one way. `map` reads reports through triage's exports and owns spatial queries; triage never imports `map`.
 - Aggregates (counts, stats) live with the module that owns the data.
 - API modules list what they use in `imports` and expose only what others need in `exports`. Only `DatabaseModule` is `@Global`. Code outside Nest DI (Better Auth config, seed scripts) may import `database/client.ts` directly.
+- Operational scripts that run outside Nest, such as `messenger:profile`, live in `apps/api/src/scripts/` and may import from any module; modules never import from them.
 
 ## Web layout
 
