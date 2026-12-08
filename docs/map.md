@@ -33,6 +33,8 @@ The margin is that wide so a 16:9 map can frame the whole town. A map more than 
 
 The box is a rectangle, so its corners are sea and neighbouring towns. It keeps the view near Miagao; it doesn't stop a pin from landing outside it ([#239](https://github.com/sleeping-angels/migo/issues/239)).
 
+MapLibre loads only when a map mounts: nothing imports `maplibre-gl` statically (take classes such as `LngLatBounds` from `useMap().mapLib`), and its worker URL is set when the library loads. The service worker doesn't precache it; it's cached on first use.
+
 When a map can't start, most often because the browser has no WebGL2, the shared `Map` shows "Map unavailable on this device." in its place and the rest of the page keeps working. On `/report` the barangay select and the place field still take the location.
 
 ## Facilities
