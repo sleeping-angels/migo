@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { IncidentDetail } from '@/features/triage';
-import { requireRole } from '@/features/auth';
+import { requireRole } from '@/features/auth/routing';
 
 // /dashboard/incidents/:reportId: the full report page.
 export const Route = createFileRoute('/dashboard/_app/incidents/$reportId')({
