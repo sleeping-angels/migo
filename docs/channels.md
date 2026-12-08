@@ -33,6 +33,8 @@ export class IntakeService implements OnModuleInit {
 
 Handlers run after the webhook is answered, so slow work such as a Gemini call doesn't delay the acknowledgment. A resident's messages reach handlers one at a time, in order; different residents' run in parallel. A failing handler is logged; the message stays saved. On shutdown, pending handlers finish first.
 
+Messenger postbacks, the taps on the persistent menu and Get Started, are saved and handled the same way: as a message whose text is the postback's payload. The menu's payloads are the texts a resident would type ("New report", "Check status", "Edit profile"), so a tap works like typing it. Get Started sends "Get started", which intake answers with a greeting and the hotline.
+
 The third argument also carries `firstContact`, true when the message created the resident.
 
 `senderName(thread)` returns the name the sender goes by on the platform: on Messenger, `first_name` and `last_name` from the profile Chat SDK fetches through the Graph API (`profileName` in `channels/messenger.ts`). It's null on other channels, when the profile has no name, or when the lookup fails. It may be a nickname, so treat it as a guess.
@@ -72,5 +74,6 @@ In the same Messenger API Settings:
 
 1. Set the callback URL to `https://<api host>/webhooks/messenger` and the verify token to `FACEBOOK_VERIFY_TOKEN`, then Verify and save. The API must be running and reachable over HTTPS.
 2. Subscribe the Page to the `messages` and `messaging_postbacks` fields.
+3. Set the Page's Get Started button and persistent menu (Report an incident, Check status, Edit profile) with `pnpm --filter api messenger:profile`. Run it again whenever the menu changes in `src/scripts/messenger-profile.ts`.
 
 For local development, expose the API with a tunnel (`ngrok http 3000`) and use its URL as the callback. Until App Review (#21) is approved, only people with an admin, developer or tester role on the app can message the Page.

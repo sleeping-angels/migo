@@ -1,6 +1,8 @@
 import { Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import {
+  APP_NAME,
   confidenceOf,
+  officeInfo,
   type IntakeField,
   type MessageIntent,
   type ParsedReport,
@@ -88,6 +90,11 @@ export const NEW_REPORT_CHOICE = 'New report';
 
 /** Asks how the resident's latest report is going, as a tap or typed in any case. */
 export const CHECK_STATUS_CHOICE = 'Check status';
+
+/** The payload of Messenger's Get Started button, set by `messenger:profile`. */
+export const GET_STARTED_PAYLOAD = 'Get started';
+
+export const GREETING_REPLY = `Hi! This is ${APP_NAME}, ${officeInfo.name}'s incident line. Tell us what happened and where, or tap a button below.\n${EMERGENCY_LINE}`;
 
 /** The quick replies once a report is confirmed. */
 export const FINISH_CHOICES = [
@@ -177,7 +184,13 @@ export class ChatIntakeService implements OnModuleInit {
       text.toLowerCase() === CANCEL_REPORT_CHOICE.toLowerCase();
     const { residentId } = recorded;
     await this.privacyNotice.show(residentId, channel);
-    // Answered from any step: it starts nothing and changes no report.
+    // Answered from any step: these start nothing and change no report.
+    if (text === GET_STARTED_PAYLOAD) {
+      await this.channels.send(residentId, channel, GREETING_REPLY, {
+        choices: [NEW_REPORT_CHOICE, CHECK_STATUS_CHOICE, EDIT_PROFILE_CHOICE],
+      });
+      return;
+    }
     if (text.toLowerCase() === CHECK_STATUS_CHOICE.toLowerCase()) {
       return this.answerStatus(channel, residentId);
     }

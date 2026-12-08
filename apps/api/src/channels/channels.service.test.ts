@@ -48,6 +48,25 @@ const webhook = (mid: string, message: Record<string, unknown>) =>
     ],
   });
 
+const postback = (mid: string | undefined, payload: string) =>
+  JSON.stringify({
+    object: 'page',
+    entry: [
+      {
+        id: 'page-1',
+        time: 1793331600000,
+        messaging: [
+          {
+            sender: { id: 'psid-1' },
+            recipient: { id: 'page-1' },
+            timestamp: 1793331600000,
+            postback: { mid, title: 'Report an incident', payload },
+          },
+        ],
+      },
+    ],
+  });
+
 describe('channels', () => {
   const auth = betterAuth({
     secret: 'test-secret-test-secret-test-secret',
@@ -212,6 +231,54 @@ describe('channels', () => {
     ]);
     finishes[1]!();
     handler.mockResolvedValue(undefined);
+  });
+
+  it('saves a postback as a message of its payload, then runs handlers', async () => {
+    const handler = vi.fn(() => Promise.resolve());
+    channels.onMessage(handler);
+    log.recordInbound.mockResolvedValue({
+      messageId: 'msg-8',
+      residentId: 'r-4',
+    });
+
+    expect((await post(postback('m_8', 'New report'))).status).toBe(200);
+    expect(log.recordInbound).toHaveBeenCalledWith({
+      channel: 'messenger',
+      senderExternalId: 'psid-1',
+      externalId: 'm_8',
+      body: 'New report',
+      attachments: null,
+    });
+    await vi.waitFor(() =>
+      expect(handler).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 'messenger:psid-1' }),
+        expect.objectContaining({ text: 'New report' }),
+        { messageId: 'msg-8', residentId: 'r-4' },
+      ),
+    );
+  });
+
+  it("keeps a postback without a mid apart from other residents'", async () => {
+    log.recordInbound.mockResolvedValue(null);
+
+    expect((await post(postback(undefined, 'Get started'))).status).toBe(200);
+    expect(log.recordInbound).toHaveBeenCalledWith(
+      expect.objectContaining({ externalId: 'postback:1793331600000:psid-1' }),
+    );
+  });
+
+  it('skips handlers for a redelivered postback', async () => {
+    const handler = vi.fn(() => Promise.resolve());
+    channels.onMessage(handler);
+    log.recordInbound.mockResolvedValue(null);
+
+    expect((await post(postback('m_8', 'New report'))).status).toBe(200);
+    expect(handler).not.toHaveBeenCalled();
+  });
+
+  it('fails a postback delivery when the save fails', async () => {
+    log.recordInbound.mockRejectedValue(new Error('db down'));
+    expect((await post(postback('m_9', 'Edit profile'))).status).toBe(500);
   });
 
   it('skips handlers for a redelivered message', async () => {
