@@ -108,6 +108,12 @@ export const report = pgTable(
   (table) => [
     index('report_resident_id_idx').on(table.residentId),
     index('report_status_created_at_idx').on(table.status, table.createdAt),
+    // The feed's default order (`desc()` sorts nulls first), so its first page
+    // reads the newest rows instead of sorting every report.
+    index('report_created_at_id_idx').on(
+      table.createdAt.desc().nullsFirst(),
+      table.id.desc().nullsFirst(),
+    ),
     index('report_incident_type_id_idx').on(table.incidentTypeId),
     index('report_barangay_id_idx').on(table.barangayId),
     index('report_duplicate_of_id_idx').on(table.duplicateOfId),
