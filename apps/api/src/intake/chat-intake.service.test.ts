@@ -8,7 +8,7 @@ import type { ChannelsService } from '../channels/channels.service.js';
 import type { BarangayService } from '../geo/barangay.service.js';
 import type { FeedbackService } from '../feedback/feedback.service.js';
 import type { GeocodingService } from '../geo/geocoding.service.js';
-import type { InfoService } from '../info/info.service.js';
+import { EMERGENCY_LINE, type InfoService } from '../info/info.service.js';
 import {
   EDIT_PROFILE_CHOICE,
   PROFILE_SAVED_REPLY,
@@ -22,6 +22,8 @@ import {
   ChatIntakeService,
   FINISH_CHOICES,
   FOLLOW_UP_REPLY,
+  GET_STARTED_PAYLOAD,
+  GREETING_REPLY,
   INTENT_DEADLINE_MS,
   NEW_REPORT_CHOICE,
   type IntakeState,
@@ -321,6 +323,15 @@ describe('ChatIntakeService', () => {
       'Responders are on their way.',
       { choices: [NEW_REPORT_CHOICE, EDIT_PROFILE_CHOICE] },
     );
+  });
+
+  it('greets on Get Started with the hotline and starts no report', async () => {
+    await service.handle('messenger', recorded, GET_STARTED_PAYLOAD, thread);
+
+    expect(classifier.classify).not.toHaveBeenCalled();
+    expect(intake.receiveMessage).not.toHaveBeenCalled();
+    expect(sent()).toEqual([GREETING_REPLY]);
+    expect(sent()[0]).toContain(EMERGENCY_LINE);
   });
 
   it('answers the Check status tap without classifying or touching a report', async () => {
