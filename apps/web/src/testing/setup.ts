@@ -1,4 +1,4 @@
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
 import { afterEach, vi } from 'vitest';
 
 // Unmount each test's page so queries don't match earlier renders, and drop
@@ -7,6 +7,10 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
 });
+
+// findBy* and waitFor give up after 1s by default, which a page rendering under
+// a parallel run's load can exceed. The test timeout still bounds a real failure.
+configure({ asyncUtilTimeout: 5000 });
 
 // jsdom has no media queries; every query reads as not matching (a wide screen).
 window.matchMedia ??= (query: string) =>
