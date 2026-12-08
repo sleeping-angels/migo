@@ -1,6 +1,7 @@
 import { QueryClient } from '@tanstack/react-query';
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import { ThemeProvider } from '@/components/theme-provider';
 import { renderWithProviders, respondWith } from '@/testing/render';
 import { authQueries } from '../queries';
 import { SettingsPage } from './settings-page';
@@ -13,7 +14,12 @@ async function render() {
   queryClient.setQueryData(authQueries.session().queryKey, {
     user: { id: 'u1', name: 'Ana Responder', email: 'ana@example.com' },
   } as never);
-  renderWithProviders(<SettingsPage />, { queryClient });
+  renderWithProviders(
+    <ThemeProvider>
+      <SettingsPage />
+    </ThemeProvider>,
+    { queryClient },
+  );
   await screen.findByRole('heading', { name: 'Settings' });
 }
 
@@ -115,5 +121,38 @@ describe('SettingsPage', () => {
     expect(
       await screen.findByText("Can't reach the server. Try again."),
     ).toBeTruthy();
+  });
+
+  describe('sounds', () => {
+    function openPreferencesTab() {
+      fireEvent.click(screen.getByRole('tab', { name: 'Preferences' }));
+    }
+
+    it('keeps a sound switched off after a reload', async () => {
+      localStorage.clear();
+      await render();
+      openPreferencesTab();
+      fireEvent.click(screen.getByRole('switch', { name: /Critical report/ }));
+      cleanup();
+
+      await render();
+      openPreferencesTab();
+
+      const critical = screen.getByRole('switch', { name: /Critical report/ });
+      expect(critical.getAttribute('aria-checked')).toBe('false');
+      const newReport = screen.getByRole('switch', { name: /New report/ });
+      expect(newReport.getAttribute('aria-checked')).toBe('true');
+    });
+
+    it('disables each sound while sounds are off', async () => {
+      localStorage.clear();
+      await render();
+      openPreferencesTab();
+
+      fireEvent.click(screen.getByRole('switch', { name: 'Play sounds' }));
+
+      const newReport = screen.getByRole('switch', { name: /New report/ });
+      expect(newReport.getAttribute('aria-disabled')).toBe('true');
+    });
   });
 });

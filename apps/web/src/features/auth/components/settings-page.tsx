@@ -19,6 +19,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useChangePasswordMutation, useUpdateNameMutation } from '../mutations';
 import { authQueries } from '../queries';
+import { SoundField } from './sound-field';
 import { ThemeField } from './theme-field';
 
 /** Better Auth's default password length limits. */
@@ -303,7 +304,11 @@ export function SettingsPage() {
           </FieldGroup>
         </TabsContent>
         <TabsContent value="preferences" className="max-w-md pt-4">
-          <ThemeField />
+          <FieldGroup>
+            <ThemeField />
+            <FieldSeparator />
+            <SoundField />
+          </FieldGroup>
         </TabsContent>
       </Tabs>
     </div>

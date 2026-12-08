@@ -80,4 +80,4 @@ Every route but `/login` and `/invite/:token` sits under `/dashboard`.
 | `/admin/agencies`       | Partner agencies and their hotline numbers                                                             | admin only       |
 | `/admin/barangays`      | Barangay coastal and upland flags and hazards, used for advisory targeting                             | admin only       |
 | `/help`                 | In-app help and documentation (Stretch)                                                                | all roles        |
-| `/settings`             | Your own account: name, password and theme                                                             | all roles        |
+| `/settings`             | Your own account: name, password, theme and sounds                                                     | all roles        |

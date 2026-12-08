@@ -80,6 +80,11 @@ A feature folder holds what it needs from:
 - Route files only wire a feature in: guards, search params, and the feature's page component.
 - Code moves to `components/` or `lib/` once a second feature needs it.
 
+## Device settings and sounds
+
+- A preference that belongs to the browser rather than the account (a shared office computer and a responder's laptop can differ) is a `createDeviceSetting({ key, schema, fallback })` from `@/lib/device-setting`. It saves JSON in localStorage as `migo-<key>`, checks it with the Zod schema on read, so a stale value falls back instead of breaking the page, and updates readers in every tab. Give schema fields a `.catch()` fallback so an added or invalid field keeps the rest of the value. Settings show it in the Preferences tab (`features/auth/components/`). The theme predates it and keeps its own provider, since `index.html` reads it before first paint.
+- Sounds are synthesized with Web Audio, so there are no audio files. `SOUNDS` in `@/lib/sound-catalog` is the one list: a label and description for Settings, and the tones. `playSound(name)` from `@/lib/sound` plays one unless the user turned sounds, or that sound, off. A new sound is one catalog entry; Settings lists it with its own switch and preview by itself. Browsers keep sounds silent until the user has interacted with the page; a sound due before then is skipped, not queued. With several tabs open, only one plays sounds (a Web Lock picks it).
+
 ## Document head and SEO
 
 - `src/lib/site.ts` is the one list of static public pages (path, title, description) and the private paths that must stay unindexed. `vite.config.ts` imports it to emit `robots.txt` and `sitemap.xml`, so the sitemap can't drift from the routes.
