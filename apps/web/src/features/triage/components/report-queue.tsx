@@ -223,36 +223,46 @@ function ReportRow({
 }) {
   const isNew = isNewReport(report.createdAt, now);
   const place = formatLocation(report.locationText, report.barangay?.name);
+  // ItemGroup is a list, and a link can't be its item, so the row wraps it.
   return (
-    <Item
-      size="sm"
-      render={<Link to="/dashboard/incidents" search={{ report: report.id }} />}
-    >
-      <ItemContent className="min-w-0">
-        <ItemTitle className="w-full">
-          <IncidentTypeLabel type={report.incidentType} className="truncate" />
-          {isNew && <Badge className="shrink-0">New</Badge>}
-        </ItemTitle>
-        <ItemDescription className="truncate">
-          {[place, formatTimeAgo(report.createdAt)].filter(Boolean).join(' · ')}
-        </ItemDescription>
-        {children && (
-          <div className="text-xs text-muted-foreground">{children}</div>
-        )}
-      </ItemContent>
-      <ItemActions className="w-full flex-wrap sm:w-auto sm:justify-end sm:self-start">
-        {report.severity && (
-          <SeverityBadge
-            severity={report.severity}
-            estimated={report.severityEstimated}
+    <div role="listitem">
+      <Item
+        size="sm"
+        render={
+          <Link to="/dashboard/incidents" search={{ report: report.id }} />
+        }
+      >
+        <ItemContent className="min-w-0">
+          <ItemTitle className="w-full">
+            <IncidentTypeLabel
+              type={report.incidentType}
+              className="truncate"
+            />
+            {isNew && <Badge className="shrink-0">New</Badge>}
+          </ItemTitle>
+          <ItemDescription className="truncate">
+            {[place, formatTimeAgo(report.createdAt)]
+              .filter(Boolean)
+              .join(' · ')}
+          </ItemDescription>
+          {children && (
+            <div className="text-xs text-muted-foreground">{children}</div>
+          )}
+        </ItemContent>
+        <ItemActions className="w-full flex-wrap sm:w-auto sm:justify-end sm:self-start">
+          {report.severity && (
+            <SeverityBadge
+              severity={report.severity}
+              estimated={report.severityEstimated}
+            />
+          )}
+          <StatusBadge
+            status={report.status}
+            cancelledByResident={report.cancelledByResident}
           />
-        )}
-        <StatusBadge
-          status={report.status}
-          cancelledByResident={report.cancelledByResident}
-        />
-      </ItemActions>
-    </Item>
+        </ItemActions>
+      </Item>
+    </div>
   );
 }
 
