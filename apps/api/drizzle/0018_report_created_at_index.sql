@@ -1,0 +1,1 @@
+CREATE INDEX "report_created_at_id_idx" ON "report" USING btree ("created_at" DESC NULLS FIRST,"id" DESC NULLS FIRST);
