@@ -33,16 +33,21 @@ function item(name: string, overrides: Record<string, unknown> = {}) {
   };
 }
 
-/** Answers the attention queue and the feed by path. */
+/**
+ * Answers the attention queue and the feed's first page by path. The
+ * unfiltered feed fails, as the whole archive is too big to fetch.
+ */
 function respond(attention: unknown, feed: unknown[] = []) {
+  const page = { items: feed, page: 1, pageSize: 25, total: feed.length };
   vi.stubGlobal(
     'fetch',
     vi.fn((url: string) =>
       Promise.resolve(
-        new Response(
-          JSON.stringify(url.includes('/attention') ? attention : feed),
-          { status: 200 },
-        ),
+        url.includes('/attention')
+          ? new Response(JSON.stringify(attention), { status: 200 })
+          : url.includes('/triage/reports/page')
+            ? new Response(JSON.stringify(page), { status: 200 })
+            : new Response('{}', { status: 500 }),
       ),
     ),
   );

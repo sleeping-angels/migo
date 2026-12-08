@@ -1,4 +1,3 @@
-import { openReportStatusSchema, type ReportStatus } from '@repo/shared';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { ArrowRight } from 'lucide-react';
@@ -19,12 +18,12 @@ import { reportQueries } from '@/features/triage';
 import { ReportPins } from './report-pins';
 import { SeverityLegend } from './severity-legend';
 
-const OPEN: readonly ReportStatus[] = openReportStatusSchema.options;
-
 /** A small map of open reports for the dashboard home, linking to the full map. */
 export function OpenReportsMinimap({ className }: { className?: string }) {
-  const { data, isError, refetch } = useQuery(reportQueries.feed());
-  const open = (data ?? []).filter((report) => OPEN.includes(report.status));
+  const { data, isError, refetch } = useQuery(
+    reportQueries.list({ status: 'open' }),
+  );
+  const open = data ?? [];
   const unplaced = open.filter((report) => !report.location).length;
 
   return (
