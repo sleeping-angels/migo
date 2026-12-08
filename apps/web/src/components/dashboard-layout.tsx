@@ -6,9 +6,11 @@ import {
   useMatchRoute,
 } from '@tanstack/react-router';
 import {
+  BookOpen,
   Building2,
   Download,
   House,
+  Landmark,
   MapPinned,
   type LucideIcon,
   MapIcon,
@@ -53,7 +55,9 @@ type NavItem = {
     | '/dashboard/admin/users'
     | '/dashboard/admin/incident-types'
     | '/dashboard/admin/agencies'
-    | '/dashboard/admin/barangays';
+    | '/dashboard/admin/barangays'
+    | '/dashboard/admin/knowledge'
+    | '/dashboard/admin/office';
   label: string;
   icon: LucideIcon;
   /** Keeps the item active on its child pages; Home must match exactly. */
@@ -108,6 +112,18 @@ const adminNavItems: NavItem[] = [
     to: '/dashboard/admin/barangays',
     label: 'Barangays',
     icon: MapPinned,
+    fuzzy: false,
+  },
+  {
+    to: '/dashboard/admin/knowledge',
+    label: 'Knowledge base',
+    icon: BookOpen,
+    fuzzy: false,
+  },
+  {
+    to: '/dashboard/admin/office',
+    label: 'Office info',
+    icon: Landmark,
     fuzzy: false,
   },
 ];

@@ -35,6 +35,8 @@ import { Route as DashboardAppAdminIndexRouteImport } from './routes/dashboard/_
 import { Route as DashboardAppAdminAgenciesRouteImport } from './routes/dashboard/_app/admin/agencies'
 import { Route as DashboardAppAdminBarangaysRouteImport } from './routes/dashboard/_app/admin/barangays'
 import { Route as DashboardAppAdminIncidentTypesRouteImport } from './routes/dashboard/_app/admin/incident-types'
+import { Route as DashboardAppAdminKnowledgeRouteImport } from './routes/dashboard/_app/admin/knowledge'
+import { Route as DashboardAppAdminOfficeRouteImport } from './routes/dashboard/_app/admin/office'
 import { Route as DashboardAppAdminUsersRouteImport } from './routes/dashboard/_app/admin/users'
 import { Route as DashboardAppBroadcastsIndexRouteImport } from './routes/dashboard/_app/broadcasts/index'
 import { Route as DashboardAppBroadcastsBroadcastIdRouteImport } from './routes/dashboard/_app/broadcasts/$broadcastId'
@@ -176,6 +178,17 @@ const DashboardAppAdminIncidentTypesRoute =
     path: '/incident-types',
     getParentRoute: () => DashboardAppAdminRouteRoute,
   } as any)
+const DashboardAppAdminKnowledgeRoute =
+  DashboardAppAdminKnowledgeRouteImport.update({
+    id: '/knowledge',
+    path: '/knowledge',
+    getParentRoute: () => DashboardAppAdminRouteRoute,
+  } as any)
+const DashboardAppAdminOfficeRoute = DashboardAppAdminOfficeRouteImport.update({
+  id: '/office',
+  path: '/office',
+  getParentRoute: () => DashboardAppAdminRouteRoute,
+} as any)
 const DashboardAppAdminUsersRoute = DashboardAppAdminUsersRouteImport.update({
   id: '/users',
   path: '/users',
@@ -243,6 +256,8 @@ export interface FileRoutesByFullPath {
   '/dashboard/admin/agencies': typeof DashboardAppAdminAgenciesRoute
   '/dashboard/admin/barangays': typeof DashboardAppAdminBarangaysRoute
   '/dashboard/admin/incident-types': typeof DashboardAppAdminIncidentTypesRoute
+  '/dashboard/admin/knowledge': typeof DashboardAppAdminKnowledgeRoute
+  '/dashboard/admin/office': typeof DashboardAppAdminOfficeRoute
   '/dashboard/admin/users': typeof DashboardAppAdminUsersRoute
   '/dashboard/broadcasts/$broadcastId': typeof DashboardAppBroadcastsBroadcastIdRoute
   '/dashboard/incidents/$reportId': typeof DashboardAppIncidentsReportIdRoute
@@ -275,6 +290,8 @@ export interface FileRoutesByTo {
   '/dashboard/admin/agencies': typeof DashboardAppAdminAgenciesRoute
   '/dashboard/admin/barangays': typeof DashboardAppAdminBarangaysRoute
   '/dashboard/admin/incident-types': typeof DashboardAppAdminIncidentTypesRoute
+  '/dashboard/admin/knowledge': typeof DashboardAppAdminKnowledgeRoute
+  '/dashboard/admin/office': typeof DashboardAppAdminOfficeRoute
   '/dashboard/admin/users': typeof DashboardAppAdminUsersRoute
   '/dashboard/broadcasts/$broadcastId': typeof DashboardAppBroadcastsBroadcastIdRoute
   '/dashboard/incidents/$reportId': typeof DashboardAppIncidentsReportIdRoute
@@ -311,6 +328,8 @@ export interface FileRoutesById {
   '/dashboard/_app/admin/agencies': typeof DashboardAppAdminAgenciesRoute
   '/dashboard/_app/admin/barangays': typeof DashboardAppAdminBarangaysRoute
   '/dashboard/_app/admin/incident-types': typeof DashboardAppAdminIncidentTypesRoute
+  '/dashboard/_app/admin/knowledge': typeof DashboardAppAdminKnowledgeRoute
+  '/dashboard/_app/admin/office': typeof DashboardAppAdminOfficeRoute
   '/dashboard/_app/admin/users': typeof DashboardAppAdminUsersRoute
   '/dashboard/_app/broadcasts/$broadcastId': typeof DashboardAppBroadcastsBroadcastIdRoute
   '/dashboard/_app/incidents/$reportId': typeof DashboardAppIncidentsReportIdRoute
@@ -347,6 +366,8 @@ export interface FileRouteTypes {
     | '/dashboard/admin/agencies'
     | '/dashboard/admin/barangays'
     | '/dashboard/admin/incident-types'
+    | '/dashboard/admin/knowledge'
+    | '/dashboard/admin/office'
     | '/dashboard/admin/users'
     | '/dashboard/broadcasts/$broadcastId'
     | '/dashboard/incidents/$reportId'
@@ -379,6 +400,8 @@ export interface FileRouteTypes {
     | '/dashboard/admin/agencies'
     | '/dashboard/admin/barangays'
     | '/dashboard/admin/incident-types'
+    | '/dashboard/admin/knowledge'
+    | '/dashboard/admin/office'
     | '/dashboard/admin/users'
     | '/dashboard/broadcasts/$broadcastId'
     | '/dashboard/incidents/$reportId'
@@ -414,6 +437,8 @@ export interface FileRouteTypes {
     | '/dashboard/_app/admin/agencies'
     | '/dashboard/_app/admin/barangays'
     | '/dashboard/_app/admin/incident-types'
+    | '/dashboard/_app/admin/knowledge'
+    | '/dashboard/_app/admin/office'
     | '/dashboard/_app/admin/users'
     | '/dashboard/_app/broadcasts/$broadcastId'
     | '/dashboard/_app/incidents/$reportId'
@@ -615,6 +640,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardAppAdminIncidentTypesRouteImport
       parentRoute: typeof DashboardAppAdminRouteRoute
     }
+    '/dashboard/_app/admin/knowledge': {
+      id: '/dashboard/_app/admin/knowledge'
+      path: '/knowledge'
+      fullPath: '/dashboard/admin/knowledge'
+      preLoaderRoute: typeof DashboardAppAdminKnowledgeRouteImport
+      parentRoute: typeof DashboardAppAdminRouteRoute
+    }
+    '/dashboard/_app/admin/office': {
+      id: '/dashboard/_app/admin/office'
+      path: '/office'
+      fullPath: '/dashboard/admin/office'
+      preLoaderRoute: typeof DashboardAppAdminOfficeRouteImport
+      parentRoute: typeof DashboardAppAdminRouteRoute
+    }
     '/dashboard/_app/admin/users': {
       id: '/dashboard/_app/admin/users'
       path: '/users'
@@ -703,6 +742,8 @@ interface DashboardAppAdminRouteRouteChildren {
   DashboardAppAdminAgenciesRoute: typeof DashboardAppAdminAgenciesRoute
   DashboardAppAdminBarangaysRoute: typeof DashboardAppAdminBarangaysRoute
   DashboardAppAdminIncidentTypesRoute: typeof DashboardAppAdminIncidentTypesRoute
+  DashboardAppAdminKnowledgeRoute: typeof DashboardAppAdminKnowledgeRoute
+  DashboardAppAdminOfficeRoute: typeof DashboardAppAdminOfficeRoute
   DashboardAppAdminUsersRoute: typeof DashboardAppAdminUsersRoute
   DashboardAppAdminIndexRoute: typeof DashboardAppAdminIndexRoute
 }
@@ -712,6 +753,8 @@ const DashboardAppAdminRouteRouteChildren: DashboardAppAdminRouteRouteChildren =
     DashboardAppAdminAgenciesRoute: DashboardAppAdminAgenciesRoute,
     DashboardAppAdminBarangaysRoute: DashboardAppAdminBarangaysRoute,
     DashboardAppAdminIncidentTypesRoute: DashboardAppAdminIncidentTypesRoute,
+    DashboardAppAdminKnowledgeRoute: DashboardAppAdminKnowledgeRoute,
+    DashboardAppAdminOfficeRoute: DashboardAppAdminOfficeRoute,
     DashboardAppAdminUsersRoute: DashboardAppAdminUsersRoute,
     DashboardAppAdminIndexRoute: DashboardAppAdminIndexRoute,
   }

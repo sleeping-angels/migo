@@ -6,5 +6,6 @@ export * from './enums.js';
 export * from './invite.js';
 export * from './knowledge.js';
 export * from './message.js';
+export * from './office.js';
 export * from './report.js';
 export * from './resident.js';

@@ -12,7 +12,7 @@ Tells residents their report landed and lets them follow it (EP2).
 
 ## Chat confirmation
 
-`FeedbackService.confirmReport(reportId)` returns the reply intake sends when a resident confirms a chat report at the review card (FR11): `CONFIRMED_REPLY`, the report's status link (`statusUrl`, on `WEB_URL`) and `EMERGENCY_LINE` from the info module, the hotline every feedback message ends with (NFR5). Intake sends it with its own quick replies. The `/report` form shows the same link and hotlines on its success screen ([intake.md](intake.md#from-the-report-form)).
+`FeedbackService.confirmReport(reportId)` returns the reply intake sends when a resident confirms a chat report at the review card (FR11): `CONFIRMED_REPLY`, the report's status link (`statusUrl`, on `WEB_URL`) and `InfoService.emergencyLine()`, the hotline with the saved office name and phone that every feedback message ends with (NFR5). Intake sends it with its own quick replies. The `/report` form shows the same link and hotlines on its success screen ([intake.md](intake.md#from-the-report-form)).
 
 ## Status replies
 

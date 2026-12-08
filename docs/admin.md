@@ -1,6 +1,8 @@
 # Admin
 
-Accounts, invites, incident types and agencies (EP10).
+Accounts, invites, incident types and agencies (EP10). Knowledge-base and
+office-info editors use the same admin-only dashboard shell but belong to
+`info`; see [info.md](info.md).
 
 - API: `apps/api/src/admin/`
 - Web: `apps/web/src/features/admin/`
@@ -31,6 +33,8 @@ All `/dashboard/admin/*` pages are admin-only (`requireRole` on the `admin` layo
 - `/invite/:token` (public): the invitee sets their name and password, then signs in at `/login`.
 - `/dashboard/admin/incident-types`: lists every incident type; admins add, rename, retire and delete retired, unused ones (see below).
 - `/dashboard/admin/agencies`: lists every partner agency; admins add, edit, retire and delete retired, unused private ones (see below).
+- `/dashboard/admin/knowledge`: knowledge-base answers for `/faq` and chat. The `info` module owns the page and its API; see [info.md](info.md).
+- `/dashboard/admin/office`: the office details `/info` and chat answers show. The `info` module owns the page and its API; see [info.md](info.md).
 - `/dashboard/help`: in-app help, for every role, opened from the user menu (stub).
 
 ## Incident types

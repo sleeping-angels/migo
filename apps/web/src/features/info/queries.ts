@@ -1,4 +1,9 @@
-import { faqEntrySchema, hotlineSchema } from '@repo/shared';
+import {
+  faqEntrySchema,
+  hotlineSchema,
+  knowledgeEntrySchema,
+  officeInfoSchema,
+} from '@repo/shared';
 import { queryOptions } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 
@@ -23,5 +28,21 @@ export const infoQueries = {
       queryKey: [...infoQueries.all(), 'hotlines'],
       queryFn: ({ signal }) =>
         api.get('/info/hotlines', hotlineSchema.array(), { signal }),
+    }),
+
+  /** The office details `/info` shows and chat answers from. */
+  office: () =>
+    queryOptions({
+      queryKey: [...infoQueries.all(), 'office'],
+      queryFn: ({ signal }) =>
+        api.get('/info/office', officeInfoSchema, { signal }),
+    }),
+
+  /** Every knowledge-base entry, retired ones included. */
+  knowledge: () =>
+    queryOptions({
+      queryKey: [...infoQueries.all(), 'knowledge'],
+      queryFn: ({ signal }) =>
+        api.get('/info/knowledge', knowledgeEntrySchema.array(), { signal }),
     }),
 };

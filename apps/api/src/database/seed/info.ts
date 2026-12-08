@@ -1,4 +1,3 @@
-import { officeInfo } from '@repo/shared';
 import { eq } from 'drizzle-orm';
 import { agency, knowledgeEntry } from '../schema/index.js';
 import type { SeedContext } from './context.js';
@@ -16,17 +15,11 @@ const hotlines: Record<string, { contactNumber: string; isPublic: boolean }> = {
   OCD: { contactNumber: '(033) 000-0106', isPublic: false },
 };
 
+/**
+ * Topics beyond the office details: `/info` and chat answer address, hours,
+ * phone and staff from the office-info row, so the seed doesn't duplicate them.
+ */
 const entries = [
-  {
-    title: 'Where is the office and when is it open?',
-    body: `${officeInfo.name} is at ${officeInfo.address}. ${officeInfo.hours}`,
-    language: 'eng' as const,
-  },
-  {
-    title: 'Who are the staff at MDRRMO?',
-    body: `${officeInfo.name}'s staff, by role — ${officeInfo.staff}. Office phone: ${officeInfo.phone}.`,
-    language: 'eng' as const,
-  },
   {
     title: 'Ano ang dapat sulod sang go-bag?',
     body: 'Tubig para sa 3 ka adlaw, pagkaon nga indi madali madulot, flashlight, radyo, bulong, kopya sang ID kag mga dokumento, kag ekstra nga bayo.',
