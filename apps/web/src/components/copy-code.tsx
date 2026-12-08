@@ -17,7 +17,10 @@ export function CopyCode({
   value: string;
   /** Names the value in the tooltip and toasts, e.g. "report ID". */
   what: string;
-  /** Spoken label; defaults to "Copy <what>". */
+  /**
+   * Spoken label; defaults to "Copy <what> <shown text>", so the accessible
+   * name contains the visible text (WCAG 2.5.3).
+   */
   label?: string;
   children?: React.ReactNode;
   className?: string;
@@ -47,7 +50,10 @@ export function CopyCode({
       type="button"
       onClick={() => void copy()}
       title={`Copy ${what}`}
-      aria-label={label ?? `Copy ${what}`}
+      aria-label={
+        label ??
+        `Copy ${what} ${typeof children === 'string' ? children : value}`
+      }
       className={cn(
         'group/id inline-flex items-center gap-1 rounded-md bg-primary/10 px-1.5 py-0.5 font-mono text-xs font-medium text-primary transition-colors hover:bg-primary/15 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none',
         className,

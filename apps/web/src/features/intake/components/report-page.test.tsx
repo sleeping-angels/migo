@@ -72,7 +72,9 @@ describe('ReportPage', () => {
     // Same clipboard as ReportId: clicking the code copies it whole.
     const writeText = vi.fn().mockResolvedValue(undefined);
     vi.stubGlobal('navigator', { clipboard: { writeText } });
-    fireEvent.click(screen.getByRole('button', { name: 'Copy tracking code' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Copy tracking code tok' }),
+    );
     await waitFor(() => expect(writeText).toHaveBeenCalledWith('tok'));
     const [url, init] = post()!;
     expect(String(url)).toMatch(/\/intake\/web-reports$/);
