@@ -38,32 +38,18 @@ const CONTACT_WORDS = [
   'mobile',
 ];
 
+/** Words that name the office itself, so office info answers before any entry. */
+const OFFICE_WORDS = ['office', 'opisina'];
+
 /**
- * Words that name the office or its address and hours. Only these answer with
- * the office info on their own: "where" and "open" also describe bridges,
- * roads and evacuation centers, so they need office context to mean the
- * office.
+ * Words that ask for an address or hours. Evacuation centers and other places
+ * have these too, so they answer with the office info only when no
+ * knowledge-base entry fits.
  */
-const OFFICE_WORDS = [
-  'office',
-  'opisina',
-  'address',
-  'location',
-  'located',
-  'hour',
-  'oras',
-];
+const OFFICE_DETAIL_WORDS = ['address', 'location', 'located', 'hour', 'oras'];
 
 /** Words that ask who works at the office. */
-const STAFF_WORDS = [
-  'staff',
-  'kawani',
-  'tauhan',
-  'empleyado',
-  'employee',
-  'role',
-  'tungkulin',
-];
+const STAFF_WORDS = ['staff', 'kawani', 'tauhan', 'empleyado', 'employee'];
 
 /** Words that can ask when the office is open, or whether a bridge is. */
 const OPENING_WORDS = ['open', 'bukas', 'abli', 'close', 'closed'];
@@ -418,25 +404,33 @@ export class InfoService {
   async answer(question: string): Promise<string> {
     const text = question.toLowerCase();
     const emergency = NATIONAL_HOTLINE.contactNumber;
-    const office = await this.office();
+    const officeAnswer = async () => {
+      const office = await this.office();
+      return `${office.name} is at ${office.address}. ${office.hours} For emergencies, call ${emergency}.`;
+    };
     if (mentions(text, CONTACT_WORDS)) {
+      const office = await this.office();
       return [
         `For emergencies, call ${emergency}.`,
         ...(await this.hotlineLines()),
         `For office matters, ${office.name} is at ${office.address}.`,
       ].join('\n');
     }
+    // Office info outranks the knowledge base for the office and its staff,
+    // so an older entry about either can't contradict the saved details.
     if (mentions(text, STAFF_WORDS)) {
+      const office = await this.office();
       return `${office.name}'s staff, by role — ${office.staff}. Office phone: ${office.phone}.`;
     }
-    const asksAboutOffice =
-      mentions(text, OFFICE_WORDS) ||
-      (mentions(text, OPENING_WORDS) && mentions(text, SECOND_PERSON_WORDS));
-    if (asksAboutOffice) {
-      return `${office.name} is at ${office.address}. ${office.hours} For emergencies, call ${emergency}.`;
-    }
+    if (mentions(text, OFFICE_WORDS)) return officeAnswer();
     const grounded = await this.answerFromKnowledge(text);
     if (grounded) return grounded;
+    if (
+      mentions(text, OFFICE_DETAIL_WORDS) ||
+      (mentions(text, OPENING_WORDS) && mentions(text, SECOND_PERSON_WORDS))
+    ) {
+      return officeAnswer();
+    }
     return `I don't have an answer for that yet. For emergencies, call ${emergency}, or check ${new URL('/faq', env.WEB_URL).toString()}.`;
   }
 

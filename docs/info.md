@@ -59,12 +59,10 @@ knowledge:
 
 - contact and hotline questions: 911 plus the public agencies from
   `GET /info/hotlines` (911 stays even when the query fails);
-- staff questions, or location and hours questions: the office details from
-  the `office_info` row, so an admin's edit shows in chat at once. A question
-  reaches these answers when it names the office, its address, hours or staff,
-  or asks "you" whether you are open; "where" and "open" alone don't, because
-  they also describe bridges and evacuation centers. When the row can't be
-  read, the seeded defaults in `packages/shared/src/info/office.ts` answer;
+- questions that name the office or its staff: the office details from the
+  `office_info` row, so an admin's edit shows in chat at once and an older
+  entry about the office can't contradict it. When the row can't be read, the
+  seeded defaults in `packages/shared/src/info/office.ts` answer;
 - everything else: the best active entry from the knowledge base. The entry is
   picked by the words the question and the entry share, weighting the title
   over the body. A title word the question itself uses is enough; otherwise
@@ -74,6 +72,10 @@ knowledge:
   Synonyms are true equivalents only (English, Tagalog and Hiligaynon, so
   "oras" meets "hours" and "kawani" meets "staff"); the entry's `body` is the
   answer, unchanged. Admins maintain entries on `/dashboard/admin/knowledge`;
+- address and hours questions no entry answers, or "you" asked whether you are
+  open: the office details. These come after the knowledge base because
+  evacuation centers and other places have addresses and hours too; "where"
+  and "open" alone never reach them;
 - anything else, or an unreadable knowledge base: 911 and a link to `/faq`,
   instead of guessing (FR17).
 

@@ -170,6 +170,23 @@ describe('InfoService.answer', () => {
     expect(answer).toContain(defaultOfficeInfo.address);
   });
 
+  it("answers a place's hours from its entry, not the office's", async () => {
+    repository.findActiveKnowledgeEntries.mockResolvedValue([
+      {
+        id: '00000000-0000-4000-8000-000000000006',
+        title: 'Evacuation center hours',
+        body: 'Evacuation centers open when a warning is raised.',
+        language: 'eng',
+      },
+    ]);
+
+    const answer = await info.answer(
+      'What are the hours of the evacuation center?',
+    );
+
+    expect(answer).toBe('Evacuation centers open when a warning is raised.');
+  });
+
   it('prefers the entry whose title names the topic', async () => {
     repository.findActiveKnowledgeEntries.mockResolvedValue([
       {
@@ -199,6 +216,7 @@ describe('InfoService.answer', () => {
     'What should I do if I hit my head?',
     'Paano mag-apply ng scholarship?',
     'Ano ang gagawin kapag may bagyo?',
+    'What is the role of the barangay during evacuation?',
   ])('falls back instead of guessing for "%s"', async (question) => {
     repository.findActiveKnowledgeEntries.mockResolvedValue(seededEntries);
 
