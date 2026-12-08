@@ -123,22 +123,30 @@ export default defineConfig(({ mode }) => {
         workbox: {
           globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
           /*
-           * The map page's ~1 MB bundle stays out of the install-time precache,
-           * so only people who open Map download it (NFR9). It's cached on first
-           * use instead; hashed file names make CacheFirst safe.
+           * MapLibre (~1 MB), the map page and the triage dashboard stay out of
+           * the install-time precache, so residents never download them and
+           * only pages that show a map load MapLibre (NFR9). They're cached on
+           * first use instead; hashed file names make CacheFirst safe. Without
+           * them offline, a map shows its "Map unavailable" note.
            *
            * Prerendered advisory HTML is for crawlers only; the SPA shell
            * renders those routes, so it isn't precached per advisory.
            */
-          globIgnores: ['**/assets/map-*', 'advisories/*.html'],
+          globIgnores: [
+            '**/assets/map-*',
+            '**/assets/maplibre-gl-*',
+            '**/assets/triage-*',
+            'advisories/*.html',
+          ],
           runtimeCaching: [
             {
-              urlPattern: /\/assets\/map-[^/]+\.(?:js|css)$/,
+              urlPattern:
+                /\/assets\/(?:map|maplibre-gl|triage)-[^/]+\.(?:js|css)$/,
               handler: 'CacheFirst',
               options: {
                 cacheName: 'map-assets',
                 // Old builds' files drop out instead of piling up.
-                expiration: { maxEntries: 4 },
+                expiration: { maxEntries: 8 },
               },
             },
           ],
