@@ -55,6 +55,16 @@ export function KnowledgeEntryDialog({
   const [values, setValues] = useState(initial);
   const [errors, setErrors] = useState<Errors>({});
   const [pending, setPending] = useState(false);
+  // Start each opening fresh, however the parent opened it: the dialog stays
+  // mounted, so last time's values or a cancelled edit would otherwise remain.
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) {
+      setValues(initial);
+      setErrors({});
+    }
+  }
   const set = (changes: Partial<KnowledgeEntryCreate>) => {
     setValues((current) => ({ ...current, ...changes }));
     setErrors({});
@@ -84,16 +94,7 @@ export function KnowledgeEntryDialog({
   };
 
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        if (next) {
-          setValues(initial);
-          setErrors({});
-        }
-        onOpenChange(next);
-      }}
-    >
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <form onSubmit={submit} className="flex flex-col gap-4">
           <DialogHeader>

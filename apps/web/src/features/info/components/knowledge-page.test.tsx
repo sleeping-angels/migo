@@ -123,6 +123,11 @@ describe('KnowledgePage', () => {
         },
       },
     ]);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add answer' }));
+
+    expect(screen.getByLabelText('Title')).toHaveProperty('value', '');
+    expect(screen.getByLabelText('Answer')).toHaveProperty('value', '');
   });
 
   it('edits an entry', async () => {
