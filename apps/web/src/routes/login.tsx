@@ -1,6 +1,7 @@
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import { RouteError } from '@/components/route-error';
-import { authQueries, LoginForm } from '@/features/auth';
+import { LoginForm } from '@/features/auth';
+import { authQueries } from '@/features/auth/routing';
 import { noindexHead } from '@/lib/seo';
 
 /**
