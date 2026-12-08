@@ -21,6 +21,8 @@ export const reportFeedItemSchema = z.object({
     .object({ id: z.uuid(), code: z.string(), name: z.string() })
     .nullable(),
   severity: severityLevelSchema.nullable(),
+  /** MIGO set the severity, since residents aren't asked; false once a responder sets it or validates the report. */
+  severityEstimated: z.boolean(),
   barangay: z.object({ id: z.uuid(), name: z.string() }).nullable(),
   locationText: z.string().nullable(),
   location: geoPoint.nullable(),

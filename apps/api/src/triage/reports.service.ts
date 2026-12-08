@@ -57,6 +57,11 @@ function sameValue(a: unknown, b: unknown) {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
+/** A change to whether the severity is MIGO's estimate, as `report_edit` stores it. */
+function estimateEdit(oldValue: boolean, newValue: boolean): NewReportEdit {
+  return { field: 'severityEstimated', oldValue, newValue };
+}
+
 /** A sent victim with blank details as null, in the column order the history stores. */
 function victimFields(v: VictimCorrection): VictimFields {
   return {
@@ -180,6 +185,8 @@ export class ReportsService {
       }
 
       if (!edits.length) return false;
+      // A responder's severity is no longer MIGO's estimate.
+      if (fields.severity !== undefined) fields.severityEstimated = false;
       await this.repository.updateReport(id, fields, tx);
       await this.repository.insertEdits(id, responderId, edits, tx);
       return true;
@@ -190,7 +197,8 @@ export class ReportsService {
 
   /**
    * Moves the report one step along its lifecycle and records it. Illegal
-   * moves are a 409. The first move out of `pending` records the reviewer.
+   * moves are a 409. The first move out of `pending` records the reviewer, and
+   * validating confirms a severity MIGO estimated.
    */
   async changeStatus(
     id: string,
@@ -204,18 +212,26 @@ export class ReportsService {
           `A ${current.status} report can't be marked ${status}`,
         );
       }
+      const confirms =
+        current.status === 'pending' &&
+        status === 'validated' &&
+        current.severityEstimated;
       await this.repository.updateReport(
         id,
         {
           status,
           ...(current.status === 'pending' && { reviewedBy: responderId }),
+          ...(confirms && { severityEstimated: false }),
         },
         tx,
       );
       await this.repository.insertEdits(
         id,
         responderId,
-        [{ field: 'status', oldValue: current.status, newValue: status }],
+        [
+          { field: 'status', oldValue: current.status, newValue: status },
+          ...(confirms ? [estimateEdit(true, false)] : []),
+        ],
         tx,
       );
       return current.status;
@@ -256,19 +272,25 @@ export class ReportsService {
         );
       }
       const previous = last.oldValue as ReportStatus;
+      // Undoing a validation that confirmed MIGO's severity makes it an estimate again.
+      const restores = last.confirmedSeverity;
       await this.repository.updateReport(
         id,
         {
           status: previous,
           // Back to pending means nobody has reviewed it yet.
           ...(previous === 'pending' && { reviewedBy: null }),
+          ...(restores && { severityEstimated: true }),
         },
         tx,
       );
       await this.repository.insertEdits(
         id,
         responderId,
-        [{ field: 'status', oldValue: current.status, newValue: previous }],
+        [
+          { field: 'status', oldValue: current.status, newValue: previous },
+          ...(restores ? [estimateEdit(false, true)] : []),
+        ],
         tx,
       );
       return current.status;

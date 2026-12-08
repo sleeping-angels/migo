@@ -463,7 +463,12 @@ function ReportItem({
         </h3>
         <div className="flex flex-wrap gap-1">
           {isNewReport(report.createdAt, now) && <Badge>New</Badge>}
-          {report.severity && <SeverityBadge severity={report.severity} />}
+          {report.severity && (
+            <SeverityBadge
+              severity={report.severity}
+              estimated={report.severityEstimated}
+            />
+          )}
           <StatusBadge
             status={report.status}
             cancelledByResident={report.cancelledByResident}

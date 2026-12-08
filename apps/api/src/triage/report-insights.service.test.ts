@@ -21,6 +21,7 @@ function report(overrides: Partial<ReportFeedItem> = {}): ReportFeedItem {
     isProxy: false,
     incidentType: flood,
     severity: 'moderate',
+    severityEstimated: false,
     barangay: null,
     locationText: null,
     location: null,

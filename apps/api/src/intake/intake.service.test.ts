@@ -46,6 +46,7 @@ const item: ReportFeedItem = {
   isProxy: false,
   incidentType: null,
   severity: null,
+  severityEstimated: false,
   barangay: null,
   locationText: null,
   location: null,

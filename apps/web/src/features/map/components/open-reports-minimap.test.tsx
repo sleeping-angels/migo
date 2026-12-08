@@ -32,6 +32,7 @@ function item(status: string, located = true) {
     incidentAt: null,
     sourceChannel: 'messenger',
     parsedAutomatically: false,
+    severityEstimated: false,
     parseConfidence: null,
     resident: null,
     creator: null,

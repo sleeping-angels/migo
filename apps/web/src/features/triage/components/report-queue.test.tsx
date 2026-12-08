@@ -20,6 +20,7 @@ function item(name: string, overrides: Record<string, unknown> = {}) {
     incidentAt: null,
     sourceChannel: 'messenger',
     parsedAutomatically: false,
+    severityEstimated: false,
     parseConfidence: null,
     resident: null,
     creator: null,

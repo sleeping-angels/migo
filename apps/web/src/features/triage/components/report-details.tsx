@@ -290,7 +290,12 @@ function ReportFields({ report }: { report: ReportDetail }) {
         <DetailItem
           label="Severity"
           value={
-            report.severity && <SeverityBadge severity={report.severity} />
+            report.severity && (
+              <SeverityBadge
+                severity={report.severity}
+                estimated={report.severityEstimated}
+              />
+            )
           }
         />
         <DetailItem

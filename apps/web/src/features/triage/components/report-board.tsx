@@ -295,7 +295,12 @@ function CardBody({
         </h3>
         <div className="flex shrink-0 gap-1">
           {isNewReport(report.createdAt, now) && <Badge>New</Badge>}
-          {report.severity && <SeverityBadge severity={report.severity} />}
+          {report.severity && (
+            <SeverityBadge
+              severity={report.severity}
+              estimated={report.severityEstimated}
+            />
+          )}
         </div>
       </div>
       <p className="truncate" title={report.firstMessage ?? undefined}>

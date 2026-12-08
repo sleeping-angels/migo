@@ -25,6 +25,7 @@ const detail = {
   incidentAt: null,
   sourceChannel: 'messenger',
   parsedAutomatically: false,
+  severityEstimated: false,
   parseConfidence: null,
   resident: { id, name: 'Pedro Cruz', contactNumber: '09171234567' },
   creator: null,
@@ -82,6 +83,20 @@ describe('ReportStatusActions', () => {
     const [url, init] = post()!;
     expect(String(url)).toMatch(new RegExp(`/triage/reports/${id}/status$`));
     expect(JSON.parse(init!.body as string)).toEqual({ status: 'validated' });
+  });
+
+  it('says validating confirms a severity MIGO estimated', async () => {
+    renderWithProviders(
+      <ReportStatusActions
+        reportId={id}
+        status="pending"
+        estimatedSeverity="critical"
+      />,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Validate' }));
+    expect(
+      await screen.findByText(/confirms the severity MIGO estimated, Critical/),
+    ).toBeDefined();
   });
 
   it('marks dispatched without asking', async () => {

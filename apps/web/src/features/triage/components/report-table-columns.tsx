@@ -77,7 +77,10 @@ export function reportColumns(isMobile: boolean) {
       ),
       cell: ({ row }) =>
         row.original.severity ? (
-          <SeverityBadge severity={row.original.severity} />
+          <SeverityBadge
+            severity={row.original.severity}
+            estimated={row.original.severityEstimated}
+          />
         ) : (
           '—'
         ),

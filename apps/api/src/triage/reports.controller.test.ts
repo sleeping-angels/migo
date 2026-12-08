@@ -31,6 +31,7 @@ const detail: ReportDetail = {
   isProxy: false,
   incidentType: null,
   severity: 'high',
+  severityEstimated: false,
   anyoneHurt: null,
   barangay: null,
   locationText: null,

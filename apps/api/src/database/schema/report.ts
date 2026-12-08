@@ -83,7 +83,8 @@ export const report = pgTable(
     severity: severityLevel('severity'),
     /**
      * MIGO set `severity` (the classifier, the type's default or the
-     * answers), not a person; cleared when a responder corrects it.
+     * answers), not a person; cleared when a responder corrects it or
+     * validates the report.
      */
     severityEstimated: boolean('severity_estimated').default(false).notNull(),
     /** Null until the reporter says; `yes` with no victims means no details yet. */
@@ -160,7 +161,7 @@ export const reportEdit = pgTable(
     responderId: text('responder_id').references(() => user.id, {
       onDelete: 'restrict',
     }),
-    /** Column name, including `status`. */
+    /** Column name, including `status` and `severityEstimated`. */
     field: text('field').notNull(),
     oldValue: jsonb('old_value'),
     newValue: jsonb('new_value'),

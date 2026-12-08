@@ -11,6 +11,7 @@ const FIELD_LABELS: Record<string, string> = {
   status: 'Status',
   incidentTypeId: 'Incident type',
   severity: 'Severity',
+  severityEstimated: 'Severity',
   barangayId: 'Barangay',
   locationText: 'Location',
   location: 'Map pin',
@@ -71,6 +72,11 @@ function formatValue(field: string, value: ReportEdit['oldValue']): string {
 
 /** The change in words; a victim edit with nothing on one side was an add or a removal. */
 function describe(edit: ReportEdit) {
+  if (edit.field === 'severityEstimated') {
+    return edit.newValue
+      ? "Back to MIGO's estimate"
+      : "Confirmed MIGO's estimate";
+  }
   if (edit.field === 'victim' && edit.oldValue === null) {
     return `Added: ${formatValue('victim', edit.newValue)}`;
   }

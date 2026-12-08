@@ -207,7 +207,7 @@ Residents aren't asked how serious it is. `IntakeRepository` sets a resident rep
 - the incident type's `default_severity`, set by admins ([admin.md](admin.md#incident-types)); fire is critical
 - `high` once someone is hurt, and `critical` for a victim who is unconscious or can't breathe (`CRITICAL_CONDITIONS`, matched against chat's condition choices)
 
-The rules are in `apps/api/src/intake/severity.ts` (`severityFloor`, `higherSeverity`). Severity only goes up, so a resident's later answer ("no one hurt after all") never lowers it; responders correct it. Whenever this raises it, `severity_estimated` is set, and the dashboard draws the badge dashed until a responder sets the severity in a correction ([triage.md](triage.md)). Dashboard reports keep the responder's severity as entered.
+The rules are in `apps/api/src/intake/severity.ts` (`severityFloor`, `higherSeverity`). Severity only goes up, so a resident's later answer ("no one hurt after all") never lowers it; responders correct it. Whenever this raises it, `severity_estimated` is set, and the dashboard draws the badge dashed until a responder sets the severity in a correction or validates the report ([triage.md](triage.md)). Dashboard reports keep the responder's severity as entered.
 
 ### Another report
 

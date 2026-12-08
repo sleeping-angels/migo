@@ -49,6 +49,7 @@ const item = {
   incidentAt: null,
   sourceChannel: 'messenger',
   parsedAutomatically: false,
+  severityEstimated: false,
   parseConfidence: null,
   resident: { id, name: 'Andrian' },
   creator: null,

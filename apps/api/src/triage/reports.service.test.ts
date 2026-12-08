@@ -30,6 +30,7 @@ const current: EditableReport = {
   isProxy: false,
   incidentTypeId: null,
   severity: 'moderate',
+  severityEstimated: false,
   barangayId: null,
   locationText: 'Coastal road',
   location: null,
@@ -52,6 +53,7 @@ const feedItem: ReportFeedItem = {
   isProxy: false,
   incidentType: null,
   severity: 'high',
+  severityEstimated: false,
   barangay: null,
   locationText: null,
   location: null,
@@ -183,7 +185,8 @@ describe('ReportsService', () => {
 
       expect(repository.updateReport).toHaveBeenCalledWith(
         id,
-        { severity: 'high', incidentTypeId: typeId },
+        // A responder's severity is no longer an estimate.
+        { severity: 'high', severityEstimated: false, incidentTypeId: typeId },
         tx,
       );
       expect(repository.insertEdits).toHaveBeenCalledWith(
@@ -365,6 +368,45 @@ describe('ReportsService', () => {
       expect(feedback.statusChanged).toHaveBeenCalledWith(id, 'pending');
     });
 
+    it("confirms MIGO's severity when validating", async () => {
+      repository.lockForEdit.mockResolvedValue({
+        ...current,
+        severityEstimated: true,
+      });
+      await service.changeStatus(id, 'validated', responder);
+      expect(repository.updateReport).toHaveBeenCalledWith(
+        id,
+        {
+          status: 'validated',
+          reviewedBy: responder,
+          severityEstimated: false,
+        },
+        tx,
+      );
+      expect(repository.insertEdits).toHaveBeenCalledWith(
+        id,
+        responder,
+        [
+          { field: 'status', oldValue: 'pending', newValue: 'validated' },
+          { field: 'severityEstimated', oldValue: true, newValue: false },
+        ],
+        tx,
+      );
+    });
+
+    it("leaves MIGO's severity estimated when marking invalid", async () => {
+      repository.lockForEdit.mockResolvedValue({
+        ...current,
+        severityEstimated: true,
+      });
+      await service.changeStatus(id, 'invalid', responder);
+      expect(repository.updateReport).toHaveBeenCalledWith(
+        id,
+        { status: 'invalid', reviewedBy: responder },
+        tx,
+      );
+    });
+
     it('keeps the first reviewer on later moves', async () => {
       repository.lockForEdit.mockResolvedValue({
         ...current,
@@ -406,6 +448,7 @@ describe('ReportsService', () => {
       oldValue: 'validated',
       newValue: 'dispatched',
       recent: true,
+      confirmedSeverity: false,
     };
     // What the toast for that move asks to undo.
     const undo = { from: 'validated', to: 'dispatched' } as const;
@@ -452,6 +495,38 @@ describe('ReportsService', () => {
       expect(repository.updateReport).toHaveBeenCalledWith(
         id,
         { status: 'pending', reviewedBy: null },
+        tx,
+      );
+    });
+
+    it("makes the severity MIGO's estimate again when undoing a validation that confirmed it", async () => {
+      repository.lockForEdit.mockResolvedValue({
+        ...current,
+        status: 'validated',
+      });
+      repository.findLatestEdit.mockResolvedValue({
+        ...move,
+        oldValue: 'pending',
+        newValue: 'validated',
+        confirmedSeverity: true,
+      });
+      await service.undoStatusChange(
+        id,
+        { from: 'pending', to: 'validated' },
+        responder,
+      );
+      expect(repository.updateReport).toHaveBeenCalledWith(
+        id,
+        { status: 'pending', reviewedBy: null, severityEstimated: true },
+        tx,
+      );
+      expect(repository.insertEdits).toHaveBeenCalledWith(
+        id,
+        responder,
+        [
+          { field: 'status', oldValue: 'validated', newValue: 'pending' },
+          { field: 'severityEstimated', oldValue: false, newValue: true },
+        ],
         tx,
       );
     });
