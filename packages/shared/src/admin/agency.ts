@@ -30,7 +30,6 @@ export const agencyDetailsSchema = z.object({
 export type AgencyDetails = z.infer<typeof agencyDetailsSchema>;
 
 /** A new agency starts private; admins publish it from the table. */
-export const agencyCreateSchema = agencyDetailsSchema;
 export type AgencyCreate = AgencyDetails;
 
 /** Every editable field; callers send the others unchanged. */

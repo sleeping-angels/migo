@@ -9,7 +9,7 @@ import {
   Put,
 } from '@nestjs/common';
 import {
-  agencyCreateSchema,
+  agencyDetailsSchema,
   agencyIdParamsSchema,
   agencySchema,
   agencyUpdateSchema,
@@ -20,7 +20,7 @@ import { AgenciesService } from './agencies.service.js';
 
 class AgencyDto extends createZodDto(agencySchema) {}
 class AgencyIdParamsDto extends createZodDto(agencyIdParamsSchema) {}
-class AgencyCreateDto extends createZodDto(agencyCreateSchema) {}
+class AgencyCreateDto extends createZodDto(agencyDetailsSchema) {}
 class AgencyUpdateDto extends createZodDto(agencyUpdateSchema) {}
 
 @Roles(['admin'])
