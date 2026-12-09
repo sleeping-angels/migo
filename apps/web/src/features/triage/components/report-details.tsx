@@ -30,6 +30,7 @@ import { formatTime, label } from '@/lib/format';
 import { MessageComposer, MessageThread } from '@/features/messaging';
 import { reportQueries } from '../queries';
 import { ReportNotFound } from './report-not-found';
+import { ReportStatusActions } from './report-status-actions';
 import { reportTitle } from '../lib/report-title';
 
 /**
@@ -86,7 +87,10 @@ function QuickViewPanel({
   );
 }
 
-/** The report's ID and when it arrived, with the link to the full report page. */
+/**
+ * The report's ID and when it arrived, with its status moves and the link to
+ * the full report page, so triage needs no trip to the full report.
+ */
 function QuickViewHeader({
   report,
   onClose,
@@ -103,7 +107,12 @@ function QuickViewHeader({
         Received {formatTime(report.createdAt)} via{' '}
         {label(report.sourceChannel)}
       </div>
-      <div className="flex items-center gap-1">
+      <div className="flex flex-wrap items-center gap-1">
+        <ReportStatusActions
+          reportId={report.id}
+          status={report.status}
+          estimatedSeverity={report.severityEstimated ? report.severity : null}
+        />
         <Button
           variant="outline"
           size="sm"
@@ -203,7 +212,7 @@ export function SelectReportPrompt() {
   );
 }
 
-/** The quick view: read-only panes for one report; editing arrives with #39. */
+/** The quick view: one report's chat and details, with its status moves. */
 export function ReportDetails({
   reportId,
   onClose,

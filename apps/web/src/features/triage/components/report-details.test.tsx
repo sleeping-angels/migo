@@ -72,6 +72,15 @@ describe('ReportDetails', () => {
     expect(onClose).toHaveBeenCalledOnce();
   });
 
+  it('offers the next status moves', async () => {
+    respondWith(200, wire);
+    renderWithProviders(<ReportDetails reportId={id} />);
+    expect(
+      await screen.findByRole('button', { name: 'Mark dispatched' }),
+    ).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Mark invalid' })).toBeDefined();
+  });
+
   it('says so when the report does not exist', async () => {
     respondWith(404, { message: 'Report not found' });
     renderWithProviders(<ReportDetails reportId={id} />);
