@@ -11,7 +11,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { IncidentTypeLabel } from '@/components/incident-type-label';
 import { SeverityBadge, StatusBadge } from '@/components/report-badges';
 import { MultiFilter } from '@/components/multi-filter';
-import { Button } from '@/components/ui/button';
+import { MapLoadError } from './map-load-error';
 import {
   Select,
   SelectContent,
@@ -228,15 +228,7 @@ export function IncidentsMap({
           </SelectContent>
         </Select>
         {isError && (
-          <div
-            role="alert"
-            className="ml-auto flex items-center gap-2 rounded-md border bg-background py-1 pr-1 pl-3 text-sm shadow-sm"
-          >
-            Couldn't load reports.
-            <Button size="sm" variant="outline" onClick={() => refetch()}>
-              Retry
-            </Button>
-          </div>
+          <MapLoadError className="ml-auto" onRetry={() => refetch()} />
         )}
       </div>
 

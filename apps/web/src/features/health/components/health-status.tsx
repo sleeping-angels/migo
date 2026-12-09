@@ -1,3 +1,4 @@
+import { formatTime } from '@/lib/format';
 import type { HealthStatus } from '@repo/shared';
 import { useQuery } from '@tanstack/react-query';
 import { RefreshButton } from '@/components/refresh-button';
@@ -57,7 +58,7 @@ export function HealthStatusCard() {
         <CardTitle>Services</CardTitle>
         <CardDescription>
           {data
-            ? `Checked ${new Date(data.checkedAt).toLocaleTimeString()}`
+            ? `Checked ${formatTime(new Date(data.checkedAt))}`
             : 'Checking…'}
         </CardDescription>
         <CardAction>

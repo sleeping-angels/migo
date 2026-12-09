@@ -41,6 +41,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { formatTime, label } from '@/lib/format';
+import { ResidentLabel } from '@/components/resident-label';
 import { NewReportDialog } from '@/features/intake';
 import {
   broadcastQueries,
@@ -282,8 +283,11 @@ export function BroadcastDetailContent({
                     <TableBody>
                       {residentsWithoutResponse.map((delivery) => (
                         <TableRow key={delivery.id}>
-                          <TableCell className="font-medium">
-                            {delivery.resident.name ?? 'Unnamed resident'}
+                          <TableCell>
+                            <ResidentLabel
+                              resident={delivery.resident}
+                              className="font-medium"
+                            />
                           </TableCell>
                           <TableCell>
                             {delivery.barangay?.name ?? 'Unknown barangay'}
@@ -323,8 +327,11 @@ export function BroadcastDetailContent({
                     <TableBody>
                       {data.responses.map((response) => (
                         <TableRow key={response.id}>
-                          <TableCell className="font-medium">
-                            {response.resident.name ?? 'Unnamed resident'}
+                          <TableCell>
+                            <ResidentLabel
+                              resident={response.resident}
+                              className="font-medium"
+                            />
                           </TableCell>
                           <TableCell>
                             {optionLabels.get(response.selectedOptionId) ??
@@ -489,8 +496,11 @@ export function BroadcastDetailContent({
                 {pageDeliveries.length ? (
                   pageDeliveries.map((delivery) => (
                     <TableRow key={delivery.id}>
-                      <TableCell className="font-medium">
-                        {delivery.resident.name ?? 'Unnamed resident'}
+                      <TableCell>
+                        <ResidentLabel
+                          resident={delivery.resident}
+                          className="font-medium"
+                        />
                       </TableCell>
                       <TableCell>
                         {delivery.barangay?.name ?? 'Unknown barangay'}

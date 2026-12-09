@@ -5,6 +5,7 @@ import { cn } from 'cn';
 import { useEffect } from 'react';
 import { Map as AppMap } from '@/components/map';
 import { Button } from '@/components/ui/button';
+import { MapLoadError } from './map-load-error';
 import {
   Card,
   CardAction,
@@ -64,15 +65,10 @@ export function OpenReportsMinimap({ className }: { className?: string }) {
         </AppMap>
         <SeverityLegend inline className="absolute bottom-2 left-2" />
         {isError && (
-          <div
-            role="alert"
-            className="absolute inset-x-2 top-2 flex items-center justify-between gap-2 rounded-md border bg-background py-1 pr-1 pl-3 text-sm shadow-sm"
-          >
-            Couldn't load reports.
-            <Button size="sm" variant="outline" onClick={() => refetch()}>
-              Try again
-            </Button>
-          </div>
+          <MapLoadError
+            className="absolute inset-x-2 top-2"
+            onRetry={() => refetch()}
+          />
         )}
       </CardContent>
       <p className="-mt-1 px-4 pb-2 text-[10px] text-muted-foreground">
