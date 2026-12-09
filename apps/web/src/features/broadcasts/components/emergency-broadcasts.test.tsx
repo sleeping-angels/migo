@@ -536,7 +536,8 @@ describe('EmergencyBroadcasts', () => {
       screen.getByRole('button', { name: 'Respond by date' }),
     ).toBeDefined();
     expect(screen.getByLabelText('Respond by time').tagName).toBe('BUTTON');
-    expect(screen.queryByLabelText('Title')).toBeNull();
+    // The advisory panel unmounts once its exit animation ends.
+    await waitFor(() => expect(screen.queryByLabelText('Title')).toBeNull());
     fireEvent.change(screen.getByLabelText('Question'), {
       target: { value: 'Are you safe?' },
     });

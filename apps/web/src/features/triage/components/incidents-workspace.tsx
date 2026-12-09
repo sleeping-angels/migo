@@ -47,6 +47,7 @@ import {
 import { isNewReport } from '../lib/is-new-report';
 import { NewDot } from './new-dot';
 import { reportQueries } from '../queries';
+import { ScrollArea } from '@/components/ui/scroll-area';
 
 /**
  * `/dashboard/incidents`: the reports as a feed, a table or a board (`?view=`).
@@ -113,11 +114,15 @@ export function IncidentsWorkspace({
   };
 
   const list = (
-    <section aria-label="Reports" className="h-full overflow-y-auto">
-      <Reports {...pageProps}>
-        {(reports) => <ReportList reports={reports} selectedId={selectedId} />}
-      </Reports>
-    </section>
+    <ScrollArea className="h-full">
+      <section aria-label="Reports">
+        <Reports {...pageProps}>
+          {(reports) => (
+            <ReportList reports={reports} selectedId={selectedId} />
+          )}
+        </Reports>
+      </section>
+    </ScrollArea>
   );
   const table = (
     <section aria-label="Reports" className="h-full overflow-auto">
@@ -189,7 +194,11 @@ export function IncidentsWorkspace({
           </div>
         ) : (
           <ResizablePanelGroup key="feed" orientation="horizontal">
-            <ResizablePanel defaultSize="30" minSize="20">
+            <ResizablePanel
+              defaultSize="30"
+              minSize="20"
+              style={{ overflow: 'hidden' }}
+            >
               {list}
             </ResizablePanel>
             <ResizableHandle withHandle />

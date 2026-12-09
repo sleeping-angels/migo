@@ -44,6 +44,7 @@ import { reportQueries } from '../queries';
 import { ReportNotFound } from './report-not-found';
 import { ReportStatusActions } from './report-status-actions';
 import { reportTitle } from '../lib/report-title';
+import { ScrollArea } from '@/components/ui/scroll-area';
 
 /**
  * The quick view: a header over the chat and details panes, resizable side by
@@ -65,12 +66,11 @@ function QuickViewPanel({
     </section>
   );
   const detailsPane = (
-    <section
-      aria-label="Details"
-      className="flex h-full min-h-0 flex-col gap-6 overflow-y-auto p-4 *:shrink-0"
-    >
-      {details}
-    </section>
+    <ScrollArea className="h-full min-h-0">
+      <section aria-label="Details" className="flex flex-col gap-6 p-4">
+        {details}
+      </section>
+    </ScrollArea>
   );
 
   return (

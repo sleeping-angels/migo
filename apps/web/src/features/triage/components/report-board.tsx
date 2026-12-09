@@ -154,30 +154,32 @@ export function ReportBoard({
       onDragCancel={() => setDragged(undefined)}
     >
       {/* Scrolls sideways on every screen: six columns are wider than most. */}
-      <div className="flex h-full gap-3 overflow-x-auto p-3">
-        {reportStatusSchema.options.map((status) => (
-          <BoardColumn
-            key={status}
-            status={status}
-            count={columns[status].length}
-            dragged={dragged}
-          >
-            {columns[status].map((report) => (
-              <li
-                key={report.id}
-                className="animate-in fade-in slide-in-from-top-1 duration-300 motion-reduce:animate-none"
-              >
-                <BoardCard
-                  report={report}
-                  now={now}
-                  selected={report.id === selectedId}
-                  canDrag={!isMobile}
-                />
-              </li>
-            ))}
-          </BoardColumn>
-        ))}
-      </div>
+      <ScrollArea orientation="horizontal" className="h-full">
+        <div className="flex h-full gap-3 p-3">
+          {reportStatusSchema.options.map((status) => (
+            <BoardColumn
+              key={status}
+              status={status}
+              count={columns[status].length}
+              dragged={dragged}
+            >
+              {columns[status].map((report) => (
+                <li
+                  key={report.id}
+                  className="animate-in fade-in slide-in-from-top-1 duration-300 motion-reduce:animate-none"
+                >
+                  <BoardCard
+                    report={report}
+                    now={now}
+                    selected={report.id === selectedId}
+                    canDrag={!isMobile}
+                  />
+                </li>
+              ))}
+            </BoardColumn>
+          ))}
+        </div>
+      </ScrollArea>
       {/* A copy that follows the pointer, so no column's scroll clips it. */}
       <DragOverlay>
         {dragged && <CardBody report={dragged} now={now} selected={false} />}

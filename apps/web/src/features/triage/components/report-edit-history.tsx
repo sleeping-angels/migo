@@ -5,6 +5,7 @@ import {
   SEX_LABELS,
 } from '@repo/shared';
 import { formatTime, label } from '@/lib/format';
+import { ScrollArea } from '@/components/ui/scroll-area';
 
 /** What each edited field is called in the history. */
 const FIELD_LABELS: Record<string, string> = {
@@ -95,18 +96,20 @@ export function ReportEditHistory({ edits }: { edits: ReportEdit[] }) {
     return <p className="px-4 text-sm text-muted-foreground">No edits yet</p>;
   }
   return (
-    <ol className="flex flex-col gap-4 overflow-y-auto px-4 pb-4">
-      {edits.map((edit) => (
-        <li key={edit.id} className="flex flex-col gap-0.5 text-sm">
-          <span className="font-medium">
-            {FIELD_LABELS[edit.field] ?? label(edit.field)}
-          </span>
-          <span className="break-words">{describe(edit)}</span>
-          <span className="text-xs text-muted-foreground">
-            {edit.responder?.name ?? 'Resident'} · {formatTime(edit.editedAt)}
-          </span>
-        </li>
-      ))}
-    </ol>
+    <ScrollArea className="min-h-0 flex-1">
+      <ol className="flex flex-col gap-4 px-4 pb-4">
+        {edits.map((edit) => (
+          <li key={edit.id} className="flex flex-col gap-0.5 text-sm">
+            <span className="font-medium">
+              {FIELD_LABELS[edit.field] ?? label(edit.field)}
+            </span>
+            <span className="break-words">{describe(edit)}</span>
+            <span className="text-xs text-muted-foreground">
+              {edit.responder?.name ?? 'Resident'} · {formatTime(edit.editedAt)}
+            </span>
+          </li>
+        ))}
+      </ol>
+    </ScrollArea>
   );
 }

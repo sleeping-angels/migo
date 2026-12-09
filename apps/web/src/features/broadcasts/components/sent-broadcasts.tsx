@@ -36,6 +36,7 @@ import {
   NO_FILTERS,
 } from '../lib/broadcasts-search';
 import { broadcastQueries } from '../queries';
+import { ScrollArea } from '@/components/ui/scroll-area';
 
 const SORT_LABELS: Record<BroadcastSort, string> = {
   'sent.desc': 'Newest first',
@@ -134,51 +135,53 @@ export function SentBroadcasts({
         </div>
       </div>
 
-      <div className="flex min-h-0 flex-col gap-3 md:flex-1 md:overflow-y-auto md:overscroll-contain">
-        {isPending ? (
-          <div
-            aria-busy="true"
-            aria-label="Loading broadcasts"
-            className="contents"
-          >
-            <Skeleton className="h-28 w-full" />
-            <Skeleton className="h-28 w-full" />
-          </div>
-        ) : isError ? (
-          <LoadError what="broadcasts" onRetry={() => void refetch()} />
-        ) : data.items.length ? (
-          data.items.map((broadcast) => (
-            <BroadcastCard key={broadcast.id} broadcast={broadcast} />
-          ))
-        ) : (
-          <Empty className="rounded-xl border">
-            <EmptyHeader>
-              <EmptyMedia variant="icon">
-                <Radio />
-              </EmptyMedia>
-              <EmptyTitle>
-                {filtered
-                  ? 'No broadcasts match your filters'
-                  : search
-                    ? 'No broadcasts match your search'
-                    : 'No broadcasts yet'}
-              </EmptyTitle>
-            </EmptyHeader>
-            {/* Filters are named first: clearing them is one click away. */}
-            {filtered && (
-              <EmptyContent>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setListParams(NO_FILTERS)}
-                >
-                  Clear filters
-                </Button>
-              </EmptyContent>
-            )}
-          </Empty>
-        )}
-      </div>
+      <ScrollArea className="md:min-h-0 md:flex-1">
+        <div className="flex flex-col gap-3">
+          {isPending ? (
+            <div
+              aria-busy="true"
+              aria-label="Loading broadcasts"
+              className="contents"
+            >
+              <Skeleton className="h-28 w-full" />
+              <Skeleton className="h-28 w-full" />
+            </div>
+          ) : isError ? (
+            <LoadError what="broadcasts" onRetry={() => void refetch()} />
+          ) : data.items.length ? (
+            data.items.map((broadcast) => (
+              <BroadcastCard key={broadcast.id} broadcast={broadcast} />
+            ))
+          ) : (
+            <Empty className="rounded-xl border">
+              <EmptyHeader>
+                <EmptyMedia variant="icon">
+                  <Radio />
+                </EmptyMedia>
+                <EmptyTitle>
+                  {filtered
+                    ? 'No broadcasts match your filters'
+                    : search
+                      ? 'No broadcasts match your search'
+                      : 'No broadcasts yet'}
+                </EmptyTitle>
+              </EmptyHeader>
+              {/* Filters are named first: clearing them is one click away. */}
+              {filtered && (
+                <EmptyContent>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setListParams(NO_FILTERS)}
+                  >
+                    Clear filters
+                  </Button>
+                </EmptyContent>
+              )}
+            </Empty>
+          )}
+        </div>
+      </ScrollArea>
       {data && pageCount > 1 && (
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p aria-live="polite" className="text-sm text-muted-foreground">
