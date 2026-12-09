@@ -145,12 +145,15 @@ export interface FeedPageOptions extends FeedOptions {
  */
 const typeName = sql`(select t.name from incident_type t where t.id = ${report.incidentTypeId})`;
 
-/** The day a report was received in the Philippines (UTC+8 all year); timestamps are stored in UTC. */
-const receivedDay = sql`(${report.createdAt} + interval '8 hours')::date`;
+/**
+ * The 5-minute window a report was received in, so reports that arrive close
+ * together still order by the later sort keys (severity first by default).
+ */
+const receivedWindow = sql`floor(extract(epoch from ${report.createdAt}) / 300)`;
 
 /**
- * The feed's order, key by key. Received sorts by day, so later keys order
- * each day's reports. Reports without a sorted field go last, and ties go by
+ * The feed's order, key by key. Received sorts by 5-minute window, so later
+ * keys order the reports within each window. Reports without a sorted field go last, and ties go by
  * time received: in the received key's direction, or newest first without one.
  */
 function feedOrder(keys: ReportSort[]): SQL[] {
@@ -160,7 +163,7 @@ function feedOrder(keys: ReportSort[]): SQL[] {
     // The enum's order is low to critical, so it sorts by urgency.
     if (field === 'severity') return sql`${report.severity} ${way} nulls last`;
     if (field === 'type') return sql`${typeName} ${way} nulls last`;
-    return sql`${receivedDay} ${way}`;
+    return sql`${receivedWindow} ${way}`;
   });
   const received = keys
     .map(parseReportSort)
