@@ -22,6 +22,11 @@ describe('matchChoice', () => {
   it('returns null without a match', () => {
     expect(matchChoice('quake', types, namesOf)).toBeNull();
   });
+
+  it('ignores punctuation, emoji and "po"', () => {
+    expect(matchChoice('Flood po! 🙏', types, namesOf)).toBe(types[1]);
+    expect(matchChoice('🙏', types, namesOf)).toBeNull();
+  });
 });
 
 describe('contactNumberSchema', () => {

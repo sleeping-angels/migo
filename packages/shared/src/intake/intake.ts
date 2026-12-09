@@ -37,18 +37,33 @@ export const SEVERITY_LABELS: Record<SeverityLevel, string> = {
 };
 
 /**
- * The option whose names include `text`, ignoring case and surrounding
- * spaces, or null.
+ * A typed reply as chat compares it: lowercase, without punctuation, emoji
+ * or the polite "po", so "Confirm po!" reads as "confirm".
+ */
+export function normalizeReply(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/['’]/g, '')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .split(' ')
+    .filter((word) => word && word !== 'po')
+    .join(' ');
+}
+
+/**
+ * The option whose names include `text`, compared by {@link normalizeReply},
+ * or null.
  */
 export function matchChoice<T>(
   text: string,
   options: readonly T[],
   namesOf: (option: T) => string[],
 ): T | null {
-  const key = text.trim().toLowerCase();
+  const key = normalizeReply(text);
+  if (!key) return null;
   return (
     options.find((option) =>
-      namesOf(option).some((name) => name.toLowerCase() === key),
+      namesOf(option).some((name) => normalizeReply(name) === key),
     ) ?? null
   );
 }
