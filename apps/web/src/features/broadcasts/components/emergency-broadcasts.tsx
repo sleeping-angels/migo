@@ -10,7 +10,7 @@ import {
 } from '@repo/shared';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Plus, Radio, SearchIcon, Send, X } from 'lucide-react';
+import { Plus, Send, X } from 'lucide-react';
 import { DateTimePicker } from '@/components/date-time-picker';
 import { LoadError } from '@/components/load-error';
 import { Button } from '@/components/ui/button';
@@ -23,12 +23,6 @@ import {
 } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
-  Empty,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from '@/components/ui/empty';
-import {
   Field,
   FieldDescription,
   FieldGroup,
@@ -37,11 +31,6 @@ import {
   FieldSet,
 } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-} from '@/components/ui/input-group';
 import { Label } from '@/components/ui/label';
 import {
   ResizableHandle,
@@ -55,7 +44,8 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { BarangayMap, geoQueries } from '@/features/geo';
 import { label } from '@/lib/format';
-import { BroadcastCard } from './broadcast-card';
+import { SentBroadcasts } from './sent-broadcasts';
+import type { BroadcastsSearch } from '../lib/broadcasts-search';
 import { formatDeliverySummary } from '../lib/delivery-summary';
 import {
   broadcastQueries,
@@ -131,15 +121,22 @@ function toLocalDateTime(date: Date) {
     .slice(0, 16);
 }
 
-/** `/dashboard/broadcasts`: compose an advisory beside the ones already sent. */
-export function EmergencyBroadcasts() {
+/**
+ * `/dashboard/broadcasts`: compose an advisory beside the ones already sent,
+ * whose search, filters, sort and page come from the URL.
+ */
+export function EmergencyBroadcasts({
+  params = {},
+}: {
+  params?: BroadcastsSearch;
+}) {
   const isMobile = useIsMobile();
 
   if (isMobile) {
     return (
       <div className="flex flex-col gap-4">
         <ComposeCard />
-        <SentAdvisories />
+        <SentBroadcasts params={params} />
       </div>
     );
   }
@@ -153,7 +150,7 @@ export function EmergencyBroadcasts() {
       </ResizablePanel>
       <ResizableHandle withHandle />
       <ResizablePanel defaultSize="55" minSize="35" className="p-px pl-3">
-        <SentAdvisories />
+        <SentBroadcasts params={params} />
       </ResizablePanel>
     </ResizablePanelGroup>
   );
@@ -623,7 +620,6 @@ function ComposeCard() {
   );
 }
 
-/** Sent broadcasts, searchable and paginated, scrolling under a fixed header. */
 function residents(count: number) {
   return `${count} ${count === 1 ? 'resident' : 'residents'}`;
 }
@@ -648,104 +644,5 @@ function ReachEstimate({ target }: { target: BroadcastReachQuery }) {
       Reaches {residents(data.reachable)} now · {data.outsideWindow} outside the
       24-hour Messenger window · {data.unreachable} never messaged the Page
     </p>
-  );
-}
-
-function SentAdvisories() {
-  const [filter, setFilter] = useState('');
-  const [page, setPage] = useState(1);
-  const { data, isPending, isError, refetch } = useQuery(
-    broadcastQueries.page(page, filter),
-  );
-  const pageCount = Math.ceil((data?.total ?? 0) / 5);
-  const pageStart = (page - 1) * 5;
-
-  return (
-    <section
-      aria-labelledby="sent-broadcasts"
-      className="flex flex-col gap-3 md:h-full md:min-h-0"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="sent-broadcasts" className="font-medium">
-          Broadcasts
-        </h2>
-        <InputGroup className="w-full sm:w-64">
-          <InputGroupAddon>
-            <SearchIcon />
-          </InputGroupAddon>
-          <InputGroupInput
-            aria-label="Search broadcasts"
-            value={filter}
-            onChange={(event) => {
-              setFilter(event.target.value);
-              setPage(1);
-            }}
-            placeholder="Search broadcasts"
-          />
-        </InputGroup>
-      </div>
-
-      <div className="flex min-h-0 flex-col gap-3 md:flex-1 md:overflow-y-auto md:overscroll-contain">
-        {isPending ? (
-          <div
-            aria-busy="true"
-            aria-label="Loading broadcasts"
-            className="contents"
-          >
-            <Skeleton className="h-28 w-full" />
-            <Skeleton className="h-28 w-full" />
-          </div>
-        ) : isError ? (
-          <LoadError what="broadcasts" onRetry={() => void refetch()} />
-        ) : data.items.length ? (
-          data.items.map((broadcast) => (
-            <BroadcastCard key={broadcast.id} broadcast={broadcast} />
-          ))
-        ) : (
-          <Empty className="rounded-xl border">
-            <EmptyHeader>
-              <EmptyMedia variant="icon">
-                <Radio />
-              </EmptyMedia>
-              <EmptyTitle>
-                {filter
-                  ? 'No broadcasts match your search'
-                  : 'No broadcasts yet'}
-              </EmptyTitle>
-            </EmptyHeader>
-          </Empty>
-        )}
-      </div>
-      {data && pageCount > 1 && (
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <p aria-live="polite" className="text-sm text-muted-foreground">
-            Showing {pageStart + 1}–
-            {Math.min(pageStart + data.items.length, data.total)} of{' '}
-            {data.total} broadcasts
-          </p>
-          <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={page === 1}
-              onClick={() => setPage((current) => current - 1)}
-            >
-              Previous
-            </Button>
-            <span className="text-sm text-muted-foreground">
-              Page {page} of {pageCount}
-            </span>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={page >= pageCount}
-              onClick={() => setPage((current) => current + 1)}
-            >
-              Next
-            </Button>
-          </div>
-        </div>
-      )}
-    </section>
   );
 }

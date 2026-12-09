@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { geoPoint, stringToDate } from '../codecs.js';
+import { geoPoint, listParam, stringToDate } from '../codecs.js';
 import { messageAttachmentsSchema } from '../channels/message.js';
 import {
   anyoneHurtSchema,
@@ -74,14 +74,6 @@ export const DEFAULT_REPORT_SORT: ReportSort[] = [
   'severity.desc',
   'type.asc',
 ];
-
-/** A query param that may repeat, read as a list whether it came once or more. */
-function listParam<T extends z.ZodType>(item: T, max: number) {
-  return z.preprocess(
-    (value) => (typeof value === 'string' ? [value] : value),
-    z.array(item).min(1).max(max),
-  );
-}
 
 /** A status filter; `open` stands for every open status. */
 export const reportStatusFilterSchema = z.enum([

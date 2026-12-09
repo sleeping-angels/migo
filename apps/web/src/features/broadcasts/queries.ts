@@ -7,6 +7,7 @@ import {
   publicAdvisorySchema,
   createdReportSchema,
   type BroadcastDetail,
+  type BroadcastPageQuery,
   type BroadcastReachQuery,
   type AdvisoryCreate,
   type BroadcastSummary,
@@ -19,7 +20,7 @@ import {
   useMutation,
   useQueryClient,
 } from '@tanstack/react-query';
-import { api } from '@/lib/api';
+import { api, queryString } from '@/lib/api';
 
 const SURVEY_RESPONSE_REFRESH_MS = 15_000;
 
@@ -49,16 +50,18 @@ export const broadcastQueries = {
         ),
     }),
 
-  /** One page of sent broadcasts, newest first. */
-  page: (page: number, search: string) =>
+  /**
+   * One page of sent broadcasts, searched, filtered and sorted. The last page
+   * stays up while the next loads.
+   */
+  page: (query: Partial<BroadcastPageQuery>) =>
     queryOptions({
-      queryKey: [...broadcastQueries.all(), 'page', page, search],
+      queryKey: [...broadcastQueries.all(), 'page', query],
       queryFn: ({ signal }) =>
-        api.get(
-          `/broadcasts?page=${page}&search=${encodeURIComponent(search)}`,
-          broadcastPageSchema,
-          { signal },
-        ),
+        api.get(`/broadcasts?${queryString(query)}`, broadcastPageSchema, {
+          signal,
+        }),
+      placeholderData: keepPreviousData,
     }),
 
   /** One sent broadcast, refreshing active surveys for newly recorded answers. */

@@ -159,11 +159,38 @@ describe('/broadcasts/advisories', () => {
     expect(broadcasts.findBroadcastPage).toHaveBeenCalledWith({
       page: 2,
       search: 'wind',
+      sort: 'sent.desc',
     });
   });
 
-  it('returns 400 for an invalid broadcast page', async () => {
-    const res = await request(app.getHttpServer()).get('/broadcasts?page=0');
+  it('reads repeated filters as lists and one value as a list of one', async () => {
+    broadcasts.findBroadcastPage.mockResolvedValue(page);
+
+    const res = await request(app.getHttpServer()).get(
+      `/broadcasts?kind=survey&hazard=flood&hazard=landslide&barangay=${id}&sent=7d&sort=title.asc`,
+    );
+
+    expect(res.status).toBe(200);
+    expect(broadcasts.findBroadcastPage).toHaveBeenCalledWith({
+      page: 1,
+      search: '',
+      sort: 'title.asc',
+      kind: ['survey'],
+      hazard: ['flood', 'landslide'],
+      barangay: [id],
+      sent: '7d',
+    });
+  });
+
+  it.each([
+    'page=0',
+    'sort=sent',
+    'kind=alert',
+    'barangay=not-an-id',
+    'sent=1y',
+    'unknown=1',
+  ])('returns 400 for a broadcast page with %s', async (params) => {
+    const res = await request(app.getHttpServer()).get(`/broadcasts?${params}`);
 
     expect(res.status).toBe(400);
     expect(broadcasts.findBroadcastPage).not.toHaveBeenCalled();

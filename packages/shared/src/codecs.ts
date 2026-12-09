@@ -6,6 +6,14 @@ export const stringToDate = z.codec(z.iso.datetime(), z.date(), {
   encode: (date) => date.toISOString(),
 });
 
+/** A query param that may repeat, read as a list whether it came once or more. */
+export function listParam<T extends z.ZodType>(item: T, max: number) {
+  return z.preprocess(
+    (value) => (typeof value === 'string' ? [value] : value),
+    z.array(item).min(1).max(max),
+  );
+}
+
 /** WGS 84 coordinates. */
 export const geoPoint = z.object({
   lng: z.number().min(-180).max(180),
