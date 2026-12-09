@@ -6,6 +6,7 @@ import {
   matchChoice,
   type MessageIntent,
   type OfficeInfo,
+  OPEN_REPORT_MINUTES,
   type ParsedReport,
   type SourceChannel,
 } from '@repo/shared';
@@ -98,6 +99,49 @@ export const NEW_REPORT_CHOICE = 'New report';
 /** Asks how the resident's latest report is going, as a tap or typed in any case. */
 export const CHECK_STATUS_CHOICE = 'Check status';
 
+/** Sent for "New report"; the answer files the report. */
+export const DESCRIBE_ASK = 'What happened, and where?';
+
+/** Greetings and thanks, which start no report. */
+const SMALL_TALK = [
+  'hi',
+  'hello',
+  'hey',
+  'good morning',
+  'good afternoon',
+  'good evening',
+  'maayong aga',
+  'maayong hapon',
+  'maayong gab i',
+  'thanks',
+  'thank you',
+  'salamat',
+  'ok',
+  'okay',
+];
+
+function isSmallTalk(text: string) {
+  return matchChoice(text, [true], () => SMALL_TALK) !== null;
+}
+
+/** Whether an ISO time is recent enough to still be answered. */
+function isRecent(iso: string | null | undefined, now = new Date()) {
+  return (
+    !!iso &&
+    now.getTime() - new Date(iso).getTime() < OPEN_REPORT_MINUTES * 60_000
+  );
+}
+
+/** Whether a message reads as no incident: unclear, naming no type or place. */
+function isUnclear(classified: ClassifiedMessage) {
+  const sure = sureOf(classified.fields);
+  return (
+    classified.intent.value === 'unclear' &&
+    sure('incidentType') == null &&
+    sure('locationText') == null
+  );
+}
+
 /** Whether a message asks for another report, tapped or typed. */
 function isNewReport(text: string) {
   return (
@@ -147,6 +191,11 @@ export interface IntakeState {
   review?: ReviewState | null;
   /** Where the resident is in editing their profile; null when they aren't. */
   profile?: ProfileState | null;
+  /**
+   * When "New report" asked what happened, as an ISO string; the next message
+   * files a new report. Null once it's answered.
+   */
+  describe?: string | null;
   /**
    * The unconfirmed report the profile interrupted, whose questions or review
    * card come back after it; null once the card is shown. Without it, a report
@@ -216,13 +265,7 @@ export class ChatIntakeService implements OnModuleInit {
     const { residentId } = recorded;
     await this.privacyNotice.show(residentId, channel);
     // Answered from any step: these start nothing and change no report.
-    if (text === GET_STARTED_PAYLOAD) {
-      const greeting = greetingReply(await this.info.office());
-      await this.channels.send(residentId, channel, greeting, {
-        choices: [NEW_REPORT_CHOICE, CHECK_STATUS_CHOICE, EDIT_PROFILE_CHOICE],
-      });
-      return;
-    }
+    if (text === GET_STARTED_PAYLOAD) return this.greet(channel, residentId);
     if (isCheckStatus(text)) {
       return this.answerStatus(channel, residentId);
     }
@@ -264,9 +307,19 @@ export class ChatIntakeService implements OnModuleInit {
       // Not a profile answer: handled like any message.
       await thread.setState({ profile: null });
     }
+    // "New report" asks for the incident; the next message files it, so no
+    // report is ever filed empty.
+    const { describe } = (await thread.state) ?? {};
+    if (describe) await thread.setState({ describe: null });
+    if (newReport) {
+      await thread.setState({ describe: new Date().toISOString() });
+      await this.channels.send(residentId, channel, DESCRIBE_ASK);
+      return;
+    }
+    const described = isRecent(describe) && !!text && !cancelReport;
     // Only a conversation's first message can be something other than a report.
     const first =
-      !newReport && !(await intake.hasOpenReport(recorded.residentId, channel));
+      described || !(await intake.hasOpenReport(recorded.residentId, channel));
     // The report went quiet but may still be pending, so the tap can still
     // cancel it. Never start a report from the tap meant to cancel one.
     if (first && cancelReport) {
@@ -292,6 +345,10 @@ export class ChatIntakeService implements OnModuleInit {
     if (!first || !text) classified = null;
     // A classification past the intent deadline, still filling the fields.
     let late: Promise<ClassifiedMessage | null> | undefined;
+    if (first && text && !described) {
+      // Small talk starts nothing, even with the classifier down.
+      if (isSmallTalk(text)) return this.greet(channel, residentId);
+    }
     if (first && text) {
       if (classified === undefined) {
         const classifying = this.classify(text);
@@ -299,6 +356,9 @@ export class ChatIntakeService implements OnModuleInit {
         if (result === LATE) late = classifying;
         classified = result === LATE ? null : result;
       }
+    }
+    // After "New report", the message is the incident, whatever it reads as.
+    if (first && text && !described && classified) {
       if (isSure(classified, 'question')) {
         return this.answerQuestion(channel, recorded.residentId, text);
       }
@@ -308,12 +368,17 @@ export class ChatIntakeService implements OnModuleInit {
       if (isSure(classified, 'status')) {
         return this.answerStatus(channel, recorded.residentId);
       }
+      // A greeting or thanks files nothing. A failed or late read still
+      // files, so an emergency is never held up by the classifier.
+      if (isUnclear(classified)) {
+        return this.greet(channel, residentId);
+      }
     }
 
     const { reportId, created } = await intake.receiveMessage({
       ...recorded,
       channel,
-      newReport,
+      newReport: described,
     });
     const turn = { channel, residentId: recorded.residentId, reportId };
 
@@ -936,6 +1001,14 @@ export class ChatIntakeService implements OnModuleInit {
     }
     await this.channels.send(residentId, channel, reply.text, {
       choices: reply.choices,
+    });
+  }
+
+  /** Greets with what MIGO is for and the hotline, starting no report. */
+  private async greet(channel: SourceChannel, residentId: string) {
+    const greeting = greetingReply(await this.info.office());
+    await this.channels.send(residentId, channel, greeting, {
+      choices: [NEW_REPORT_CHOICE, CHECK_STATUS_CHOICE, EDIT_PROFILE_CHOICE],
     });
   }
 

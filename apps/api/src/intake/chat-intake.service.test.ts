@@ -21,6 +21,7 @@ import type { ResidentsService } from '../residents/residents.service.js';
 import type { ClassifiedMessage } from './classifier.js';
 import {
   ChatIntakeService,
+  DESCRIBE_ASK,
   FINISH_CHOICES,
   FOLLOW_UP_REPLY,
   GET_STARTED_PAYLOAD,
@@ -393,20 +394,43 @@ describe('ChatIntakeService', () => {
     expect(sent()).toEqual([RECEIVED_REPLY, QUESTIONS.incidentType.ask]);
   });
 
-  it('treats an unclear message as an incident', async () => {
+  it('greets instead of filing an unclear message', async () => {
     intake.hasOpenReport.mockResolvedValue(false);
     classifier.classify.mockResolvedValue(classified({}, 'unclear'));
+
+    await service.handle('messenger', recorded, 'musta kayo', thread);
+
+    expect(intake.receiveMessage).not.toHaveBeenCalled();
+    expect(sent()).toEqual([greetingReply(office)]);
+  });
+
+  it('greets small talk without classifying it', async () => {
+    intake.hasOpenReport.mockResolvedValue(false);
+
+    await service.handle('messenger', recorded, 'Hello po!', thread);
+
+    expect(classifier.classify).not.toHaveBeenCalled();
+    expect(intake.receiveMessage).not.toHaveBeenCalled();
+    expect(sent()).toEqual([greetingReply(office)]);
+  });
+
+  it('files an unclear message that names a place', async () => {
+    intake.hasOpenReport.mockResolvedValue(false);
+    classifier.classify.mockResolvedValue(
+      classified(
+        { locationText: { value: 'Tacas bridge', confidence: 0.9 } },
+        'unclear',
+      ),
+    );
     intake.receiveMessage.mockResolvedValue({
       reportId: 'report-1',
       created: true,
     });
     intake.missingFields.mockResolvedValue(ALL);
 
-    await service.handle('messenger', recorded, 'hello', thread);
+    await service.handle('messenger', recorded, 'Tacas bridge', thread);
 
     expect(intake.receiveMessage).toHaveBeenCalled();
-    expect(info.answer).not.toHaveBeenCalled();
-    expect(sent()).toEqual([RECEIVED_REPLY, QUESTIONS.incidentType.ask]);
   });
 
   it('does not classify while a report is open', async () => {
@@ -853,7 +877,7 @@ describe('ChatIntakeService', () => {
     it('asks again when a description fills nothing', async () => {
       followUp(ALL, ALL);
       classifier.classify.mockResolvedValue(classified());
-      await service.handle('messenger', recorded, 'hello', thread);
+      await service.handle('messenger', recorded, 'grabe ini', thread);
       expect(intake.saveParse).not.toHaveBeenCalled();
       expect(sent()).toEqual([
         `${QUESTIONS.incidentType.retry} ${QUESTIONS.incidentType.ask}`,
@@ -1747,18 +1771,28 @@ describe('ChatIntakeService', () => {
     expect(intake.answer).toHaveBeenCalledWith('report-1', { isProxy: false });
   });
 
-  it('starts another report on request', async () => {
+  it('asks what happened on "New report", filing nothing yet', async () => {
+    await service.handle('messenger', recorded, 'new REPORT', thread);
+
+    expect(intake.receiveMessage).not.toHaveBeenCalled();
+    expect(sent()).toEqual([DESCRIBE_ASK]);
+  });
+
+  it('files the message after "New report" as a new report', async () => {
+    thread = threadWith({ describe: new Date().toISOString() });
+    classifier.classify.mockResolvedValue(classified({}, 'unclear'));
     intake.receiveMessage.mockResolvedValue({
       reportId: 'report-2',
       created: true,
     });
     intake.missingFields.mockResolvedValue(['incidentType']);
 
-    await service.handle('messenger', recorded, 'new REPORT', thread);
+    await service.handle('messenger', recorded, 'basta grabe', thread);
 
     expect(intake.receiveMessage).toHaveBeenCalledWith(
       expect.objectContaining({ newReport: true }),
     );
+    expect(thread.setState).toHaveBeenCalledWith({ describe: null });
     expect(sent()).toEqual([RECEIVED_REPLY, QUESTIONS.incidentType.ask]);
   });
 
@@ -2039,18 +2073,13 @@ describe('ChatIntakeService', () => {
       });
     });
 
-    it('starts a new report mid-profile', async () => {
+    it('asks for a new report mid-profile', async () => {
       editing(card);
-      intake.receiveMessage.mockResolvedValue({
-        reportId: 'report-2',
-        created: true,
-      });
-      intake.missingFields.mockResolvedValue(['incidentType']);
 
       await service.handle('messenger', recorded, NEW_REPORT_CHOICE, thread);
 
       expect(profiles.answer).not.toHaveBeenCalled();
-      expect(sent()).toEqual([RECEIVED_REPLY, QUESTIONS.incidentType.ask]);
+      expect(sent()).toEqual([DESCRIBE_ASK]);
     });
 
     it('goes back to an unfinished report after Done', async () => {
