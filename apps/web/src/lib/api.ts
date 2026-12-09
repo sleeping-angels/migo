@@ -72,6 +72,20 @@ async function request<S extends z.ZodType = z.ZodVoid>(
   return schema.parse(await res.json());
 }
 
+/**
+ * A query string the API reads its search, filters and sort from: a list
+ * repeats its param once per value, and unset or blank ones are left out.
+ */
+export function queryString(query: Record<string, unknown>) {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(query)) {
+    for (const item of [value].flat()) {
+      if (item !== undefined && item !== '') params.append(key, String(item));
+    }
+  }
+  return params.toString();
+}
+
 /** A write with a JSON body; pass a schema to parse the response. */
 const send =
   (method: Method) =>
