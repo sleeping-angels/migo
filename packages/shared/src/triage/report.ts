@@ -66,8 +66,8 @@ export function parseReportSort(key: ReportSort) {
 }
 
 /**
- * The feed's default order, for triage: the day received (newest first), then
- * the most severe, then the incident type A to Z.
+ * The feed's default order, for triage: the 5-minute window received (newest
+ * first), then the most severe, then the incident type A to Z.
  */
 export const DEFAULT_REPORT_SORT: ReportSort[] = [
   'received.desc',
