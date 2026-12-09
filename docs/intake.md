@@ -40,6 +40,10 @@ The dashboard header's New report button opens the form from any page and, once 
 
 It's rate limited per IP to 5 a minute and 30 an hour (429 over that), loose enough for residents behind one carrier or barangay hall IP. The page uses geo's `LocationPicker` like the dashboard form, and after sending shows the `/status/:token` link, the tracking code and the hotlines.
 
+## Chat flow diagram
+
+`CHAT_FLOW` (`packages/shared/src/intake/chat-flow.ts`) describes the conversation below for responders: its steps, what MIGO says and offers at each, and the moves between them. The Help page draws it ([admin.md](admin.md)). Update it in the same PR as a change to the conversation. `apps/api/src/intake/chat-flow.test.ts` fails when a step's quoted text or buttons differ from what chat sends, and the shared test when a move names an unknown step or a step can't be reached. The moves themselves aren't checked against the code.
+
 ## Questions
 
 After the first message, the bot asks for the details the report still lacks, one at a time, in `INTAKE_FIELDS` order:

@@ -1,5 +1,6 @@
 export { reportQueries } from './queries';
 export { IncidentDetail } from './components/incident-detail';
+export { STATUS_ACTION_LABELS } from './lib/status-actions';
 export { IncidentsWorkspace } from './components/incidents-workspace';
 export { ReportTrends } from './components/report-trends';
 export { ReportQueue } from './components/report-queue';

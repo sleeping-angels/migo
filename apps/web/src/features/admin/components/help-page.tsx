@@ -1,15 +1,16 @@
-import { type ReportStatus, UNDO_STATUS_SECONDS } from '@repo/shared';
+import { UNDO_STATUS_SECONDS } from '@repo/shared';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { ArrowRight, Check, Minus } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { ReportPin } from '@/components/report-pin';
-import { SeverityBadge, StatusBadge } from '@/components/report-badges';
+import { SeverityBadge } from '@/components/report-badges';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Kbd } from '@/components/ui/kbd';
 import { authQueries } from '@/features/auth';
 import { ServiceStatus } from '@/features/health';
+import { ChatFlow, StatusFlow } from './help-flows';
 import { FacilityBadge } from '@/components/facility-pin';
 import { FACILITY_KINDS, type FacilityKind } from '@/lib/facility-kinds';
 
@@ -26,15 +27,6 @@ type PageTo =
   | '/dashboard/admin/barangays'
   | '/dashboard/admin/knowledge'
   | '/dashboard/admin/office';
-
-/* The main path a report takes, with what each step means. */
-const flow: { status: ReportStatus; meaning: string }[] = [
-  { status: 'pending', meaning: 'New. Call back to confirm.' },
-  { status: 'validated', meaning: 'Real. Send help.' },
-  { status: 'dispatched', meaning: 'Team on the way.' },
-  { status: 'resolved', meaning: 'Situation handled.' },
-  { status: 'closed', meaning: 'Nothing left to do.' },
-];
 
 const pinExamples = [
   { code: 'fire', name: 'Fire', severity: 'critical' },
@@ -191,30 +183,6 @@ function Roles({ role }: { role?: string }) {
   );
 }
 
-function ReportFlow() {
-  return (
-    <ol className="flex flex-col gap-2 md:flex-row md:items-start">
-      {flow.map(({ status, meaning }, i) => (
-        <li
-          key={status}
-          className="flex items-center gap-3 md:flex-1 md:flex-col md:items-start md:gap-1.5"
-        >
-          <div className="flex w-28 shrink-0 items-center md:w-full">
-            <StatusBadge status={status} />
-            {i < flow.length - 1 && (
-              <ArrowRight
-                aria-hidden
-                className="mx-auto hidden size-4 text-muted-foreground md:block"
-              />
-            )}
-          </div>
-          <span className="text-muted-foreground md:pr-3">{meaning}</span>
-        </li>
-      ))}
-    </ol>
-  );
-}
-
 export function HelpPage() {
   const { data: session } = useQuery(authQueries.session());
   const role = session?.user.role ?? undefined;
@@ -229,15 +197,15 @@ export function HelpPage() {
       </div>
 
       <Group title="Reports">
+        <Section title="How residents report in chat">
+          <ChatFlow />
+        </Section>
         <Section
           title="Handle a report"
           to="/dashboard/incidents"
           linkLabel="Incidents"
         >
-          <ReportFlow />
-          <Row visual={<StatusBadge status="invalid" />}>
-            Fake, duplicate or mistaken. Can’t be reopened.
-          </Row>
+          <StatusFlow />
           <Divider />
           <Steps>
             {[

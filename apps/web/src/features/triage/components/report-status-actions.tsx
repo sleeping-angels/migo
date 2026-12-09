@@ -18,16 +18,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { label } from '@/lib/format';
 import { useMoveStatus } from '../hooks/use-move-status';
-
-/** The button for moving a report to each status. */
-const ACTION_LABELS: Record<ReportStatus, string> = {
-  pending: 'Mark pending',
-  validated: 'Validate',
-  dispatched: 'Mark dispatched',
-  resolved: 'Mark resolved',
-  closed: 'Close report',
-  invalid: 'Mark invalid',
-};
+import { STATUS_ACTION_LABELS } from '../lib/status-actions';
 
 /** Moves that need real judgment ask first; the rest run on click. */
 const CONFIRMS: Partial<
@@ -82,14 +73,14 @@ export function ReportStatusActions({
           disabled={isPending}
           onClick={() => change(to)}
         >
-          {ACTION_LABELS[to]}
+          {STATUS_ACTION_LABELS[to]}
         </Button>
       );
     }
     return (
       <ConfirmStatusButton
         key={to}
-        label={ACTION_LABELS[to]}
+        label={STATUS_ACTION_LABELS[to]}
         variant={variant}
         disabled={isPending}
         destructive={to === 'invalid'}
