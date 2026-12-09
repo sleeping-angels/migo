@@ -44,6 +44,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { formatLocation, formatTimeAgo } from '@/lib/format';
 import { useNow } from '@/hooks/use-now';
 import { isNewReport } from '../lib/is-new-report';
+import { NewDot } from './new-dot';
 import { reportQueries } from '../queries';
 
 /** How many reports the Latest tab lists. */
@@ -236,11 +237,11 @@ function ReportRow({
       >
         <ItemContent className="min-w-0">
           <ItemTitle className="w-full">
+            {isNew && <NewDot />}
             <IncidentTypeLabel
               type={report.incidentType}
               className="truncate"
             />
-            {isNew && <Badge className="shrink-0">New</Badge>}
           </ItemTitle>
           <ItemDescription className="truncate">
             {[place, formatTimeAgo(report.createdAt)]

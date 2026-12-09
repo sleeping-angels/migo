@@ -12,6 +12,7 @@ import { DetailItem } from '@/components/detail-item';
 import { IncidentTypeLabel } from '@/components/incident-type-label';
 import { LoadError } from '@/components/load-error';
 import { ReportId } from '@/components/report-id';
+import { ResidentLabel } from '@/components/resident-label';
 import { SexLabel } from '@/components/sex-label';
 import { SeverityBadge, StatusBadge } from '@/components/report-badges';
 import { Button } from '@/components/ui/button';
@@ -22,6 +23,7 @@ import {
   EmptyTitle,
 } from '@/components/ui/empty';
 import { ReportLocation } from './report-location';
+import { EditReportDialog } from './edit-report-dialog';
 import { ReportMap } from './report-map';
 import {
   ResizableHandle,
@@ -114,10 +116,10 @@ function QuickViewHeader({
       <h2 className="sr-only">{reportTitle(report)}</h2>
       <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
         <ReportId id={report.id} />
-        Received {formatTime(report.createdAt)} via{' '}
-        {label(report.sourceChannel)}
+        Received {formatTime(report.createdAt)}
       </div>
       <div className="flex flex-wrap items-center gap-1">
+        <EditReportDialog report={report} />
         <ReportStatusActions
           reportId={report.id}
           status={report.status}
@@ -169,23 +171,13 @@ function QuickViewHeader({
 /** Who reported it, linked to their profile, with a button to call them back. */
 function ReporterBar({ report }: { report: ReportDetail }) {
   const { resident } = report;
-  const name = resident
-    ? resident.name || 'Unnamed resident'
-    : 'Unknown caller';
   return (
     <div className="flex items-center justify-between gap-2 border-b px-4 py-3">
       <div className="flex min-w-0 flex-col">
-        {resident ? (
-          <Link
-            to="/dashboard/residents/$residentId"
-            params={{ residentId: resident.id }}
-            className="truncate text-sm font-medium underline-offset-4 hover:underline"
-          >
-            {name}
-          </Link>
-        ) : (
-          <span className="truncate text-sm font-medium">{name}</span>
-        )}
+        <ResidentLabel
+          resident={resident}
+          className="truncate text-sm font-medium"
+        />
         <span className="truncate text-xs text-muted-foreground">
           {label(report.sourceChannel)}
           {report.isProxy && ' · for someone else'}
@@ -312,6 +304,16 @@ function ReportFields({ report }: { report: ReportDetail }) {
   return (
     <>
       <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
+        {/* Responders call back on this number (#103). */}
+        <DetailItem
+          className="col-span-2"
+          label="Contact number"
+          value={
+            report.resident?.contactNumber && (
+              <ContactNumber number={report.resident.contactNumber} />
+            )
+          }
+        />
         <DetailItem
           label="Status"
           value={
@@ -340,27 +342,18 @@ function ReportFields({ report }: { report: ReportDetail }) {
             )
           }
         />
-        <DetailItem label="Barangay" value={report.barangay?.name} />
-        <DetailItem
-          label="Location"
-          value={ReportLocation({ text: report.locationText, report })}
-        />
         <DetailItem
           label="Incident time"
           value={report.incidentAt && formatTime(report.incidentAt)}
         />
-        {/* Responders call back on this number (#103). */}
         <DetailItem
-          className="col-span-2"
-          label="Contact number"
-          value={
-            report.resident?.contactNumber && (
-              <ContactNumber number={report.resident.contactNumber} />
-            )
-          }
+          label="Location"
+          value={ReportLocation({ text: report.locationText, report })}
         />
+        <DetailItem label="Barangay" value={report.barangay?.name} />
       </dl>
-      <ReportMap report={report} className="h-44" />
+      {/* Right under the location, so every place detail reads together. */}
+      <ReportMap report={report} className="-mt-1 h-44" />
       <div className="flex flex-col gap-2">
         <h3 className="text-sm text-muted-foreground">
           Victims ({report.victims.length})

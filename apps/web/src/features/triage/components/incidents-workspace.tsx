@@ -16,7 +16,6 @@ import { ReportBoard } from './report-board';
 import { ReportFilters as ReportFiltersMenu } from './report-filters';
 import { ReportSortMenu } from './report-sort';
 import { ReportTable } from './report-table';
-import { Badge } from '@/components/ui/badge';
 import { Pager } from '@/components/pager';
 import { Button } from '@/components/ui/button';
 import {
@@ -46,6 +45,7 @@ import {
   type ReportSort,
 } from '../lib/incidents-search';
 import { isNewReport } from '../lib/is-new-report';
+import { NewDot } from './new-dot';
 import { reportQueries } from '../queries';
 
 /**
@@ -122,14 +122,7 @@ export function IncidentsWorkspace({
   const table = (
     <section aria-label="Reports" className="h-full overflow-auto">
       <Reports {...pageProps}>
-        {(reports) => (
-          <ReportTable
-            reports={reports}
-            sort={sort}
-            onSortChange={setSort}
-            selectedId={selectedId}
-          />
-        )}
+        {(reports) => <ReportTable reports={reports} selectedId={selectedId} />}
       </Reports>
     </section>
   );
@@ -357,7 +350,10 @@ function ReportList({
   return (
     <ul className="divide-y">
       {reports.map((report) => (
-        <li key={report.id}>
+        <li
+          key={report.id}
+          className="animate-in fade-in slide-in-from-top-1 duration-300 motion-reduce:animate-none"
+        >
           <ReportItem
             report={report}
             now={now}
@@ -403,11 +399,11 @@ function ReportItem({
     >
       {/* Badges wrap under the type when the list is narrow, instead of overflowing. */}
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <h3 className="min-w-0 font-semibold">
+        <h3 className="flex min-w-0 items-center gap-2 font-semibold">
+          {isNewReport(report.createdAt, now) && <NewDot />}
           <IncidentTypeLabel type={report.incidentType} />
         </h3>
         <div className="flex flex-wrap gap-1">
-          {isNewReport(report.createdAt, now) && <Badge>New</Badge>}
           {report.severity && (
             <SeverityBadge
               severity={report.severity}

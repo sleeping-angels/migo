@@ -1,4 +1,4 @@
-/** A report this young gets a "New" badge. */
+/** A report this young gets the new dot. */
 const NEW_FOR_MS = 5 * 60 * 1000;
 
 /** True while a report created at `createdAt` still counts as new at `now`. */

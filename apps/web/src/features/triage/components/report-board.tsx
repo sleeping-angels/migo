@@ -20,17 +20,18 @@ import {
 } from '@repo/shared';
 import { Link } from '@tanstack/react-router';
 import { cn } from 'cn';
+import { ScrollArea } from '@/components/ui/scroll-area';
 import { type ComponentProps, type ReactNode, useState } from 'react';
 import { IncidentTypeLabel } from '@/components/incident-type-label';
 import { LocationLabel } from '@/components/location-label';
 import { SeverityBadge, StatusBadge } from '@/components/report-badges';
-import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { formatLocation, formatTime, formatTimeAgo, label } from '@/lib/format';
 import { useMoveStatus } from '../hooks/use-move-status';
 import { useNow } from '@/hooks/use-now';
 import { isNewReport } from '../lib/is-new-report';
+import { NewDot } from './new-dot';
 
 /** Puts each report under its status, keeping the incoming order; every status gets a column. */
 function groupByStatus(reports: ReportFeedItem[]) {
@@ -162,7 +163,10 @@ export function ReportBoard({
             dragged={dragged}
           >
             {columns[status].map((report) => (
-              <li key={report.id}>
+              <li
+                key={report.id}
+                className="animate-in fade-in slide-in-from-top-1 duration-300 motion-reduce:animate-none"
+              >
                 <BoardCard
                   report={report}
                   now={now}
@@ -218,9 +222,10 @@ function BoardColumn({
           {count}
         </span>
       </header>
-      <ul className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto">
-        {children}
-      </ul>
+      {/* A styled scrollbar instead of the browser's; the padding keeps the cards' rings, drawn outside them, from being clipped. */}
+      <ScrollArea className="min-h-0 flex-1">
+        <ul className="flex flex-col gap-2 p-px pr-3">{children}</ul>
+      </ScrollArea>
       {!count && (
         <p className="px-1 text-sm text-muted-foreground">No reports</p>
       )}
@@ -290,11 +295,11 @@ function CardBody({
       )}
     >
       <div className="flex items-start justify-between gap-2">
-        <h3 className="font-semibold">
+        <h3 className="flex items-center gap-2 font-semibold">
+          {isNewReport(report.createdAt, now) && <NewDot />}
           <IncidentTypeLabel type={report.incidentType} />
         </h3>
         <div className="flex shrink-0 gap-1">
-          {isNewReport(report.createdAt, now) && <Badge>New</Badge>}
           {report.severity && (
             <SeverityBadge
               severity={report.severity}
