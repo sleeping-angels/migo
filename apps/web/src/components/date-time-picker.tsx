@@ -1,8 +1,8 @@
 import { format, isSameDay, startOfDay } from 'date-fns';
 import { CalendarDays } from 'lucide-react';
+import { TimePicker } from '@/components/reui/time-picker';
 import { Button } from '@/components/ui/button';
 import { Calendar } from '@/components/ui/calendar';
-import { Input } from '@/components/ui/input';
 import {
   Popover,
   PopoverContent,
@@ -79,16 +79,16 @@ export function DateTimePicker({
           />
         </PopoverContent>
       </Popover>
-      <Input
+      <TimePicker
+        hourCycle={12}
         aria-label={`${label} time`}
-        type="time"
-        value={selected ? format(selected, 'HH:mm') : ''}
+        value={selected ? format(selected, 'HH:mm') : null}
         min={minTime}
         disabled={!selectedDay}
         className="w-full sm:w-36"
-        onChange={(event) => {
-          if (selectedDay && event.target.value) {
-            onChange(localDateTimeValue(selectedDay, event.target.value));
+        onValueChange={(time) => {
+          if (selectedDay && time) {
+            onChange(localDateTimeValue(selectedDay, time));
           }
         }}
       />

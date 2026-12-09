@@ -12,6 +12,7 @@ import { ArrowUpIcon, PlusIcon, XIcon } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { LoadError } from '@/components/load-error';
+import { TimePicker } from '@/components/reui/time-picker';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
@@ -196,25 +197,25 @@ function OfficeInfoForm({ info }: { info: OfficeInfo }) {
                   </Field>
                   {entry ? (
                     <>
-                      <Input
-                        type="time"
+                      <TimePicker
+                        hourCycle={12}
                         aria-label={`${WEEKDAY_LABELS[day]} opens`}
                         className="w-32"
-                        value={entry.opens}
-                        aria-invalid={error ? true : undefined}
-                        onChange={(event) =>
-                          setDay(day, { opens: event.target.value })
+                        value={entry.opens || null}
+                        invalid={!!error}
+                        onValueChange={(time) =>
+                          setDay(day, { opens: time ?? '' })
                         }
                       />
                       <span className="text-muted-foreground">to</span>
-                      <Input
-                        type="time"
+                      <TimePicker
+                        hourCycle={12}
                         aria-label={`${WEEKDAY_LABELS[day]} closes`}
                         className="w-32"
-                        value={entry.closes}
-                        aria-invalid={error ? true : undefined}
-                        onChange={(event) =>
-                          setDay(day, { closes: event.target.value })
+                        value={entry.closes || null}
+                        invalid={!!error}
+                        onValueChange={(time) =>
+                          setDay(day, { closes: time ?? '' })
                         }
                       />
                     </>

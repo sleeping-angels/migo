@@ -1,4 +1,4 @@
-import { fireEvent, screen } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { renderWithProviders } from '@/testing/render';
 import { DateTimePicker } from './date-time-picker';
@@ -16,11 +16,11 @@ describe('DateTimePicker', () => {
       />,
     );
 
-    fireEvent.change(await screen.findByLabelText('Respond by time'), {
-      target: { value: '11:45' },
-    });
+    fireEvent.click(await screen.findByLabelText('Respond by time'));
+    const [, minutes] = screen.getAllByRole('listbox');
+    fireEvent.click(within(minutes!).getByRole('option', { name: '45' }));
 
-    expect(onChange).toHaveBeenCalledWith('2026-12-08T11:45');
+    expect(onChange).toHaveBeenCalledWith('2026-12-08T10:45');
   });
 
   it('requires a date before allowing a time', async () => {

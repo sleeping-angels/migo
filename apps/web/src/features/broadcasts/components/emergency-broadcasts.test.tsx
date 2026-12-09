@@ -535,10 +535,7 @@ describe('EmergencyBroadcasts', () => {
     expect(
       screen.getByRole('button', { name: 'Respond by date' }),
     ).toBeDefined();
-    expect(screen.getByLabelText('Respond by time')).toHaveProperty(
-      'type',
-      'time',
-    );
+    expect(screen.getByLabelText('Respond by time').tagName).toBe('BUTTON');
     expect(screen.queryByLabelText('Title')).toBeNull();
     fireEvent.change(screen.getByLabelText('Question'), {
       target: { value: 'Are you safe?' },
