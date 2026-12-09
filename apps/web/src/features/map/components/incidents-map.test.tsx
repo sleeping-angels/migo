@@ -140,7 +140,7 @@ async function pinsAfter(expected: number) {
     expect(screen.queryAllByTestId('pin')).toHaveLength(expected),
   );
   return screen
-    .getAllByTestId('pin')
+    .queryAllByTestId('pin')
     .map((pin) => Number(pin.dataset.lng))
     .sort();
 }
@@ -176,8 +176,8 @@ describe('IncidentsMap', () => {
     expect(await pinsAfter(1)).toEqual([122.1]);
   });
 
-  /* Defaults: open reports from the last 7 days. */
-  it('starts with open reports from the last 7 days', async () => {
+  /* Defaults: every status from the last 7 days. */
+  it('starts with every report from the last 7 days', async () => {
     respondWith(200, [
       item({ lng: 122.1, status: 'dispatched' }),
       item({ lng: 122.2, status: 'resolved' }),
@@ -185,32 +185,18 @@ describe('IncidentsMap', () => {
     ]);
     renderWithProviders(<IncidentsMap />);
 
-    expect(await pinsAfter(1)).toEqual([122.1]);
+    expect(await pinsAfter(2)).toEqual([122.1, 122.2]);
   });
 
-  /* The whole archive is too big to fetch while the filters only show open reports. */
-  it('asks only for open reports with the default filters', async () => {
-    respondByStatus([item({ lng: 122.1 })]);
-    renderWithProviders(<IncidentsMap />);
-
-    expect(await pinsAfter(1)).toEqual([122.1]);
-    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
-  });
-
-  /* Picking a closed status needs every report. */
-  it('fetches every report once a closed status is picked', async () => {
+  /* Closed reports are on by default, so the whole feed is fetched, not just open ones. */
+  it('fetches every report with the default filters', async () => {
     const pending = item({ lng: 122.1 });
     respondByStatus(
       [pending],
       [pending, item({ lng: 122.2, status: 'resolved' })],
     );
     renderWithProviders(<IncidentsMap />);
-    await pinsAfter(1);
 
-    fireEvent.click(screen.getByRole('combobox', { name: 'Status' }));
-    const resolved = await screen.findByRole('option', { name: 'Resolved' });
-    fireEvent.pointerDown(resolved);
-    fireEvent.click(resolved);
     expect(await pinsAfter(2)).toEqual([122.1, 122.2]);
   });
 
@@ -254,8 +240,8 @@ describe('IncidentsMap', () => {
     expect(screen.queryAllByTestId('pin')).toHaveLength(0);
   });
 
-  /* Halls start shown; each checkbox shows or hides its kind. */
-  it('shows barangay halls by default and toggles facility kinds', async () => {
+  /* Every kind starts shown; each checkbox shows or hides its kind. */
+  it('shows every facility kind by default and toggles each', async () => {
     facilities.list = [
       facility('barangay-hall', 121.1),
       facility('police', 121.2),
@@ -263,17 +249,17 @@ describe('IncidentsMap', () => {
     respondWith(200, []);
     renderWithProviders(<IncidentsMap />);
 
-    expect(await pinsAfter(1)).toEqual([121.1]);
+    expect(await pinsAfter(2)).toEqual([121.1, 121.2]);
 
     fireEvent.click(
       screen.getByRole('checkbox', { name: 'Police stations (1)' }),
     );
-    expect(await pinsAfter(2)).toEqual([121.1, 121.2]);
+    expect(await pinsAfter(1)).toEqual([121.1]);
 
     fireEvent.click(
       screen.getByRole('checkbox', { name: 'Barangay halls (1)' }),
     );
-    expect(await pinsAfter(1)).toEqual([121.2]);
+    expect(await pinsAfter(0)).toEqual([]);
   });
 
   /* Kinds with no facilities get no checkbox. */

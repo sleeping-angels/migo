@@ -870,6 +870,10 @@ type MapControlsProps = {
   showLocate?: boolean;
   /** Show fullscreen toggle button (default: false) */
   showFullscreen?: boolean;
+  /** Show a button that switches between a flat view and `pitch3d` (default: false) */
+  show3d?: boolean;
+  /** Tilt in degrees the 3D button switches to (default: 45) */
+  pitch3d?: number;
   /** Additional CSS classes for the controls container */
   className?: string;
   /** Callback with user coordinates when located */
@@ -927,11 +931,29 @@ function MapControls({
   showCompass = false,
   showLocate = false,
   showFullscreen = false,
+  show3d = false,
+  pitch3d = 45,
   className,
   onLocate,
 }: MapControlsProps) {
   const { map } = useMap();
   const [waitingForLocation, setWaitingForLocation] = useState(false);
+  const [is3d, setIs3d] = useState(false);
+
+  // Follows the map, so dragging the tilt or resetting north updates the button.
+  useEffect(() => {
+    if (!map) return;
+    const update = () => setIs3d(map.getPitch() > 0);
+    update();
+    map.on('pitch', update);
+    return () => {
+      map.off('pitch', update);
+    };
+  }, [map]);
+
+  const handleToggle3d = useCallback(() => {
+    map?.easeTo({ pitch: is3d ? 0 : pitch3d, duration: 500 });
+  }, [map, is3d, pitch3d]);
 
   const handleZoomIn = useCallback(() => {
     map?.zoomTo(map.getZoom() + 1, { duration: 300 });
@@ -1017,6 +1039,16 @@ function MapControls({
             ) : (
               <Locate className="size-4" />
             )}
+          </ControlButton>
+        </ControlGroup>
+      )}
+      {show3d && (
+        <ControlGroup>
+          <ControlButton
+            onClick={handleToggle3d}
+            label={is3d ? 'Switch to 2D view' : 'Switch to 3D view'}
+          >
+            <span className="text-xs font-semibold">{is3d ? '2D' : '3D'}</span>
           </ControlButton>
         </ControlGroup>
       )}

@@ -33,6 +33,8 @@ import { DEFAULT_FACILITY_KINDS } from '../lib/facilities';
 import { MapControls, useMap } from '@/components/ui/map';
 
 const FOCUS_ZOOM = 16;
+/* A slight tilt: still reads as a flat map, with buildings in relief. */
+const PITCH_3D = 30;
 
 const OPEN: readonly ReportStatus[] = openReportStatusSchema.options;
 
@@ -54,11 +56,11 @@ type Filters = {
   statuses: ReportStatus[];
   date: string;
 };
-/* Default filters: open reports from the last 7 days. */
+/* Default filters: every status from the last 7 days. */
 const DEFAULT_FILTERS: Filters = {
   types: [],
   severities: [],
-  statuses: [...openReportStatusSchema.options],
+  statuses: [...reportStatusSchema.options],
   date: '7',
 };
 
@@ -143,13 +145,19 @@ export function IncidentsMap({ focusId }: { focusId?: string }) {
   /* -m-4 cancels the layout's padding so the map fills the page. */
   return (
     <div className="relative -m-4 h-[calc(100%+2rem)] overflow-hidden md:rounded-b-xl">
-      <AppMap className="size-full">
+      <AppMap className="size-full" pitch={PITCH_3D}>
         {/* Facility markers are z-0 and incident markers z-1, so incidents stay on top whenever a kind is toggled on. */}
         <FacilityPins kinds={facilityKinds} />
         <ReportPins reports={pinned} focusId={focusId} />
         {focusPoint && <FlyTo lngLat={focusPoint} />}
         {searchHit && <SearchResult result={searchHit} />}
-        <MapControls showCompass showLocate showFullscreen />
+        <MapControls
+          showCompass
+          showLocate
+          show3d
+          pitch3d={PITCH_3D}
+          showFullscreen
+        />
       </AppMap>
 
       {/* z-10 keeps pins from drawing over the controls; popups (z-20) still open above. */}
