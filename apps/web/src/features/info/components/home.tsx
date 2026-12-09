@@ -5,7 +5,6 @@ import {
   ChevronRight,
   CircleHelp,
   Info,
-  Megaphone,
   MessageCircle,
   NotebookPen,
   Phone,
@@ -20,7 +19,6 @@ import { MESSENGER_URL } from '@/lib/env';
 const touchTarget = 'h-11 px-4 text-base';
 
 const pages: { to: LinkProps['to']; icon: LucideIcon; title: string }[] = [
-  { to: '/advisories', icon: Megaphone, title: 'Advisories' },
   { to: '/info/hotlines', icon: Phone, title: 'Emergency hotlines' },
   { to: '/info', icon: Building2, title: 'About MDRRMO Miagao' },
   { to: '/faq', icon: CircleHelp, title: 'FAQ' },

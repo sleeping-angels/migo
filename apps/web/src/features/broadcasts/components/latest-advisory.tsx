@@ -1,16 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
+import { cn } from 'cn';
 import { ArrowRight, Megaphone } from 'lucide-react';
 import { LoadError } from '@/components/load-error';
 import { Button } from '@/components/ui/button';
-import {
-  Card,
-  CardAction,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
 import {
   Empty,
   EmptyDescription,
@@ -23,7 +16,7 @@ import { formatTime } from '@/lib/format';
 import { targetLabel } from '../lib/target-label';
 import { broadcastQueries } from '../queries';
 
-/** The newest published advisory, for the homepage; links to the full list. */
+/** The homepage's advisories section: the newest published one, linked to the full list. */
 export function LatestAdvisory({ className }: { className?: string }) {
   const { data, isPending, isError, refetch } = useQuery(
     broadcastQueries.publicPage(1),
@@ -31,25 +24,30 @@ export function LatestAdvisory({ className }: { className?: string }) {
   const latest = data?.items[0];
 
   return (
-    <Card className={className}>
-      <CardHeader>
-        <CardTitle>Latest advisory</CardTitle>
-        <CardDescription>
-          Warnings and updates from MDRRMO Miagao.
-        </CardDescription>
-        <CardAction>
-          <Button
-            variant="ghost"
-            size="sm"
-            nativeButton={false}
-            render={<Link to="/advisories" />}
-          >
-            All advisories
-            <ArrowRight data-icon="inline-end" />
-          </Button>
-        </CardAction>
-      </CardHeader>
-      <CardContent>
+    <section
+      aria-labelledby="latest-advisory"
+      className={cn('flex flex-col gap-3', className)}
+    >
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex flex-col gap-1">
+          <h2 id="latest-advisory" className="text-lg font-semibold">
+            Advisories
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            Warnings and updates from MDRRMO Miagao.
+          </p>
+        </div>
+        <Button
+          variant="ghost"
+          size="sm"
+          nativeButton={false}
+          render={<Link to="/advisories" />}
+        >
+          All advisories
+          <ArrowRight data-icon="inline-end" />
+        </Button>
+      </div>
+      <div>
         {isPending ? (
           <Skeleton className="h-24 w-full" />
         ) : isError ? (
@@ -70,7 +68,7 @@ export function LatestAdvisory({ className }: { className?: string }) {
           <Link
             to="/advisories/$advisoryId"
             params={{ advisoryId: latest.id }}
-            className="flex flex-col gap-1 rounded-lg border p-4 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+            className="flex flex-col gap-1 rounded-xl border bg-card p-4 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
           >
             <span className="text-xs text-muted-foreground">
               {formatTime(latest.sentAt)} · {targetLabel(latest)}
@@ -83,7 +81,7 @@ export function LatestAdvisory({ className }: { className?: string }) {
             </span>
           </Link>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </section>
   );
 }
