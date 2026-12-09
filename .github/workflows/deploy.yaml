@@ -54,6 +54,7 @@ jobs:
         env:
           VITE_API_URL: https://migoph-api.onrender.com
           VITE_SITE_URL: https://migoph.pages.dev
+          VITE_MESSENGER_URL: https://m.me/1480850508436002
       - run: pnpm dlx wrangler@4 pages deploy apps/web/dist --project-name migoph --branch main
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
