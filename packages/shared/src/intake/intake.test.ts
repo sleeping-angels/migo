@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   contactNumberSchema,
+  findContactNumber,
   matchChoice,
   isDontKnow,
   parseAnyoneHurt,
@@ -96,5 +97,20 @@ describe('parseIsProxy', () => {
     expect(parseIsProxy('maybe')).toBeNull();
     expect(parseIsProxy('yes')).toBeNull();
     expect(parseIsProxy('no')).toBeNull();
+  });
+});
+
+describe('findContactNumber', () => {
+  it.each([
+    ['09171234567', '09171234567'],
+    ['0917 123 4567 po', '09171234567'],
+    ['ito po number ko +63 917-123-4567', '09171234567'],
+    ['9171234567', '09171234567'],
+  ])('finds the number in "%s"', (text, number) => {
+    expect(findContactNumber(text)).toBe(number);
+  });
+
+  it.each(['wala', '12345', '091712345678'])('finds none in "%s"', (text) => {
+    expect(findContactNumber(text)).toBeNull();
   });
 });
