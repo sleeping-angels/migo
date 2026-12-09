@@ -7,6 +7,7 @@ import {
   type ReportInput,
   reportCreatedEventSchema,
   reportUpdatedEventSchema,
+  type ReportStatus,
   type SourceChannel,
   type VictimInput,
   type WebReport,
@@ -176,6 +177,35 @@ export class IntakeService {
       if (pending) await this.repository.linkMessage(messageId, pending, tx);
       return pending;
     });
+  }
+
+  /**
+   * The report the resident last wrote about on `channel`, within
+   * `REPORT_CONTEXT_HOURS`, while it's still being handled; null otherwise.
+   * Chat adds a later message to it instead of starting another report.
+   */
+  recentReport(residentId: string, channel: SourceChannel) {
+    return this.repository.findRecentReport(residentId, channel);
+  }
+
+  /**
+   * Files a message under a report the resident wrote about recently. A
+   * pending one is open to chat again, so its questions or card resume. One
+   * a responder already took up only gets the message, and responders are
+   * alerted, since it's often news ("lumala na").
+   */
+  async addToReport(
+    {
+      residentId,
+      messageId,
+    }: Pick<IncomingMessage, 'residentId' | 'messageId'>,
+    { id, status }: { id: string; status: ReportStatus },
+  ) {
+    await this.repository.transaction(async (tx) => {
+      await this.repository.lock(`intake:${residentId}`, tx);
+      await this.repository.linkMessage(messageId, id, tx);
+    });
+    if (status !== 'pending') await this.publish('message', id);
   }
 
   /**

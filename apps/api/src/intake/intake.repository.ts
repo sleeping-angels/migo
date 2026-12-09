@@ -2,7 +2,9 @@ import { Inject, Injectable } from '@nestjs/common';
 import {
   type AnyoneHurt,
   OPEN_REPORT_MINUTES,
+  REPORT_CONTEXT_HOURS,
   type ReportInput,
+  type ReportStatus,
   reportInputSchema,
   type SeverityLevel,
   type SourceChannel,
@@ -191,6 +193,39 @@ export class IntakeRepository {
       .orderBy(desc(message.createdAt))
       .limit(1);
     return row?.status === 'pending' ? row.id : null;
+  }
+
+  /**
+   * The report the resident's latest linked message on a channel belongs to,
+   * if that message is within {@link REPORT_CONTEXT_HOURS} and the report is
+   * still being handled: not resolved, closed or cancelled.
+   */
+  async findRecentReport(
+    residentId: string,
+    channel: SourceChannel,
+    tx: Executor = this.db,
+  ): Promise<{ id: string; status: ReportStatus } | null> {
+    const [row] = await tx
+      .select({ id: report.id, status: report.status })
+      .from(message)
+      .innerJoin(report, eq(message.reportId, report.id))
+      .where(
+        and(
+          eq(message.residentId, residentId),
+          eq(message.channel, channel),
+          eq(message.direction, 'inbound'),
+          gt(
+            message.createdAt,
+            sql`now() - make_interval(hours => ${REPORT_CONTEXT_HOURS})`,
+          ),
+        ),
+      )
+      .orderBy(desc(message.createdAt))
+      .limit(1);
+    if (!row || ['resolved', 'closed', 'invalid'].includes(row.status)) {
+      return null;
+    }
+    return row;
   }
 
   async linkMessage(
