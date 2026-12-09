@@ -1,4 +1,4 @@
-import { ANYONE_HURT_LABELS, anyoneHurtSchema, sexSchema } from '@repo/shared';
+import { ANYONE_HURT_LABELS, anyoneHurtSchema } from '@repo/shared';
 import { Plus, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -9,41 +9,10 @@ import {
   FieldLegend,
   FieldSet,
 } from '@/components/ui/field';
-import { SexLabel } from '@/components/sex-label';
+import { ChoiceToggle } from '@/components/choice-toggle';
+import { SexToggle } from '@/components/sex-toggle';
 import { Input } from '@/components/ui/input';
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { ageInvalid, type VictimDraft, type VictimsValue } from '../victims';
-
-/** One of a few choices, or none; picking the chosen one again clears it. */
-function ChoiceToggle<T extends string>({
-  label,
-  options,
-  value,
-  onChange,
-  labelOf,
-}: {
-  label: string;
-  options: readonly T[];
-  value: T | null;
-  onChange: (value: T | null) => void;
-  labelOf: (option: T) => React.ReactNode;
-}) {
-  return (
-    <ToggleGroup
-      aria-label={label}
-      variant="outline"
-      size="sm"
-      value={value ? [value] : []}
-      onValueChange={(next) => onChange((next[0] as T | undefined) ?? null)}
-    >
-      {options.map((option) => (
-        <ToggleGroupItem key={option} value={option}>
-          {labelOf(option)}
-        </ToggleGroupItem>
-      ))}
-    </ToggleGroup>
-  );
-}
 
 /**
  * "Anyone hurt?" as Yes, No or Don't know, unanswered until picked; after Yes, the people
@@ -106,12 +75,10 @@ export function VictimsField({
                   <div className="flex gap-3">
                     <Field className="w-fit">
                       <FieldLabel>Sex</FieldLabel>
-                      <ChoiceToggle
+                      <SexToggle
                         label={`Person ${index + 1} sex`}
-                        options={sexSchema.options}
                         value={victim.sex}
                         onChange={(sex) => setVictim(victim.key, { sex })}
-                        labelOf={(sex) => <SexLabel sex={sex} />}
                       />
                     </Field>
                     <Field className="flex-1" data-invalid={invalid}>
