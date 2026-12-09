@@ -1,4 +1,4 @@
-import type { Language } from '@repo/shared';
+import type { Language, ReceivedRange } from '@repo/shared';
 import { formatDistanceToNowStrict } from 'date-fns';
 
 /** MDRRMO Miagao's time zone; show times of day and dates in it, whatever the browser's is. */
@@ -10,6 +10,14 @@ export const LANGUAGE_LABELS: Record<Language, string> = {
   krj: 'Kinaray-a',
   tgl: 'Tagalog',
   eng: 'English',
+};
+
+/** Time range filter choices; `any` leaves the range unset. */
+export const RANGE_LABELS: Record<ReceivedRange | 'any', string> = {
+  any: 'Any time',
+  today: 'Today',
+  '7d': 'Last 7 days',
+  '30d': 'Last 30 days',
 };
 
 /** "storm_surge" → "Storm surge" */

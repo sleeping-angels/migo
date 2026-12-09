@@ -6,7 +6,8 @@ import {
   hazardTypeSchema,
   sourceChannelSchema,
 } from '../enums.js';
-import { stringToDate } from '../codecs.js';
+import { listParam, stringToDate } from '../codecs.js';
+import { receivedRangeSchema } from '../triage/report.js';
 
 const deliveryCountsSchema = z.record(deliveryStatusSchema, z.int().min(0));
 const broadcastTargetInputSchema = z
@@ -135,10 +136,50 @@ export const broadcastListItemSchema = broadcastSummarySchema.extend({
 });
 export type BroadcastListItem = z.output<typeof broadcastListItemSchema>;
 
-export const broadcastPageQuerySchema = z
-  .object({
+/** How the broadcast list is ordered: by time sent or by title. */
+export const broadcastSortSchema = z.enum([
+  'sent.desc',
+  'sent.asc',
+  'title.asc',
+  'title.desc',
+]);
+export type BroadcastSort = z.infer<typeof broadcastSortSchema>;
+
+/** The list's default order: newest first. */
+export const DEFAULT_BROADCAST_SORT: BroadcastSort = 'sent.desc';
+
+/**
+ * The broadcast list's filters. A broadcast passes a list filter when it has
+ * any of its values, and must pass every filter set; a missing one keeps every
+ * broadcast.
+ */
+export const broadcastFiltersSchema = z.object({
+  kind: listParam(
+    broadcastKindSchema,
+    broadcastKindSchema.options.length,
+  ).optional(),
+  /** Hazards the broadcast targets. */
+  hazard: listParam(
+    hazardTypeSchema,
+    hazardTypeSchema.options.length,
+  ).optional(),
+  /** Barangay IDs; a broadcast with no target barangays is municipality-wide and matches any. */
+  barangay: listParam(z.uuid(), 200).optional(),
+  /** Time sent, with the same ranges as a report's time received. */
+  sent: receivedRangeSchema.optional(),
+});
+export type BroadcastFilters = z.infer<typeof broadcastFiltersSchema>;
+
+/** How many broadcasts one page of the list holds. */
+export const BROADCAST_PAGE_SIZE = 5;
+
+/** Which page of sent broadcasts to return, and how it is searched, filtered and sorted. */
+export const broadcastPageQuerySchema = broadcastFiltersSchema
+  .extend({
     page: z.coerce.number().int().min(1).default(1),
+    /** Matches the title or message. */
     search: z.string().trim().max(200).default(''),
+    sort: broadcastSortSchema.default(DEFAULT_BROADCAST_SORT),
   })
   .strict();
 export type BroadcastPageQuery = z.output<typeof broadcastPageQuerySchema>;

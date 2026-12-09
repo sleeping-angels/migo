@@ -20,12 +20,11 @@ import {
 } from '@/components/ui/select';
 import { geoQueries } from '@/features/geo';
 import { intakeQueries } from '@/features/intake';
-import { label } from '@/lib/format';
+import { label, RANGE_LABELS } from '@/lib/format';
 import {
   countFilters,
   NO_FILTERS,
   RECEIVED_RANGES,
-  type ReceivedRange,
   type ReportFilters as Filters,
   STATUS_FILTERS,
 } from '../lib/incidents-search';
@@ -33,12 +32,6 @@ import {
 // Most severe first, as on the map.
 const SEVERITIES = severityLevelSchema.options.toReversed();
 
-const RECEIVED_LABELS: Record<ReceivedRange | 'any', string> = {
-  any: 'Any time',
-  today: 'Today',
-  '7d': 'Last 7 days',
-  '30d': 'Last 30 days',
-};
 const RECEIVED_CHOICES = ['any', ...RECEIVED_RANGES] as const;
 
 /** `options`, plus any of `current` the list doesn't have, as when a URL names a retired type. */
@@ -132,7 +125,7 @@ export function ReportFilters({
         <Select
           items={RECEIVED_CHOICES.map((value) => ({
             value,
-            label: `Received: ${RECEIVED_LABELS[value]}`,
+            label: `Received: ${RANGE_LABELS[value]}`,
           }))}
           value={filters.received ?? 'any'}
           onValueChange={(next) =>
@@ -145,7 +138,7 @@ export function ReportFilters({
           <SelectContent>
             {RECEIVED_CHOICES.map((value) => (
               <SelectItem key={value} value={value}>
-                {RECEIVED_LABELS[value]}
+                {RANGE_LABELS[value]}
               </SelectItem>
             ))}
           </SelectContent>

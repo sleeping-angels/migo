@@ -11,21 +11,7 @@ import {
   type TrendRange,
 } from '@repo/shared';
 import { keepPreviousData, queryOptions } from '@tanstack/react-query';
-import { api } from '@/lib/api';
-
-/**
- * The search, filters and sort as the API reads them from the URL: a list
- * repeats its param once per value, and unset ones are left out.
- */
-function feedParams(query: Partial<ReportPageQuery>) {
-  const params = new URLSearchParams();
-  for (const [key, value] of Object.entries(query)) {
-    for (const item of [value].flat()) {
-      if (item !== undefined && item !== '') params.append(key, String(item));
-    }
-  }
-  return params.toString();
-}
+import { api, queryString } from '@/lib/api';
 
 /** Report queries. Invalidating `all()` refreshes the feed and every open report. */
 export const reportQueries = {
@@ -48,7 +34,7 @@ export const reportQueries = {
       queryKey: [...reportQueries.all(), 'feed', 'list', query],
       queryFn: ({ signal }) =>
         api.get(
-          `/triage/reports?${feedParams(query)}`,
+          `/triage/reports?${queryString(query)}`,
           reportFeedItemSchema.array(),
           { signal },
         ),
@@ -60,9 +46,13 @@ export const reportQueries = {
     queryOptions({
       queryKey: [...reportQueries.all(), 'feed', 'page', query],
       queryFn: ({ signal }) =>
-        api.get(`/triage/reports/page?${feedParams(query)}`, reportPageSchema, {
-          signal,
-        }),
+        api.get(
+          `/triage/reports/page?${queryString(query)}`,
+          reportPageSchema,
+          {
+            signal,
+          },
+        ),
       placeholderData: keepPreviousData,
     }),
 

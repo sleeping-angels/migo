@@ -30,6 +30,7 @@ import {
 } from 'drizzle-orm';
 import type { Database } from '../database/client.js';
 import { DB } from '../database/database.module.js';
+import { containsPattern } from '../database/search.js';
 import {
   barangay,
   incidentType,
@@ -207,7 +208,7 @@ export class TriageRepository {
   private feedWhere(options: FeedOptions) {
     const { search, types, severities, statuses, barangays, receivedSince } =
       options;
-    const pattern = `%${search}%`;
+    const pattern = containsPattern(search);
 
     // Every condition that is set must hold; an unset one is left out.
     return and(

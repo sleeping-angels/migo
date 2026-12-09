@@ -3,8 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { SearchIcon } from 'lucide-react';
 import { cn } from 'cn';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { useDebouncedCallback } from 'use-debounce';
+import type { ReactNode } from 'react';
 import { IncidentTypeLabel } from '@/components/incident-type-label';
 import { LoadError } from '@/components/load-error';
 import { ResidentLabel } from '@/components/resident-label';
@@ -32,6 +31,7 @@ import {
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useIsMobile } from '@/hooks/use-mobile';
+import { useSearchText } from '@/hooks/use-search-text';
 import { formatLocation, formatTimeAgo, label } from '@/lib/format';
 import { useNow } from '@/hooks/use-now';
 import {
@@ -81,22 +81,11 @@ export function IncidentsWorkspace({
     });
   }
 
-  // The box shows each keystroke; `?search=` follows once typing pauses, and
-  // replaces the history entry so Back doesn't step through every word.
-  const [text, setText] = useState(search);
-  const written = useRef(search);
-  const writeSearch = useDebouncedCallback((next: string) => {
-    written.current = next;
-    setSearchParams({ search: next || undefined, page: undefined }, true);
-  }, 300);
-  // A search set from outside the box, such as Back or a link, shows in it.
-  useEffect(() => {
-    if (search !== written.current) {
-      written.current = search;
-      writeSearch.cancel();
-      setText(search);
-    }
-  }, [search, writeSearch]);
+  // `?search=` follows the box once typing pauses, replacing the history entry
+  // so Back doesn't step through every word, and goes back to the first page.
+  const [text, setText] = useSearchText(search, (next) =>
+    setSearchParams({ search: next || undefined, page: undefined }, true),
+  );
 
   // A new view, sort or filter changes which reports match, so it starts at the first page.
   function setListParams(params: IncidentsSearch) {
@@ -180,11 +169,7 @@ export function IncidentsWorkspace({
             aria-label="Search incidents"
             placeholder="Search incidents"
             value={text}
-            onChange={(event) => {
-              setText(event.target.value);
-              // Different text matches different reports, so the write goes back to the first page.
-              writeSearch(event.target.value.trim());
-            }}
+            onChange={(event) => setText(event.target.value)}
           />
         </InputGroup>
         <ReportFiltersMenu filters={filters} onChange={setListParams} />

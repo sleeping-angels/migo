@@ -1,34 +1,40 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type {
-  SurveyCreate,
-  BarangayLandType,
-  BroadcastDetail,
-  BroadcastPage,
-  BroadcastPageQuery,
-  BroadcastSummary,
-  DeliveryStatus,
-  HazardType,
-  PublicAdvisory,
-  PublicAdvisoryPage,
-  PublicAdvisoryPageQuery,
-  SourceChannel,
+import {
+  BROADCAST_PAGE_SIZE,
+  type SurveyCreate,
+  type BarangayLandType,
+  type BroadcastDetail,
+  type BroadcastPage,
+  type BroadcastPageQuery,
+  type BroadcastSort,
+  type BroadcastSummary,
+  type DeliveryStatus,
+  type HazardType,
+  type PublicAdvisory,
+  type PublicAdvisoryPage,
+  type PublicAdvisoryPageQuery,
+  type SourceChannel,
 } from '@repo/shared';
 import {
   and,
   arrayContains,
+  arrayOverlaps,
   asc,
   count,
   desc,
   eq,
   gt,
+  gte,
   ilike,
   inArray,
   isNotNull,
   or,
+  type SQL,
   sql,
 } from 'drizzle-orm';
 import type { Database } from '../database/client.js';
 import { DB } from '../database/database.module.js';
+import { containsPattern } from '../database/search.js';
 import { advisoryLock, type Executor } from '../database/transaction.js';
 import {
   barangay,
@@ -98,8 +104,25 @@ export interface SurveyOptionToRespond {
   status: 'open' | 'expired' | 'answered';
 }
 
-const BROADCAST_PAGE_SIZE = 5;
 const PUBLIC_ADVISORY_PAGE_SIZE = 10;
+
+/** The broadcast list's query, with its time range resolved to a cutoff. */
+export interface BroadcastPageOptions extends Omit<BroadcastPageQuery, 'sent'> {
+  /** Keeps broadcasts sent at or after this. */
+  sentSince?: Date;
+}
+
+/**
+ * The broadcast list's order. Broadcasts without a title sort last by title,
+ * and ties go newest first.
+ */
+function broadcastOrder(sort: BroadcastSort): SQL[] {
+  if (sort === 'sent.asc') return [asc(broadcast.sentAt), asc(broadcast.id)];
+  const newest = [desc(broadcast.sentAt), desc(broadcast.id)];
+  if (sort === 'sent.desc') return newest;
+  const way = sort === 'title.asc' ? sql`asc` : sql`desc`;
+  return [sql`${broadcast.title} ${way} nulls last`, ...newest];
+}
 
 @Injectable()
 export class BroadcastsRepository {
@@ -672,24 +695,45 @@ export class BroadcastsRepository {
     };
   }
 
-  /** A page of sent broadcasts, newest first, with their targets and delivery counts. */
+  /** A page of sent broadcasts, searched, filtered and sorted, with their targets and delivery counts. */
   async findBroadcastPage({
     page,
     search,
-  }: BroadcastPageQuery): Promise<BroadcastPage> {
+    sort,
+    kind,
+    hazard,
+    barangay: barangayIds,
+    sentSince,
+  }: BroadcastPageOptions): Promise<BroadcastPage> {
+    // Every condition that is set must hold; an unset one is left out.
     const where = and(
       isNotNull(broadcast.sentAt),
+      kind ? inArray(broadcast.kind, kind) : undefined,
+      hazard
+        ? or(
+            arrayOverlaps(broadcast.targetHazards, hazard),
+            inArray(broadcast.targetHazard, hazard),
+          )
+        : undefined,
+      // An empty target means the whole municipality, so it matches every barangay.
+      barangayIds
+        ? or(
+            sql`cardinality(${broadcast.targetBarangayIds}) = 0`,
+            arrayOverlaps(broadcast.targetBarangayIds, barangayIds),
+          )
+        : undefined,
+      sentSince ? gte(broadcast.sentAt, sentSince) : undefined,
       search
         ? or(
-            ilike(broadcast.title, `%${search}%`),
-            ilike(broadcast.messageBody, `%${search}%`),
+            ilike(broadcast.title, containsPattern(search)),
+            ilike(broadcast.messageBody, containsPattern(search)),
           )
         : undefined,
     );
     const [rows, [totalRow]] = await Promise.all([
       this.db.query.broadcast.findMany({
         where,
-        orderBy: [desc(broadcast.sentAt), desc(broadcast.id)],
+        orderBy: broadcastOrder(sort),
         offset: (page - 1) * BROADCAST_PAGE_SIZE,
         limit: BROADCAST_PAGE_SIZE,
         columns: {

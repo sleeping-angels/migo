@@ -890,3 +890,40 @@ describe('BroadcastsService.estimateReach', () => {
     expect(repository.findTargetRecipients).toHaveBeenCalledWith(target);
   });
 });
+
+describe('BroadcastsService.findBroadcastPage', () => {
+  // 00:30 on Dec 7 in the Philippines.
+  const now = new Date('2026-12-06T16:30:00.000Z');
+  const query = {
+    page: 1,
+    search: '',
+    sort: 'sent.desc',
+  } as const;
+
+  it.each([
+    [undefined, undefined],
+    ['today', new Date('2026-12-06T16:00:00.000Z')],
+    ['7d', new Date('2026-11-29T16:30:00.000Z')],
+  ] as const)(
+    'reads the %s sent range as a cutoff of %s',
+    async (sent, sentSince) => {
+      const repository = {
+        findBroadcastPage: vi
+          .fn()
+          .mockResolvedValue({ items: [], page: 1, total: 0 }),
+      };
+      const service = new BroadcastsService(
+        repository as unknown as BroadcastsRepository,
+        {} as ChannelsService,
+        intake,
+      );
+
+      await service.findBroadcastPage({ ...query, sent }, now);
+
+      expect(repository.findBroadcastPage).toHaveBeenCalledWith({
+        ...query,
+        sentSince,
+      });
+    },
+  );
+});

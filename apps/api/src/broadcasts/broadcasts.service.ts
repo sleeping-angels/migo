@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import {
   broadcastIdParamsSchema,
+  receivedSince,
   type AdvisoryCreate,
   type BroadcastDetail,
   type BroadcastPage,
@@ -156,8 +157,16 @@ export class BroadcastsService implements OnModuleInit {
     return this.repository.findRecentAdvisories();
   }
 
-  findBroadcastPage(query: BroadcastPageQuery): Promise<BroadcastPage> {
-    return this.repository.findBroadcastPage(query);
+  /** One page of sent broadcasts; a time range becomes its cutoff, by the same rules as the report feed's. */
+  findBroadcastPage(
+    query: BroadcastPageQuery,
+    now = new Date(),
+  ): Promise<BroadcastPage> {
+    const { sent, ...rest } = query;
+    return this.repository.findBroadcastPage({
+      ...rest,
+      sentSince: sent && receivedSince(sent, now),
+    });
   }
 
   findBroadcastSummary(id: string): Promise<BroadcastSummary | null> {

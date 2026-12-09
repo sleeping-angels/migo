@@ -12,6 +12,14 @@ import {
   type SortDir,
   parseReportSort,
 } from '@repo/shared';
+import {
+  laterPage,
+  list,
+  nonEmpty,
+  oneOf,
+  pick,
+  text,
+} from '@/lib/search-params';
 
 export type {
   ReceivedRange,
@@ -70,24 +78,6 @@ export interface IncidentsSearch extends ReportFilters {
   page?: number;
 }
 
-/** One value or a list, as the known values it holds, each once; undefined when none is known. */
-function list<T extends string>(
-  value: unknown,
-  known: (item: string) => item is T,
-): T[] | undefined {
-  const items = (Array.isArray(value) ? value : [value])
-    .filter((item): item is string => typeof item === 'string')
-    .filter(known);
-  const unique = [...new Set(items)];
-  return unique.length ? unique : undefined;
-}
-
-const oneOf =
-  <T extends string>(options: readonly T[]) =>
-  (item: string): item is T =>
-    (options as readonly string[]).includes(item);
-const nonEmpty = (item: string): item is string => item.trim() !== '';
-
 /** Sort keys from the URL, keeping the first key for each field. */
 function sortKeys(value: unknown) {
   const keys = list(value, oneOf(reportSortSchema.options));
@@ -108,24 +98,12 @@ function sortKeys(value: unknown) {
 export function parseIncidentsSearch(
   search: Record<string, unknown>,
 ): IncidentsSearch {
-  const pick = <T extends string>(options: readonly T[], value: unknown) =>
-    options.find((option) => option === value);
-  // The router reads `?search=112` as a number, so numbers count as text.
-  const text = (value: unknown) => {
-    const trimmed = typeof value === 'number' ? String(value) : value;
-    return typeof trimmed === 'string' && trimmed.trim()
-      ? trimmed.trim()
-      : undefined;
-  };
   return {
     view: pick(INCIDENT_VIEWS, search.view),
     report: typeof search.report === 'string' ? search.report : undefined,
     search: text(search.search),
     sort: sortKeys(search.sort),
-    page:
-      Number.isInteger(search.page) && (search.page as number) > 1
-        ? (search.page as number)
-        : undefined,
+    page: laterPage(search.page),
     type: list(search.type, nonEmpty),
     severity: list(search.severity, oneOf(severityLevelSchema.options)),
     status: list(search.status, oneOf(STATUS_FILTERS)),
