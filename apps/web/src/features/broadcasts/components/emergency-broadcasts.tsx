@@ -51,6 +51,7 @@ import {
   useCreateAdvisoryMutation,
   useCreateSurveyMutation,
 } from '../queries';
+import { OVERLAY_COLORS } from '@/lib/map-palette';
 
 /** Starting points that fill both the title and the message. */
 const advisoryTemplates = [
@@ -258,8 +259,8 @@ function ComposeCard() {
                 barangays={barangays}
                 color={(barangay) =>
                   targetBarangays?.some((item) => item.id === barangay.id)
-                    ? '#f97316'
-                    : '#a3a3a3'
+                    ? OVERLAY_COLORS.highlight
+                    : OVERLAY_COLORS.neutral
                 }
                 onBarangayClick={toggleBarangay}
               />
