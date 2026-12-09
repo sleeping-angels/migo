@@ -88,7 +88,7 @@ export class ExtractionSpecService {
         atHome: {
           type: 'boolean',
           instructions:
-            'True when it happened at the sender\'s own home, where they live ("sa balay namon", "sa bahay ko", "in my house"); false when it happened anywhere else, including someone else\'s house; null when the message doesn\'t say where.',
+            'True when it happened at the sender\'s own home, where they live ("sa balay namon", "sa bahay ko", "in my house"), including a house named without an owner ("di sa balay", "dito sa bahay", "sa balay"), which means the sender\'s; false when it happened anywhere else, including a house the message says is someone else\'s ("sa balay ni Nena", "my neighbor\'s house"); null when the message doesn\'t say where.',
         },
         incidentAt: {
           type: 'datetime',
