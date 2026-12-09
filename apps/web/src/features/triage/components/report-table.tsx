@@ -17,22 +17,28 @@ import {
 import { useIsMobile } from '@/hooks/use-mobile';
 import { features, type DataTableFeatures } from '@/lib/data-table-features';
 import { useNow } from '@/hooks/use-now';
-import type { ReportSort, SortDir } from '../lib/incidents-search';
+import {
+  parseReportSort,
+  type ReportSort,
+  type ReportSortField,
+} from '../lib/incidents-search';
 import { reportColumns } from './report-table-columns';
 
 /**
  * The table view. Rows arrive already searched and sorted; a header's sort
- * writes `?sort=` and `?dir=`, so the URL stays the only sort state.
+ * goes to `onSortChange`, which writes `?sort=`, so the URL stays the only
+ * sort state. A click sorts by that column alone; Shift-click adds it as the
+ * next key or flips it.
  */
 export function ReportTable({
   reports,
   sort,
-  dir,
+  onSortChange,
   selectedId,
 }: {
   reports: ReportFeedItem[];
-  sort: ReportSort;
-  dir: SortDir;
+  sort: ReportSort[];
+  onSortChange: (sort: ReportSort[]) => void;
   selectedId?: string;
 }) {
   const navigate = useNavigate();
@@ -40,19 +46,20 @@ export function ReportTable({
   const columns = useMemo(() => reportColumns(isMobile), [isMobile]);
   // Rerender every minute so "New" and "5 minutes ago" stay true.
   useNow();
-  const sorting: SortingState = [{ id: sort, desc: dir === 'desc' }];
+  const sorting: SortingState = sort.map((key) => {
+    const { field, dir } = parseReportSort(key);
+    return { id: field, desc: dir === 'desc' };
+  });
 
   function onSortingChange(updater: Updater<SortingState>) {
-    const [next] = typeof updater === 'function' ? updater(sorting) : updater;
-    // Clearing a sort falls back to the default, newest first.
-    void navigate({
-      to: '.',
-      search: (prev: Record<string, unknown>) => ({
-        ...prev,
-        sort: next ? (next.id as ReportSort) : undefined,
-        dir: next ? ((next.desc ? 'desc' : 'asc') as SortDir) : undefined,
-      }),
-    });
+    const next = typeof updater === 'function' ? updater(sorting) : updater;
+    // Clearing every sort falls back to the default.
+    onSortChange(
+      next.map(
+        (column): ReportSort =>
+          `${column.id as ReportSortField}.${column.desc ? 'desc' : 'asc'}`,
+      ),
+    );
   }
 
   const table = useTable<DataTableFeatures, ReportFeedItem>({
@@ -60,7 +67,7 @@ export function ReportTable({
     data: reports,
     features,
     manualSorting: true,
-    enableMultiSort: false,
+    enableMultiSort: true,
     onSortingChange,
     state: { sorting },
   });

@@ -45,11 +45,43 @@ export const reportFeedItemSchema = z.object({
 export type ReportFeedItem = z.output<typeof reportFeedItemSchema>;
 
 /** The fields the feed sorts by. */
-export const reportSortSchema = z.enum(['received', 'severity', 'type']);
-export type ReportSort = z.infer<typeof reportSortSchema>;
+export const reportSortFieldSchema = z.enum(['received', 'severity', 'type']);
+export type ReportSortField = z.infer<typeof reportSortFieldSchema>;
 
 export const sortDirSchema = z.enum(['asc', 'desc']);
 export type SortDir = z.infer<typeof sortDirSchema>;
+
+/** One sort key, a field and its direction, as the URL holds it: `severity.desc`. */
+export const reportSortSchema = z.enum(
+  reportSortFieldSchema.options.flatMap((field) =>
+    sortDirSchema.options.map((dir) => `${field}.${dir}` as const),
+  ),
+);
+export type ReportSort = z.infer<typeof reportSortSchema>;
+
+/** A sort key's field and direction. */
+export function parseReportSort(key: ReportSort) {
+  const [field, dir] = key.split('.') as [ReportSortField, SortDir];
+  return { field, dir };
+}
+
+/**
+ * The feed's default order, for triage: the day received (newest first), then
+ * the most severe, then the incident type A to Z.
+ */
+export const DEFAULT_REPORT_SORT: ReportSort[] = [
+  'received.desc',
+  'severity.desc',
+  'type.asc',
+];
+
+/** A query param that may repeat, read as a list whether it came once or more. */
+function listParam<T extends z.ZodType>(item: T, max: number) {
+  return z.preprocess(
+    (value) => (typeof value === 'string' ? [value] : value),
+    z.array(item).min(1).max(max),
+  );
+}
 
 /** A status filter; `open` stands for every open status. */
 export const reportStatusFilterSchema = z.enum([
@@ -62,14 +94,17 @@ export type ReportStatusFilter = z.infer<typeof reportStatusFilterSchema>;
 export const receivedRangeSchema = z.enum(['today', '7d', '30d']);
 export type ReceivedRange = z.infer<typeof receivedRangeSchema>;
 
-/** The feed's filters, one value each; a missing one keeps every report. */
+/**
+ * The feed's filters. A report passes a list filter when it has any of its
+ * values, and must pass every filter set; a missing one keeps every report.
+ */
 export const reportFiltersSchema = z.object({
-  /** An incident type's code. */
-  type: z.string().trim().min(1).max(100).optional(),
-  severity: severityLevelSchema.optional(),
-  status: reportStatusFilterSchema.optional(),
-  /** A barangay's name. */
-  barangay: z.string().trim().min(1).max(200).optional(),
+  /** Incident type codes. */
+  type: listParam(z.string().trim().min(1).max(100), 100).optional(),
+  severity: listParam(severityLevelSchema, 10).optional(),
+  status: listParam(reportStatusFilterSchema, 10).optional(),
+  /** Barangay names. */
+  barangay: listParam(z.string().trim().min(1).max(200), 200).optional(),
   received: receivedRangeSchema.optional(),
 });
 export type ReportFilters = z.infer<typeof reportFiltersSchema>;
@@ -83,8 +118,15 @@ export const reportPageQuerySchema = reportFiltersSchema
     page: z.coerce.number().int().min(1).default(1),
     /** Matches the type, first message, barangay, location text or resident name. */
     search: z.string().trim().max(200).default(''),
-    sort: reportSortSchema.default('received'),
-    dir: sortDirSchema.default('desc'),
+    /** Sort keys by priority, each field at most once. */
+    sort: listParam(reportSortSchema, reportSortFieldSchema.options.length)
+      .refine(
+        (keys) =>
+          new Set(keys.map((key) => parseReportSort(key).field)).size ===
+          keys.length,
+        'Sort by each field once',
+      )
+      .default(DEFAULT_REPORT_SORT),
   })
   .strict();
 export type ReportPageQuery = z.output<typeof reportPageQuerySchema>;

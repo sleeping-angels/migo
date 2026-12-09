@@ -25,14 +25,19 @@ describe('ReportStats', () => {
   it('opens the incidents page filtered to what each card counts', async () => {
     respondWith(200, summary);
     renderWithProviders(<ReportStats />);
+    // Decoded: list filters are JSON arrays in the URL.
     const href = (name: RegExp) =>
-      screen.getByRole('link', { name }).getAttribute('href');
+      decodeURIComponent(
+        screen.getByRole('link', { name }).getAttribute('href')!,
+      );
     await screen.findByRole('link', { name: /Critical/ });
-    expect(href(/Open reports/)).toBe('/dashboard/incidents?status=open');
+    expect(href(/Open reports/)).toBe('/dashboard/incidents?status=["open"]');
     expect(href(/New today/)).toBe('/dashboard/incidents?received=today');
-    expect(href(/Pending review/)).toBe('/dashboard/incidents?status=pending');
+    expect(href(/Pending review/)).toBe(
+      '/dashboard/incidents?status=["pending"]',
+    );
     expect(href(/Critical/)).toBe(
-      '/dashboard/incidents?status=open&severity=critical',
+      '/dashboard/incidents?status=["open"]&severity=["critical"]',
     );
   });
 

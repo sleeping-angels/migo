@@ -20,17 +20,18 @@ export function respondWith(status: number, body?: unknown) {
 
 /**
  * Renders `ui` at `path` inside a router and a fresh query client without
- * retries, so failed requests show their error state at once. Pass a
- * `queryClient` to seed its cache first.
+ * retries, so failed requests show their error state at once. Pass `search`
+ * (`?a=1`) to start with a query string, or a `queryClient` to seed its cache first.
  */
 export function renderWithProviders(
   ui: ReactNode,
   {
     path = '/',
+    search = '',
     queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false } },
     }),
-  }: { path?: string; queryClient?: QueryClient } = {},
+  }: { path?: string; search?: string; queryClient?: QueryClient } = {},
 ) {
   const root = createRootRoute();
   const page = createRoute({
@@ -40,7 +41,7 @@ export function renderWithProviders(
   });
   const router = createRouter({
     routeTree: root.addChildren([page]),
-    history: createMemoryHistory({ initialEntries: [path] }),
+    history: createMemoryHistory({ initialEntries: [path + search] }),
   });
   return render(
     <QueryClientProvider client={queryClient}>

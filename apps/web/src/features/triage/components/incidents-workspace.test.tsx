@@ -41,24 +41,37 @@ const item = {
   updatedAt: at,
 };
 
-// Shows the current query string, so a test can see what the page wrote to the URL.
+// Shows the current query string, decoded, so a test can see what the page wrote to the URL.
 function SearchProbe() {
   const search = useRouterState({ select: (s) => s.location.searchStr });
-  return <output aria-label="URL search">{search}</output>;
+  return <output aria-label="URL search">{decodeURIComponent(search)}</output>;
 }
 
-// The workspace with its page and filters read from the URL, as the route does.
+// The workspace with its page, search, sort and filters read from the URL, as the route does.
 function FilteredByUrl() {
   const search = useRouterState({ select: (s) => s.location.search });
-  const { page, type, severity, status, barangay, received } =
-    parseIncidentsSearch(search);
+  const {
+    page,
+    search: text,
+    sort,
+    type,
+    severity,
+    status,
+    barangay,
+    received,
+  } = parseIncidentsSearch(search);
   return (
     <IncidentsWorkspace
       page={page}
+      search={text}
+      sort={sort}
       filters={{ type, severity, status, barangay, received }}
     />
   );
 }
+
+// The default order, as the API reads it.
+const triageOrder = 'sort=received.desc&sort=severity.desc&sort=type.asc';
 
 // The incident types the Type filter offers.
 const types = [
@@ -103,11 +116,12 @@ function respondWithReports(
     });
 }
 
-// Opens the filter's list with its toggle button.
+// Opens the filter's list, opening the Filter popover first if it is closed.
 async function openFilter(filter: string) {
-  const input = await screen.findByLabelText(filter);
-  const [toggle] = within(input.parentElement!).getAllByRole('button');
-  fireEvent.click(toggle!);
+  if (!screen.queryByRole('combobox', { name: filter })) {
+    fireEvent.click(await screen.findByRole('button', { name: /^Filter/ }));
+  }
+  fireEvent.click(await screen.findByRole('combobox', { name: filter }));
 }
 
 // Opens the filter's list and picks `option` from it.
@@ -208,54 +222,90 @@ describe('IncidentsWorkspace', () => {
       screen.getByRole('link', { name: /Flood/ }).getAttribute('href'),
     ).toBe(`/dashboard/incidents?report=${id}`);
 
-    expect(asked()).toContain(
-      '/triage/reports/page?sort=received&dir=desc&page=1',
-    );
-
-    fireEvent.change(screen.getByLabelText('Search incidents'), {
-      target: { value: 'sunog' },
-    });
-    // Sent once typing pauses, not per keystroke.
-    await waitFor(() =>
-      expect(asked()).toContain(
-        '/triage/reports/page?search=sunog&sort=received&dir=desc&page=1',
-      ),
-    );
+    expect(asked()).toContain(`/triage/reports/page?${triageOrder}&page=1`);
   });
 
-  it('sends the filters to the API', async () => {
-    const asked = respondWithReports([other]);
-    renderWithProviders(
-      <IncidentsWorkspace view="table" filters={{ severity: 'critical' }} />,
-      { path: '/dashboard/incidents' },
-    );
-    expect(await screen.findByText('May sunog')).toBeDefined();
-    expect(asked()).toContain(
-      '/triage/reports/page?sort=received&dir=desc&severity=critical&page=1',
-    );
-    // The button counts the filters that are set.
-    expect(screen.getByRole('button', { name: 'Filter · 1' })).toBeDefined();
-  });
-
-  it('writes a picked filter to the URL', async () => {
-    respondWithReports([item, other]);
+  it('keeps the search in the URL and sends it to the API', async () => {
+    const asked = respondWithReports([item, other]);
     renderWithProviders(
       <>
-        <IncidentsWorkspace view="table" />
+        <FilteredByUrl />
         <SearchProbe />
       </>,
       { path: '/dashboard/incidents' },
     );
-    await screen.findByRole('table');
-    fireEvent.click(screen.getByRole('button', { name: 'Filter' }));
-    // Type offers the incident types from the reference list.
-    await openFilter('Type');
-    expect(await screen.findByRole('option', { name: 'Fire' })).toBeDefined();
-    fireEvent.keyDown(screen.getByLabelText('Type'), { key: 'Escape' });
-    await pickFilter('Status', 'Open');
+    await screen.findByText('May sunog');
+    fireEvent.change(screen.getByLabelText('Search incidents'), {
+      target: { value: ' sunog ' },
+    });
+    // Written and sent once typing pauses, not per keystroke, and trimmed.
     await waitFor(() =>
       expect(screen.getByLabelText('URL search').textContent).toBe(
-        '?status=open',
+        '?search=sunog',
+      ),
+    );
+    await waitFor(() =>
+      expect(asked()).toContain(
+        `/triage/reports/page?search=sunog&${triageOrder}&page=1`,
+      ),
+    );
+  });
+
+  it('fills the search box from the URL', async () => {
+    respondWithReports([item]);
+    renderWithProviders(<FilteredByUrl />, {
+      path: '/dashboard/incidents',
+      search: '?search=baha',
+    });
+    expect(
+      ((await screen.findByLabelText('Search incidents')) as HTMLInputElement)
+        .value,
+    ).toBe('baha');
+  });
+
+  it('sends every value of each filter to the API', async () => {
+    const asked = respondWithReports([other]);
+    renderWithProviders(
+      <IncidentsWorkspace
+        view="table"
+        filters={{ severity: ['high', 'critical'], status: ['open'] }}
+      />,
+      { path: '/dashboard/incidents' },
+    );
+    expect(await screen.findByText('May sunog')).toBeDefined();
+    expect(asked()).toContain(
+      `/triage/reports/page?${triageOrder}&severity=high&severity=critical&status=open&page=1`,
+    );
+    // The button counts the filters that are set; each picker its picks.
+    fireEvent.click(screen.getByRole('button', { name: 'Filter · 2' }));
+    expect(
+      (await screen.findByRole('combobox', { name: 'Severity' })).textContent,
+    ).toBe('Severity: 2 selected');
+  });
+
+  it('writes several picks of a filter to the URL', async () => {
+    respondWithReports([item, other]);
+    renderWithProviders(
+      <>
+        <FilteredByUrl />
+        <SearchProbe />
+      </>,
+      { path: '/dashboard/incidents' },
+    );
+    await screen.findByText('May sunog');
+    // Type offers the incident types from the reference list.
+    await pickFilter('Type', 'Fire');
+    await waitFor(() =>
+      expect(screen.getByLabelText('URL search').textContent).toBe(
+        '?type=["fire"]',
+      ),
+    );
+    const flood = await screen.findByRole('option', { name: 'Flood' });
+    fireEvent.pointerDown(flood);
+    fireEvent.click(flood);
+    await waitFor(() =>
+      expect(screen.getByLabelText('URL search').textContent).toBe(
+        '?type=["fire","flood"]',
       ),
     );
   });
@@ -266,7 +316,6 @@ describe('IncidentsWorkspace', () => {
     );
     renderWithProviders(<FilteredByUrl />, { path: '/dashboard/incidents' });
     await screen.findByText('Gataas na baha diri');
-    fireEvent.click(screen.getByRole('button', { name: 'Filter' }));
     await pickFilter('Status', 'Resolved');
     expect(
       await screen.findByText('No reports match your filters'),
@@ -275,20 +324,57 @@ describe('IncidentsWorkspace', () => {
     expect(await screen.findByText('Gataas na baha diri')).toBeDefined();
   });
 
-  it('asks the API for the order in ?sort and ?dir', async () => {
+  it('asks the API for the order in ?sort', async () => {
     const asked = respondWithReports([item, other]);
     renderWithProviders(
-      <IncidentsWorkspace view="table" sort="severity" dir="asc" />,
+      <IncidentsWorkspace
+        view="table"
+        sort={['severity.asc', 'received.desc']}
+      />,
       { path: '/dashboard/incidents' },
     );
     await screen.findByRole('table');
     expect(asked()).toContain(
-      '/triage/reports/page?sort=severity&dir=asc&page=1',
+      '/triage/reports/page?sort=severity.asc&sort=received.desc&page=1',
     );
     // Rows keep the order the API sent.
     const rows = screen.getAllByRole('row').slice(1);
     expect(rows[0]?.textContent).toContain('Flood');
     expect(rows[1]?.textContent).toContain('Fire');
+  });
+
+  it('reverses, removes and resets sort keys from the Sort menu', async () => {
+    respondWithReports([item]);
+    renderWithProviders(
+      <>
+        <FilteredByUrl />
+        <SearchProbe />
+      </>,
+      { path: '/dashboard/incidents' },
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Sort · 3' }));
+    const probe = screen.getByLabelText('URL search');
+    // A sorting field's second click reverses it...
+    fireEvent.click(
+      await screen.findByRole('menuitem', {
+        name: 'Type, ascending, sort 3',
+      }),
+    );
+    await waitFor(() =>
+      expect(probe.textContent).toBe(
+        '?sort=["received.desc","severity.desc","type.desc"]',
+      ),
+    );
+    // ...and its third removes it.
+    fireEvent.click(
+      screen.getByRole('menuitem', { name: 'Type, descending, sort 3' }),
+    );
+    await waitFor(() =>
+      expect(probe.textContent).toBe('?sort=["received.desc","severity.desc"]'),
+    );
+    // An unsorted field joins last; the default order stays out of the URL.
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Type' }));
+    await waitFor(() => expect(probe.textContent).toBe(''));
   });
 
   it('pages the feed through ?page and says how many match', async () => {
@@ -312,11 +398,10 @@ describe('IncidentsWorkspace', () => {
     expect(await screen.findByText('Page 2 of 3')).toBeDefined();
 
     // A filter changes what matches, so it starts over at the first page.
-    fireEvent.click(screen.getByRole('button', { name: 'Filter' }));
     await pickFilter('Status', 'Open');
     await waitFor(() =>
       expect(screen.getByLabelText('URL search').textContent).toBe(
-        '?status=open',
+        '?status=["open"]',
       ),
     );
   });
@@ -391,7 +476,7 @@ describe('IncidentsWorkspace', () => {
     );
 
     // The board asks for the whole list, never a page.
-    expect(asked()).toContain('/triage/reports?sort=received&dir=desc');
+    expect(asked()).toContain(`/triage/reports?${triageOrder}`);
     expect(asked().some((url) => url.includes('/page'))).toBe(false);
     expect(screen.queryByText(/^Showing/)).toBeNull();
   });

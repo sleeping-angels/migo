@@ -21,7 +21,7 @@ import { SeverityLegend } from './severity-legend';
 /** A small map of open reports for the dashboard home, linking to the full map. */
 export function OpenReportsMinimap({ className }: { className?: string }) {
   const { data, isError, refetch } = useQuery(
-    reportQueries.list({ status: 'open' }),
+    reportQueries.list({ status: ['open'] }),
   );
   const open = data ?? [];
   const unplaced = open.filter((report) => !report.location).length;

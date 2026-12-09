@@ -39,7 +39,7 @@ const STATS: Stat[] = [
     icon: Inbox,
     value: openTotal,
     hint: (summary) => <StatusSplit summary={summary} />,
-    filters: { status: 'open' },
+    filters: { status: ['open'] },
   },
   {
     label: 'New today',
@@ -53,14 +53,14 @@ const STATS: Stat[] = [
     icon: CircleDashed,
     value: (summary) => summary.openByStatus.pending,
     hint: () => 'Not yet confirmed by a responder',
-    filters: { status: 'pending' },
+    filters: { status: ['pending'] },
   },
   {
     label: 'Critical',
     icon: Siren,
     value: (summary) => summary.openBySeverity.critical,
     hint: () => 'Open reports rated critical',
-    filters: { status: 'open', severity: 'critical' },
+    filters: { status: ['open'], severity: ['critical'] },
     alarming: true,
   },
 ];

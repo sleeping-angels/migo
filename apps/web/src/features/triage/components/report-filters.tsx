@@ -1,23 +1,23 @@
 import { severityLevelSchema } from '@repo/shared';
 import { useQuery } from '@tanstack/react-query';
 import { ListFilter } from 'lucide-react';
-import { useId } from 'react';
+import { IncidentTypeLabel } from '@/components/incident-type-label';
+import { MultiFilter } from '@/components/multi-filter';
+import { SeverityBadge, StatusBadge } from '@/components/report-badges';
 import { Button } from '@/components/ui/button';
-import {
-  Combobox,
-  ComboboxContent,
-  ComboboxEmpty,
-  ComboboxInput,
-  ComboboxItem,
-  ComboboxList,
-} from '@/components/ui/combobox';
-import { Label } from '@/components/ui/label';
 import {
   Popover,
   PopoverContent,
   PopoverTitle,
   PopoverTrigger,
 } from '@/components/ui/popover';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { geoQueries } from '@/features/geo';
 import { intakeQueries } from '@/features/intake';
 import { label } from '@/lib/format';
@@ -30,39 +30,29 @@ import {
   STATUS_FILTERS,
 } from '../lib/incidents-search';
 
-type Option = { value: string; label: string };
+// Most severe first, as on the map.
+const SEVERITIES = severityLevelSchema.options.toReversed();
 
-// Most severe first.
-const SEVERITY_OPTIONS = severityLevelSchema.options
-  .toReversed()
-  .map((value) => ({ value, label: label(value) }));
-
-const STATUS_OPTIONS = STATUS_FILTERS.map((value) => ({
-  value,
-  label: label(value),
-}));
-
-const RECEIVED_LABELS: Record<ReceivedRange, string> = {
+const RECEIVED_LABELS: Record<ReceivedRange | 'any', string> = {
+  any: 'Any time',
   today: 'Today',
   '7d': 'Last 7 days',
   '30d': 'Last 30 days',
 };
-const RECEIVED_OPTIONS = RECEIVED_RANGES.map((value) => ({
-  value,
-  label: RECEIVED_LABELS[value],
-}));
+const RECEIVED_CHOICES = ['any', ...RECEIVED_RANGES] as const;
 
-/** `options`, plus `current` when the URL names a value the list doesn't have. */
-function withCurrent(options: Option[], current?: string) {
-  if (!current || options.some((option) => option.value === current)) {
-    return options;
-  }
-  return [...options, { value: current, label: current }];
+/** `options`, plus any of `current` the list doesn't have, as when a URL names a retired type. */
+function withCurrent(options: string[], current: string[] = []) {
+  return [...options, ...current.filter((value) => !options.includes(value))];
 }
 
+/** An empty pick unsets the filter, so the URL leaves it out. */
+const orUnset = <T,>(values: T[]) => (values.length ? values : undefined);
+
 /**
- * The toolbar's Filter button and its popover: one searchable picker per
- * filter, each applied as soon as it changes. The button counts the filters that are set.
+ * The toolbar's Filter button and its popover: the same multiselect pickers
+ * as the map's, each applied as soon as it changes. The button counts the
+ * filters that are set, and Clear unsets them all.
  */
 export function ReportFilters({
   filters,
@@ -74,61 +64,92 @@ export function ReportFilters({
   // The reports on screen are one page, so the choices come from the reference lists.
   const { data: types = [] } = useQuery(intakeQueries.incidentTypes());
   const { data: barangays = [] } = useQuery(geoQueries.barangays());
-  const active = countFilters(filters);
+  const typesByCode = new Map(types.map((type) => [type.code, type]));
+  const typeName = (code: string) => typesByCode.get(code)?.name ?? code;
 
   const typeOptions = withCurrent(
-    types.map((type) => ({ value: type.code, label: type.name })),
+    types
+      .toSorted((a, b) => a.name.localeCompare(b.name))
+      .map((type) => type.code),
     filters.type,
   );
+  const active = countFilters(filters);
   const barangayOptions = withCurrent(
-    barangays
-      .map(({ name }) => ({ value: name, label: name }))
-      .sort((a, b) => a.label.localeCompare(b.label)),
+    barangays.map(({ name }) => name).sort((a, b) => a.localeCompare(b)),
     filters.barangay,
   );
+
+  // Full width, so the pickers stack in the popover.
+  const picker = 'w-full justify-start';
 
   return (
     <Popover>
       <PopoverTrigger render={<Button variant="outline" />}>
         <ListFilter /> Filter{active > 0 && ` · ${active}`}
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-80 gap-3 p-4">
+      <PopoverContent align="start" className="w-72 gap-2 p-4">
         <PopoverTitle>Filters</PopoverTitle>
-        <FilterSelect
+        <MultiFilter
           label="Type"
-          all="All types"
           options={typeOptions}
-          value={filters.type}
-          onChange={(type) => onChange({ type })}
+          optionLabel={typeName}
+          renderOption={(code) => (
+            <IncidentTypeLabel type={{ code, name: typeName(code) }} />
+          )}
+          value={filters.type ?? []}
+          onChange={(type) => onChange({ type: orUnset(type) })}
+          className={picker}
         />
-        <FilterSelect
+        <MultiFilter
           label="Severity"
-          all="All severities"
-          options={SEVERITY_OPTIONS}
-          value={filters.severity}
-          onChange={(severity) => onChange({ severity })}
+          options={SEVERITIES}
+          optionLabel={label}
+          renderOption={(severity) => <SeverityBadge severity={severity} />}
+          value={filters.severity ?? []}
+          onChange={(severity) => onChange({ severity: orUnset(severity) })}
+          className={picker}
         />
-        <FilterSelect
+        <MultiFilter
           label="Status"
-          all="All statuses"
-          options={STATUS_OPTIONS}
-          value={filters.status}
-          onChange={(status) => onChange({ status })}
+          options={STATUS_FILTERS}
+          optionLabel={label}
+          // `open` is several statuses, so it has no badge of its own.
+          renderOption={(status) =>
+            status === 'open' ? 'Open' : <StatusBadge status={status} />
+          }
+          value={filters.status ?? []}
+          onChange={(status) => onChange({ status: orUnset(status) })}
+          className={picker}
         />
-        <FilterSelect
+        <MultiFilter
           label="Barangay"
-          all="All barangays"
           options={barangayOptions}
-          value={filters.barangay}
-          onChange={(barangay) => onChange({ barangay })}
+          optionLabel={(name) => name}
+          value={filters.barangay ?? []}
+          onChange={(barangay) => onChange({ barangay: orUnset(barangay) })}
+          className={picker}
         />
-        <FilterSelect
-          label="Received"
-          all="Any time"
-          options={RECEIVED_OPTIONS}
-          value={filters.received}
-          onChange={(received) => onChange({ received })}
-        />
+        <Select
+          items={RECEIVED_CHOICES.map((value) => ({
+            value,
+            label: `Received: ${RECEIVED_LABELS[value]}`,
+          }))}
+          value={filters.received ?? 'any'}
+          onValueChange={(next) =>
+            onChange({ received: RECEIVED_RANGES.find((r) => r === next) })
+          }
+        >
+          <SelectTrigger aria-label="Received" className={picker}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {RECEIVED_CHOICES.map((value) => (
+              <SelectItem key={value} value={value}>
+                {RECEIVED_LABELS[value]}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
         <Button
           variant="ghost"
           size="sm"
@@ -140,47 +161,5 @@ export function ReportFilters({
         </Button>
       </PopoverContent>
     </Popover>
-  );
-}
-
-/** One labeled, searchable picker; emptying it unsets the filter, and `all` reads in its place. */
-function FilterSelect<T extends string>({
-  label,
-  all,
-  options,
-  value,
-  onChange,
-}: {
-  label: string;
-  all: string;
-  options: readonly { value: T; label: string }[];
-  value: T | undefined;
-  onChange: (value: T | undefined) => void;
-}) {
-  type Item = (typeof options)[number];
-  const id = useId();
-  return (
-    <div className="flex flex-col gap-1.5">
-      <Label htmlFor={id}>{label}</Label>
-      <Combobox
-        items={options}
-        value={options.find((option) => option.value === value) ?? null}
-        onValueChange={(option: Item | null) => onChange(option?.value)}
-        itemToStringLabel={(option: Item) => option.label}
-        isItemEqualToValue={(a: Item, b: Item) => a.value === b.value}
-      >
-        <ComboboxInput id={id} placeholder={all} showClear />
-        <ComboboxContent>
-          <ComboboxEmpty>No matches</ComboboxEmpty>
-          <ComboboxList>
-            {(option: Item) => (
-              <ComboboxItem key={option.value} value={option}>
-                {option.label}
-              </ComboboxItem>
-            )}
-          </ComboboxList>
-        </ComboboxContent>
-      </Combobox>
-    </div>
   );
 }

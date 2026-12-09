@@ -66,7 +66,7 @@ export class ReportsController {
     private readonly insights: ReportInsightsService,
   ) {}
 
-  /** Every report that matches `?search=`, `?sort=`, `?dir=` and the filters; all of them without any. */
+  /** Every report that matches `?search=`, `?sort=` and the filters; all of them without any. */
   @Get()
   @ZodResponse({ type: [ReportFeedItemDto] })
   findAll(@Query() query: ReportListQueryDto) {
@@ -75,7 +75,7 @@ export class ReportsController {
 
   // These routes are declared before `:id` so they match first.
 
-  /** One page of the feed: `?page=`, `?search=`, `?sort=`, `?dir=` and the filters. */
+  /** One page of the feed: `?page=`, `?search=`, `?sort=` and the filters. */
   @Get('page')
   @ZodResponse({ type: ReportPageDto })
   findPage(@Query() query: ReportPageQueryDto) {

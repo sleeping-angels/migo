@@ -77,13 +77,20 @@ function victimFields(v: VictimCorrection): VictimFields {
  * and a time range becomes its cutoff, the same rules the summary counts by.
  */
 function feedOptions(query: ReportListQuery, now: Date): FeedOptions {
-  const { status, received, ...rest } = query;
+  const { search, sort, type, severity, status, barangay, received } = query;
   return {
-    ...rest,
-    statuses:
-      status === 'open'
-        ? [...openReportStatusSchema.options]
-        : status && [status],
+    search,
+    sort,
+    types: type,
+    severities: severity,
+    statuses: status && [
+      ...new Set(
+        status.flatMap((s) =>
+          s === 'open' ? openReportStatusSchema.options : [s],
+        ),
+      ),
+    ],
+    barangays: barangay,
     receivedSince: received && receivedSince(received, now),
   };
 }

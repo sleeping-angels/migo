@@ -10,16 +10,8 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 import { IncidentTypeLabel } from '@/components/incident-type-label';
 import { SeverityBadge, StatusBadge } from '@/components/report-badges';
+import { MultiFilter } from '@/components/multi-filter';
 import { Button } from '@/components/ui/button';
-import {
-  Combobox,
-  ComboboxContent,
-  ComboboxEmpty,
-  ComboboxInput,
-  ComboboxItem,
-  ComboboxList,
-  ComboboxTrigger,
-} from '@/components/ui/combobox';
 import {
   Select,
   SelectContent,
@@ -110,7 +102,7 @@ export function IncidentsMap({ focusId }: { focusId?: string }) {
     filters.statuses.length > 0 &&
     filters.statuses.every((status) => OPEN.includes(status));
   const openReports = useQuery({
-    ...reportQueries.list({ status: 'open' }),
+    ...reportQueries.list({ status: ['open'] }),
     enabled: openOnly,
   });
   const focusClosed =
@@ -171,6 +163,8 @@ export function IncidentsMap({ focusId }: { focusId?: string }) {
           renderOption={(id) => <IncidentTypeLabel type={types.get(id)!} />}
           value={filters.types}
           onChange={setFilter('types')}
+          size="sm"
+          className="bg-background shadow-sm"
         />
         <MultiFilter
           label="Severity"
@@ -179,6 +173,8 @@ export function IncidentsMap({ focusId }: { focusId?: string }) {
           renderOption={(severity) => <SeverityBadge severity={severity} />}
           value={filters.severities}
           onChange={setFilter('severities')}
+          size="sm"
+          className="bg-background shadow-sm"
         />
         <MultiFilter
           label="Status"
@@ -187,6 +183,8 @@ export function IncidentsMap({ focusId }: { focusId?: string }) {
           renderOption={(status) => <StatusBadge status={status} />}
           value={filters.statuses}
           onChange={setFilter('statuses')}
+          size="sm"
+          className="bg-background shadow-sm"
         />
         <Select
           items={DATE_RANGES.map((range) => ({
@@ -242,65 +240,4 @@ function FlyTo({
     if (map && isLoaded) map.flyTo({ center: [lng, lat], zoom: FOCUS_ZOOM });
   }, [map, isLoaded, lng, lat]);
   return null;
-}
-
-/* "Severity: All", "Severity: High", "Severity: 2 selected". */
-function summary<T>(label: string, value: T[], optionLabel: (v: T) => string) {
-  if (!value.length) return `${label}: All`;
-  if (value.length === 1) return `${label}: ${optionLabel(value[0]!)}`;
-  return `${label}: ${value.length} selected`;
-}
-
-/* A multi-select filter: a button that opens a searchable, checkable list. */
-function MultiFilter<T extends string>({
-  label,
-  options,
-  optionLabel,
-  renderOption,
-  value,
-  onChange,
-}: {
-  label: string;
-  options: readonly T[];
-  optionLabel: (value: T) => string;
-  renderOption: (value: T) => React.ReactNode;
-  value: T[];
-  onChange: (value: T[]) => void;
-}) {
-  return (
-    <Combobox
-      multiple
-      items={options}
-      itemToStringLabel={optionLabel}
-      value={value}
-      onValueChange={onChange}
-    >
-      <ComboboxTrigger
-        aria-label={label}
-        render={
-          <Button
-            variant="outline"
-            size="sm"
-            className="bg-background font-normal shadow-sm"
-          />
-        }
-      >
-        {summary(label, value, optionLabel)}
-      </ComboboxTrigger>
-      <ComboboxContent className="min-w-48">
-        <ComboboxInput
-          showTrigger={false}
-          placeholder={`Search ${label.toLowerCase()}`}
-        />
-        <ComboboxEmpty>No matches</ComboboxEmpty>
-        <ComboboxList>
-          {(option: T) => (
-            <ComboboxItem key={option} value={option}>
-              {renderOption(option)}
-            </ComboboxItem>
-          )}
-        </ComboboxList>
-      </ComboboxContent>
-    </Combobox>
-  );
 }

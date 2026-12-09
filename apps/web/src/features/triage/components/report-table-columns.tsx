@@ -13,7 +13,7 @@ import { isNewReport } from '../lib/is-new-report';
 const columnHelper = createColumnHelper<DataTableFeatures, ReportFeedItem>();
 
 /**
- * The table's columns. Ids match the `?sort=` values; only those three can
+ * The table's columns. Ids match the sort fields; only those three can
  * sort. The type links to the quick view, or the full page on mobile.
  */
 export function reportColumns(isMobile: boolean) {

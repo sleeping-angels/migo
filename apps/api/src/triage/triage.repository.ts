@@ -3,13 +3,13 @@ import {
   messageAttachmentsSchema,
   OPEN_REPORT_MINUTES,
   parseConfidenceSchema,
+  parseReportSort,
   type ReportDetail,
   type ReportEdit,
   type ReportFeedItem,
   type ReportSort,
   type ReportStatus,
   type SeverityLevel,
-  type SortDir,
 } from '@repo/shared';
 import {
   and,
@@ -118,14 +118,14 @@ export interface NewReportEdit {
 export interface FeedOptions {
   /** Text the type, first message, barangay, location or resident name must contain. */
   search: string;
-  sort: ReportSort;
-  dir: SortDir;
-  /** An incident type's code. */
-  type?: string;
-  severity?: SeverityLevel;
+  /** Sort keys by priority. */
+  sort: ReportSort[];
+  /** Incident type codes; a report passes with any of them, as with the lists below. */
+  types?: string[];
+  severities?: SeverityLevel[];
   statuses?: ReportStatus[];
-  /** A barangay's name. */
-  barangay?: string;
+  /** Barangay names. */
+  barangays?: string[];
   /** Keeps reports received at or after this. */
   receivedSince?: Date;
 }
@@ -144,16 +144,31 @@ export interface FeedPageOptions extends FeedOptions {
  */
 const typeName = sql`(select t.name from incident_type t where t.id = ${report.incidentTypeId})`;
 
-/** The feed's order; reports without the sorted field go last, and ties are newest first. */
-function feedOrder(sort: ReportSort, dir: SortDir): SQL[] {
-  const way = dir === 'asc' ? sql`asc` : sql`desc`;
-  const newest = [desc(report.createdAt), desc(report.id)];
-  // The enum's order is low to critical, so it sorts by urgency.
-  if (sort === 'severity') {
-    return [sql`${report.severity} ${way} nulls last`, ...newest];
-  }
-  if (sort === 'type') return [sql`${typeName} ${way} nulls last`, ...newest];
-  return dir === 'asc' ? [asc(report.createdAt), asc(report.id)] : newest;
+/** The day a report was received in the Philippines (UTC+8 all year); timestamps are stored in UTC. */
+const receivedDay = sql`(${report.createdAt} + interval '8 hours')::date`;
+
+/**
+ * The feed's order, key by key. Received sorts by day, so later keys order
+ * each day's reports. Reports without a sorted field go last, and ties go by
+ * time received: in the received key's direction, or newest first without one.
+ */
+function feedOrder(keys: ReportSort[]): SQL[] {
+  const order = keys.map((key) => {
+    const { field, dir } = parseReportSort(key);
+    const way = dir === 'asc' ? sql`asc` : sql`desc`;
+    // The enum's order is low to critical, so it sorts by urgency.
+    if (field === 'severity') return sql`${report.severity} ${way} nulls last`;
+    if (field === 'type') return sql`${typeName} ${way} nulls last`;
+    return sql`${receivedDay} ${way}`;
+  });
+  const received = keys
+    .map(parseReportSort)
+    .find((k) => k.field === 'received');
+  const ties =
+    received?.dir === 'asc'
+      ? [asc(report.createdAt), asc(report.id)]
+      : [desc(report.createdAt), desc(report.id)];
+  return [...order, ...ties];
 }
 
 @Injectable()
@@ -163,7 +178,7 @@ export class TriageRepository {
   /** Every report that matches, in the asked order; the board shows them all at once. */
   findFeedMatching(options: FeedOptions): Promise<ReportFeedItem[]> {
     return this.findFeedItems(this.feedWhere(options), {
-      orderBy: feedOrder(options.sort, options.dir),
+      orderBy: feedOrder(options.sort),
     });
   }
 
@@ -175,11 +190,11 @@ export class TriageRepository {
   async findFeedPage(
     options: FeedPageOptions,
   ): Promise<{ items: ReportFeedItem[]; total: number }> {
-    const { page, pageSize, sort, dir } = options;
+    const { page, pageSize, sort } = options;
     const where = this.feedWhere(options);
     const [items, [row]] = await Promise.all([
       this.findFeedItems(where, {
-        orderBy: feedOrder(sort, dir),
+        orderBy: feedOrder(sort),
         limit: pageSize,
         offset: (page - 1) * pageSize,
       }),
@@ -190,29 +205,30 @@ export class TriageRepository {
 
   /** The feed's search and filters as one condition. */
   private feedWhere(options: FeedOptions) {
-    const { search, type, severity, statuses, receivedSince } = options;
+    const { search, types, severities, statuses, barangays, receivedSince } =
+      options;
     const pattern = `%${search}%`;
 
     // Every condition that is set must hold; an unset one is left out.
     return and(
-      type
+      types
         ? inArray(
             report.incidentTypeId,
             this.db
               .select({ id: incidentType.id })
               .from(incidentType)
-              .where(eq(incidentType.code, type)),
+              .where(inArray(incidentType.code, types)),
           )
         : undefined,
-      severity ? eq(report.severity, severity) : undefined,
+      severities ? inArray(report.severity, severities) : undefined,
       statuses ? inArray(report.status, statuses) : undefined,
-      options.barangay
+      barangays
         ? inArray(
             report.barangayId,
             this.db
               .select({ id: barangay.id })
               .from(barangay)
-              .where(eq(barangay.name, options.barangay)),
+              .where(inArray(barangay.name, barangays)),
           )
         : undefined,
       receivedSince ? gte(report.createdAt, receivedSince) : undefined,
