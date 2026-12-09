@@ -1,6 +1,6 @@
 # Admin
 
-Accounts, invites, incident types and agencies (EP10). Knowledge-base and
+Accounts, invites, incident types, agencies and barangay flags (EP10). Knowledge-base and
 office-info editors use the same admin-only dashboard shell but belong to
 `info`; see [info.md](info.md).
 
@@ -33,6 +33,7 @@ All `/dashboard/admin/*` pages are admin-only (`requireRole` on the `admin` layo
 - `/invite/:token` (public): the invitee sets their name and password, then signs in at `/login`.
 - `/dashboard/admin/incident-types`: lists every incident type; admins add, rename, retire and delete retired, unused ones (see below).
 - `/dashboard/admin/agencies`: lists every partner agency; admins add, edit, retire and delete retired, unused private ones (see below).
+- `/dashboard/admin/barangays`: every barangay's Coastal and Upland switches and hazards, which decide who an advisory reaches. A map colors each barangay by coastal, upland, both or neither. The name search (`?barangay=`) filters the table and outlines its matches on the map, and clicking a barangay on the map searches for it. Each change saves at once through geo's `PATCH /geo/barangays/:id` ([geo.md](geo.md#barangays)).
 - `/dashboard/admin/knowledge`: knowledge-base answers for `/faq` and chat. The `info` module owns the page and its API; see [info.md](info.md).
 - `/dashboard/admin/office`: the office details `/info` and chat answers show. The `info` module owns the page and its API; see [info.md](info.md).
 - `/dashboard/help`: in-app help, the bottom item of the sidebar. Step-by-step tasks grouped as reports, broadcasts, residents, compliance, system and your account, using the real status and severity badges, map pins and facility markers, plus a table of what each role can do. Admins also see the admin tasks. Each task links to its page; the text is static in `help-page.tsx`. Two diagrams, drawn with React Flow and laid out by ELK (`components/flow-diagram.tsx`): the report statuses from `REPORT_STATUS_TRANSITIONS`, and the resident's chat from `CHAT_FLOW` ([intake.md](intake.md#chat-flow-diagram)), where picking a step shows what MIGO says and offers there.

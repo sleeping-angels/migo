@@ -12,21 +12,21 @@ Route prefix exceptions: Better Auth owns `/api/auth/*`, and chat webhooks stay 
 
 ## Modules
 
-| Module       | Epic                                  | Web routes                                        |
-| ------------ | ------------------------------------- | ------------------------------------------------- |
-| `intake`     | #5 Report intake                      | `/report`                                         |
-| `channels`   | #5 Report intake                      | none (web chat is stretch)                        |
-| `feedback`   | #6 Report feedback                    | `/status/:token`                                  |
-| `residents`  | #7 Resident profile                   | `/dashboard/residents/*`                          |
-| `info`       | #8 Public information                 | `/`, `/info`, `/info/hotlines`                    |
-| `broadcasts` | #9 Broadcasts                         | `/dashboard/broadcasts/*`                         |
-| `triage`     | #10 Incident triage                   | `/dashboard/incidents/*`                          |
-| `map`        | #11 Incident visualization            | `/dashboard/map`                                  |
-| `messaging`  | #12 Responder-resident messaging      | none (a panel inside incident and resident pages) |
-| `compliance` | #13 Compliance records                | `/dashboard/export`                               |
-| `admin`      | #14 Access control and administration | `/dashboard/admin/*`, `/dashboard/help`           |
+| Module       | Epic                                  | Web routes                                                                                                                      |
+| ------------ | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `intake`     | #5 Report intake                      | `/report`                                                                                                                       |
+| `channels`   | #5 Report intake                      | none (web chat is stretch)                                                                                                      |
+| `feedback`   | #6 Report feedback                    | `/status/:token`                                                                                                                |
+| `residents`  | #7 Resident profile                   | `/dashboard/residents/*`                                                                                                        |
+| `info`       | #8 Public information                 | `/`, `/about`, `/faq`, `/info`, `/info/hotlines`, `/privacy`, `/terms`, `/dashboard/admin/knowledge`, `/dashboard/admin/office` |
+| `broadcasts` | #9 Broadcasts                         | `/advisories`, `/advisories/:advisoryId`, `/dashboard/broadcasts/*`                                                             |
+| `triage`     | #10 Incident triage                   | `/dashboard/incidents/*`                                                                                                        |
+| `map`        | #11 Incident visualization            | `/dashboard/map`                                                                                                                |
+| `messaging`  | #12 Responder-resident messaging      | none (a panel inside incident and resident pages)                                                                               |
+| `compliance` | #13 Compliance records                | `/dashboard/export`                                                                                                             |
+| `admin`      | #14 Access control and administration | `/invite/:token`, `/dashboard/admin/*` except `knowledge` and `office`, `/dashboard/help`                                       |
 
-Platform modules have no epic and serve the others: `auth`, `realtime`, `geo`, `jobs` (not created until background jobs land), `database`, `config`, `health`. `geo` has no screens; `map` uses it.
+Platform modules have no epic and serve the others: `auth`, `realtime`, `geo`, `jobs` (not created until background jobs land), `database`, `config`, `health`. `auth` owns `/login` and `/dashboard/settings`, and `health` owns `/dashboard/health`. `geo` has no screens of its own: `map` and the location picker use it, and `admin` owns the barangay flags page (`/dashboard/admin/barangays`).
 
 The dashboard home (`/dashboard`) belongs to no module. Its summary widgets come from the modules that own the data.
 
