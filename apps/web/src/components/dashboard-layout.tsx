@@ -1,4 +1,4 @@
-import { useQueryClient } from '@tanstack/react-query';
+import { useIsFetching, useQueryClient } from '@tanstack/react-query';
 import {
   getRouteApi,
   Link,
@@ -7,6 +7,7 @@ import {
 } from '@tanstack/react-router';
 import {
   BookOpen,
+  CircleHelp,
   Building2,
   Download,
   House,
@@ -36,7 +37,9 @@ import {
 } from '@/components/ui/sidebar';
 import { NavUser } from '@/features/auth';
 import { NewReportDialog } from '@/features/intake';
+import { RefreshButton } from '@/components/refresh-button';
 import { ThemeToggle } from '@/components/theme-toggle';
+import { Button } from '@/components/ui/button';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { Wordmark } from '@/components/wordmark';
 import { useRealtimeConnection } from '@/features/realtime';
@@ -57,14 +60,14 @@ type NavItem = {
     | '/dashboard/admin/agencies'
     | '/dashboard/admin/barangays'
     | '/dashboard/admin/knowledge'
-    | '/dashboard/admin/office';
+    | '/dashboard/admin/office'
+    | '/dashboard/help';
   label: string;
   icon: LucideIcon;
   /** Keeps the item active on its child pages; Home must match exactly. */
   fuzzy: boolean;
 };
 
-// Help & Docs sits in the user menu, not here.
 const navItems: NavItem[] = [
   { to: '/dashboard', label: 'Home', icon: House, fuzzy: false },
   {
@@ -75,15 +78,15 @@ const navItems: NavItem[] = [
   },
   { to: '/dashboard/map', label: 'Map', icon: MapIcon, fuzzy: false },
   {
-    to: '/dashboard/residents',
-    label: 'Residents',
-    icon: UsersIcon,
-    fuzzy: true,
-  },
-  {
     to: '/dashboard/broadcasts',
     label: 'Broadcasts',
     icon: Radio,
+    fuzzy: true,
+  },
+  {
+    to: '/dashboard/residents',
+    label: 'Residents',
+    icon: UsersIcon,
     fuzzy: true,
   },
   { to: '/dashboard/export', label: 'Export', icon: Download, fuzzy: false },
@@ -97,9 +100,15 @@ const adminNavItems: NavItem[] = [
     fuzzy: false,
   },
   {
-    to: '/dashboard/admin/incident-types',
-    label: 'Incident types',
-    icon: Settings,
+    to: '/dashboard/admin/barangays',
+    label: 'Barangays',
+    icon: MapPinned,
+    fuzzy: false,
+  },
+  {
+    to: '/dashboard/admin/office',
+    label: 'Office info',
+    icon: Landmark,
     fuzzy: false,
   },
   {
@@ -109,9 +118,9 @@ const adminNavItems: NavItem[] = [
     fuzzy: false,
   },
   {
-    to: '/dashboard/admin/barangays',
-    label: 'Barangays',
-    icon: MapPinned,
+    to: '/dashboard/admin/incident-types',
+    label: 'Incident types',
+    icon: Settings,
     fuzzy: false,
   },
   {
@@ -120,10 +129,13 @@ const adminNavItems: NavItem[] = [
     icon: BookOpen,
     fuzzy: false,
   },
+];
+
+const helpNavItems: NavItem[] = [
   {
-    to: '/dashboard/admin/office',
-    label: 'Office info',
-    icon: Landmark,
+    to: '/dashboard/help',
+    label: 'Help',
+    icon: CircleHelp,
     fuzzy: false,
   },
 ];
@@ -150,6 +162,18 @@ function NavGroup({ label, items }: { label?: string; items: NavItem[] }) {
         </SidebarMenu>
       </SidebarGroupContent>
     </SidebarGroup>
+  );
+}
+
+/** Refetches everything the current page shows, for when live updates can't arrive. */
+function RefreshAllButton() {
+  const queryClient = useQueryClient();
+  const fetching = useIsFetching() > 0;
+  return (
+    <RefreshButton
+      refreshing={fetching}
+      onRefresh={() => void queryClient.refetchQueries({ type: 'active' })}
+    />
   );
 }
 
@@ -182,6 +206,10 @@ export function DashboardLayout() {
             {session.user.role === 'admin' && (
               <NavGroup label="Admin" items={adminNavItems} />
             )}
+            {/* Pinned to the bottom, under every other page. */}
+            <div className="mt-auto">
+              <NavGroup items={helpNavItems} />
+            </div>
           </SidebarContent>
           <SidebarFooter>
             <NavUser
@@ -198,6 +226,15 @@ export function DashboardLayout() {
           <header className="flex h-14 shrink-0 items-center gap-2 border-b px-4">
             <SidebarTrigger />
             <div className="ml-auto flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                nativeButton={false}
+                render={<Link to="/dashboard/broadcasts" />}
+              >
+                <Radio />
+                Broadcast
+              </Button>
               {/* Refreshes the feed even when report:created can't arrive live. */}
               <NewReportDialog
                 onCreated={() =>
@@ -207,6 +244,7 @@ export function DashboardLayout() {
                 }
               />
               <ThemeToggle />
+              <RefreshAllButton />
             </div>
           </header>
           <main className="min-h-0 flex-1 overflow-y-auto p-4">
