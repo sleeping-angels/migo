@@ -27,7 +27,9 @@ interface ResidentSeed {
 
 /**
  * Residents across coastal, lowland and upland barangays and all four
- * languages. Some never finished their profile, like real first-time users.
+ * languages, mostly Hiligaynon and Kinaray-a. Some never finished their
+ * profile, like real first-time users. None lives in Indag-an, which the
+ * class demo keeps free for a report filed live.
  */
 const residents = {
   maria: {
@@ -61,7 +63,7 @@ const residents = {
     language: 'hil',
     channel: 'messenger',
     hasNumber: true,
-    lastMessagedDaysAgo: 1,
+    lastMessagedDaysAgo: 0,
   },
   pedro: {
     name: 'Pedro Cruz',
@@ -83,13 +85,13 @@ const residents = {
     language: 'krj',
     channel: 'web',
     hasNumber: true,
-    lastMessagedDaysAgo: 6,
+    lastMessagedDaysAgo: 1,
   },
   ramon: {
     name: 'Ramon Dela Cruz',
     age: 63,
     sex: 'male',
-    barangay: 'Igtuba',
+    barangay: 'Alimodias',
     address: 'Sitio Bukid, upper road',
     language: 'krj',
     channel: 'messenger',
@@ -105,7 +107,7 @@ const residents = {
     language: 'tgl',
     channel: 'web',
     hasNumber: true,
-    lastMessagedDaysAgo: 2,
+    lastMessagedDaysAgo: 0,
   },
   mark: {
     name: 'Mark Anthony Lim',
@@ -116,7 +118,7 @@ const residents = {
     language: 'eng',
     channel: 'web',
     hasNumber: true,
-    lastMessagedDaysAgo: 9,
+    lastMessagedDaysAgo: 0,
   },
   rosalinda: {
     name: 'Rosalinda Tupas',
@@ -138,7 +140,7 @@ const residents = {
     language: 'hil',
     channel: 'messenger',
     hasNumber: true,
-    lastMessagedDaysAgo: 0,
+    lastMessagedDaysAgo: 2,
   },
   unnamed: {
     name: null,
@@ -149,7 +151,7 @@ const residents = {
     language: 'hil',
     channel: 'messenger',
     hasNumber: false,
-    lastMessagedDaysAgo: 4,
+    lastMessagedDaysAgo: 0,
   },
   joy: {
     name: 'Joy Villareal',
@@ -172,7 +174,7 @@ const residents = {
     language: 'tgl',
     channel: 'web',
     hasNumber: true,
-    lastMessagedDaysAgo: 20,
+    lastMessagedDaysAgo: 0,
   },
   elena: {
     name: 'Elena Pacheco',
@@ -183,7 +185,62 @@ const residents = {
     language: 'hil',
     channel: 'messenger',
     hasNumber: true,
-    lastMessagedDaysAgo: 2,
+    lastMessagedDaysAgo: 0,
+  },
+  teresita: {
+    name: 'Teresita Alarcon',
+    age: 47,
+    sex: 'female',
+    barangay: 'Baybay Norte',
+    address: 'Purok 2, behind the fish port',
+    language: 'hil',
+    channel: 'messenger',
+    hasNumber: true,
+    lastMessagedDaysAgo: 0,
+  },
+  rodrigo: {
+    name: 'Rodrigo Tabuada',
+    age: 54,
+    sex: 'male',
+    barangay: 'Guibongan',
+    address: 'Seawall, Purok 1',
+    language: 'hil',
+    channel: 'messenger',
+    hasNumber: true,
+    lastMessagedDaysAgo: 1,
+  },
+  lorna: {
+    name: 'Lorna Segovia',
+    age: 38,
+    sex: 'female',
+    barangay: 'Tan-agan',
+    address: 'Near the riverbank, Purok 3',
+    language: 'hil',
+    channel: 'messenger',
+    hasNumber: true,
+    lastMessagedDaysAgo: 0,
+  },
+  arnel: {
+    name: 'Arnel Peñaflor',
+    age: 41,
+    sex: 'male',
+    barangay: 'Igcabito-on',
+    address: 'Sitio Tubod, along the barangay road',
+    language: 'krj',
+    channel: 'messenger',
+    hasNumber: true,
+    lastMessagedDaysAgo: 0,
+  },
+  wilma: {
+    name: 'Wilma Gallego',
+    age: 36,
+    sex: 'female',
+    barangay: 'Maduyo',
+    address: 'Near the day care center',
+    language: 'krj',
+    channel: 'messenger',
+    hasNumber: true,
+    lastMessagedDaysAgo: 0,
   },
 } satisfies Record<string, ResidentSeed>;
 

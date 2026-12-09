@@ -1,14 +1,16 @@
 import {
   ANYONE_HURT_LABELS,
   type AnyoneHurt,
+  defaultOfficeInfo,
   type ParseConfidence,
+  PROXY_LABELS,
   type ReportStatus,
-  SEVERITY_LABELS,
   type SeverityLevel,
   SEX_LABELS,
   type VictimInput,
 } from '@repo/shared';
 import { eq, inArray } from 'drizzle-orm';
+import { emergencyLine } from '../../info/info.service.js';
 import { IntakeRepository } from '../../intake/intake.repository.js';
 import { db } from '../client.js';
 import {
@@ -30,12 +32,12 @@ import type { ResidentKey, SeededResident } from './residents.js';
 
 /** The bot's replies, as `chat-intake.service.ts` and `questions.ts` word them. */
 const BOT = {
-  received: 'We received your report. MDRRMO responders can see it now.',
+  received: `We received your report. MDRRMO responders can see it now.\n${emergencyLine(defaultOfficeInfo)}`,
   done: 'Thank you. Responders have your report and may call you for details.',
   incidentType: 'What happened?',
-  barangay: 'Which barangay is it in?',
-  severity: 'How serious is it?',
+  barangay: 'Where is it? Send the barangay, or a street or landmark.',
   anyoneHurt: 'Is anyone hurt?',
+  isProxy: 'Did this happen to you, or are you reporting for someone else?',
   firstVictim:
     "We'll ask a few quick questions about each person who's hurt. No names needed. Is the person male or female?",
   nextVictim: 'Is the next person male or female?',
@@ -43,6 +45,9 @@ const BOT = {
   condition: 'How are they hurt? Tap one, or describe it.',
   another: 'Thank you. Is anyone else hurt?',
 };
+
+/** What a resident sends to take back a pending report. */
+const CANCEL = 'Cancel';
 
 interface ReportSeed {
   key: string;
@@ -69,19 +74,32 @@ interface ReportSeed {
   /** A responder's reply in the chat. */
   reply?: string;
   duplicateOf?: string;
-  /** Fields a responder corrected, recorded in `report_edit`; `barangayId` values are barangay names. */
+  /** The resident took it back from chat while it was pending. */
+  cancelledByResident?: boolean;
+  /**
+   * Fields a responder corrected while reviewing, recorded in `report_edit`;
+   * `barangayId` values are barangay names. A severity correction's `from`
+   * is what intake set.
+   */
   corrections?: { field: string; from: unknown; to: unknown }[];
 }
 
 /**
- * Reports over the last 30 days: every status, incident type and severity,
- * with proxies, victims, hotline calls, a duplicate and an abandoned report.
+ * Reports over the last four weeks, most of them from the last few days as
+ * Bagyong Talisay (a made-up typhoon) passes: floods on the coast, landslides
+ * and blocked roads in the uplands, brownout fires, and the usual accidents
+ * and medical calls. Every status and severity, with proxies, victims, hotline
+ * calls, a duplicate, a resident's cancellation and an abandoned report.
+ * Severities keep the intake floor (`severity.ts`) unless a responder's
+ * correction lowers them. Nothing is in Indag-an: the class demo files a
+ * road-obstruction report there live.
  */
 const reports: ReportSeed[] = [
+  // Today, during the typhoon.
   {
     key: 'fireTacas',
     from: 'maria',
-    body: 'Sunog sa balay sang amon kaingod sa Tacas, palihog bulig!',
+    body: 'Sunog sa balay sang amon kaingod sa Tacas! Nagkandila sila kay brownout. Palihog bulig dayon!',
     type: 'fire',
     severity: 'critical',
     barangay: 'Tacas',
@@ -89,7 +107,12 @@ const reports: ReportSeed[] = [
     at: { minutes: 3 },
     isProxy: true,
     anyoneHurt: 'unknown',
-    confidence: { incidentType: 0.97, severity: 0.88, locationText: 0.95 },
+    confidence: {
+      incidentType: 0.97,
+      severity: 0.9,
+      locationText: 0.95,
+      isProxy: 0.92,
+    },
     sharesLocation: true,
   },
   {
@@ -103,9 +126,9 @@ const reports: ReportSeed[] = [
     at: { minutes: 6 },
   },
   {
-    key: 'floodBaybay',
+    key: 'floodBaybaySur',
     from: 'grace',
-    body: 'Baha na dito sa Baybay Sur, hanggang tuhod na ang tubig sa kalsada',
+    body: 'Baha na dito sa Baybay Sur, hanggang tuhod na ang tubig sa kalsada. Tumataas pa.',
     type: 'flood',
     severity: 'high',
     barangay: 'Baybay Sur',
@@ -113,9 +136,10 @@ const reports: ReportSeed[] = [
     at: { minutes: 12 },
     anyoneHurt: 'no',
     confidence: { incidentType: 0.93, severity: 0.61, locationText: 0.9 },
+    locationText: 'Beachfront road, Purok 5',
   },
   {
-    key: 'floodBaybayAgain',
+    key: 'floodBaybaySurAgain',
     from: 'unnamed',
     body: 'Grabe na ang baha sa Baybay Sur, indi na makaagi ang mga salakyan',
     type: 'flood',
@@ -125,25 +149,12 @@ const reports: ReportSeed[] = [
     at: { minutes: 9 },
     anyoneHurt: 'no',
     confidence: { incidentType: 0.91, severity: 0.7, locationText: 0.93 },
-    duplicateOf: 'floodBaybay',
-  },
-  {
-    key: 'landslideCabunotan',
-    from: 'unnamed',
-    body: 'May guho sa bukid sa Cabunotan, may balay nga natabunan',
-    type: 'landslide',
-    severity: 'critical',
-    barangay: 'Cabunotan',
-    status: 'pending',
-    at: { hours: 2 },
-    anyoneHurt: 'unknown',
-    confidence: { incidentType: 0.88, severity: 0.82, locationText: 0.9 },
-    sharesLocation: true,
+    duplicateOf: 'floodBaybaySur',
   },
   {
     key: 'accidentKirayan',
     from: 'jose',
-    body: 'May naaksidente nga motor sa highway malapit sa Kirayan Norte',
+    body: 'May naaksidente nga motor sa highway malapit sa Kirayan Norte, nadanlog sa dalan kay basa',
     type: 'accident',
     severity: 'high',
     barangay: 'Kirayan Norte',
@@ -160,43 +171,261 @@ const reports: ReportSeed[] = [
     followUps: ['Ara pa sila sa dalan, wala pa ambulansya'],
     reply:
       'Paabot na ang ambulansya halin sa RHU. Palihog indi pag-ibalhin ang pasyente.',
-    corrections: [{ field: 'severity', from: 'moderate', to: 'high' }],
+  },
+  {
+    key: 'roadIgcabitoon',
+    from: 'arnel',
+    body: 'May natumba nga kahoy sa dalan pakadto Igcabito-on, indi kapaagi ang motor kag tricycle',
+    type: 'road_obstruction',
+    severity: 'moderate',
+    barangay: 'Igcabito-on',
+    status: 'pending',
+    at: { minutes: 35 },
+    anyoneHurt: 'no',
+    confidence: { incidentType: 0.83, severity: 0.58, locationText: 0.9 },
+    locationText: 'Barangay road near Sitio Tubod',
+    sharesLocation: true,
+  },
+  {
+    key: 'floodBaybayNorte',
+    from: 'teresita',
+    body: 'Nagasaka ang tubig sa sulod sang balay namon sa Baybay Norte. May lola kami nga indi makalakat, palihog rescue',
+    type: 'flood',
+    severity: 'critical',
+    barangay: 'Baybay Norte',
+    status: 'validated',
+    at: { minutes: 42 },
+    isProxy: true,
+    anyoneHurt: 'no',
+    confidence: {
+      incidentType: 0.95,
+      severity: 0.8,
+      locationText: 0.92,
+      isProxy: 0.8,
+    },
+    locationText: 'Purok 2, behind the fish port',
+    followUps: ['Abot hawak na ang tubig'],
+    reply:
+      'Nagapakadto na ang rescue team nga may balsa. Magsaka anay kamo sa ikaduha nga panalgan kon may ara.',
+    corrections: [{ field: 'severity', from: 'high', to: 'critical' }],
   },
   {
     key: 'medicalSapa',
     from: 'ana',
-    body: 'Ang lola ko ginahapos, indi makaginhawa sang maayo',
+    body: 'Ang lola ko ginahapos, indi makaginhawa sang maayo. Grabe pa ang ulan, indi kami kagwa',
     type: 'medical',
-    severity: 'moderate',
+    severity: 'high',
     barangay: 'Sapa',
     status: 'dispatched',
     at: { minutes: 48 },
     isProxy: true,
     anyoneHurt: 'yes',
     victims: [
-      { sex: 'female', ageMin: 60, ageMax: null, medicalCondition: 'Asthma' },
+      {
+        sex: 'female',
+        ageMin: 60,
+        ageMax: null,
+        medicalCondition: 'Asthma attack',
+      },
     ],
-    confidence: { incidentType: 0.9, severity: 0.55, locationText: 0.4 },
+    confidence: {
+      incidentType: 0.9,
+      severity: 0.55,
+      locationText: 0.4,
+      isProxy: 0.9,
+    },
     reply: 'Ari na ang rescue team. Ihanda ang iya bulong kag ID.',
+  },
+  {
+    key: 'landslideCabunotan',
+    from: 'unnamed',
+    body: 'May guho sa bukid sa Cabunotan, may balay nga natabunan',
+    type: 'landslide',
+    severity: 'critical',
+    barangay: 'Cabunotan',
+    status: 'dispatched',
+    at: { hours: 2 },
+    anyoneHurt: 'unknown',
+    confidence: { incidentType: 0.88, severity: 0.82, locationText: 0.9 },
+    sharesLocation: true,
+  },
+  {
+    key: 'floodTanagan',
+    from: 'lorna',
+    body: 'Nag-awas na ang suba sa Tan-agan, ang tubig ara na sa dalan kag sa mga balay malapit sa pangpang',
+    type: 'flood',
+    severity: 'high',
+    barangay: 'Tan-agan',
+    status: 'dispatched',
+    at: { hours: 3 },
+    anyoneHurt: 'no',
+    confidence: { incidentType: 0.94, severity: 0.7, locationText: 0.93 },
+    locationText: 'Riverbank, Purok 3',
+    followUps: ['Nagataas pa gid ang suba, mga 8 ka pamilya diri'],
+    reply:
+      'Ginpadala na ang rescue team. Magkadto anay sa barangay hall ang mga pamilya malapit sa suba.',
+  },
+  {
+    key: 'medicalDamilisan',
+    from: 'elena',
+    body: 'Diri sa evacuation center sa eskwelahan sa Damilisan, may bata nga ginahilanat kag nagasuka',
+    type: 'medical',
+    severity: 'high',
+    barangay: 'Damilisan',
+    status: 'dispatched',
+    at: { hours: 4 },
+    isProxy: true,
+    anyoneHurt: 'yes',
+    victims: [
+      {
+        sex: 'female',
+        ageMin: 5,
+        ageMax: 5,
+        medicalCondition: 'Fever and vomiting',
+      },
+    ],
+    confidence: {
+      incidentType: 0.89,
+      severity: 0.6,
+      locationText: 0.88,
+      isProxy: 0.85,
+    },
+    locationText: 'Evacuation center, elementary school',
+  },
+  {
+    key: 'roadMaduyo',
+    from: 'wilma',
+    body: 'Natabunan sang duta kag bato ang dalan sa Maduyo, wala sang salakyan nga makaagi. Ang mga masakiton indi madala sa banwa',
+    type: 'road_obstruction',
+    severity: 'moderate',
+    barangay: 'Maduyo',
+    status: 'validated',
+    at: { hours: 5 },
+    anyoneHurt: 'no',
+    confidence: { incidentType: 0.78, severity: 0.62, locationText: 0.91 },
+    locationText: 'Barangay road near the day care center',
+    reply:
+      'Nakita na namon ang report. Ang clearing team mapakadto pagkatapos sang ulan. Indi anay mag-agi sa dalan.',
+  },
+  {
+    key: 'landslideOngyod',
+    from: 'hotline',
+    body: 'Radio call from the barangay captain: a landslide hit a house in Ongyod. One man was trapped; neighbors pulled him out with a leg injury.',
+    type: 'landslide',
+    severity: 'critical',
+    barangay: 'Ongyod',
+    status: 'dispatched',
+    at: { hours: 7 },
+    anyoneHurt: 'yes',
+    victims: [
+      {
+        sex: 'male',
+        ageMin: 30,
+        ageMax: 39,
+        medicalCondition: 'Leg injury, cannot walk',
+      },
+    ],
+    locationText: 'Sitio Tuburan, below the hillside road',
+  },
+  {
+    key: 'roadKirayanTacas',
+    from: 'hotline',
+    body: 'Barangay tanod called: an acacia tree fell across the municipal road in Kirayan Tacas and took a power line down with it.',
+    type: 'road_obstruction',
+    severity: 'high',
+    barangay: 'Kirayan Tacas',
+    status: 'dispatched',
+    at: { hours: 9 },
+    anyoneHurt: 'no',
+    locationText: 'Municipal road, near the chapel',
+  },
+  {
+    key: 'roadIgbitaCancelled',
+    from: 'carlo',
+    body: 'May puno na bumagsak sa kalsada dito sa Igbita, malapit sa water tank',
+    type: 'road_obstruction',
+    severity: 'moderate',
+    barangay: 'Igbita',
+    status: 'invalid',
+    at: { hours: 10 },
+    anyoneHurt: 'no',
+    confidence: { incidentType: 0.86, severity: 0.55, locationText: 0.9 },
+    locationText: 'Near the water tank',
+    followUps: ['Okay na po, natanggal na ng mga tanod. Cancel ko na lang.'],
+    cancelledByResident: true,
+  },
+  {
+    key: 'roadMaty',
+    from: 'mark',
+    body: 'A big tree fell on the road near the UPV main gate, blocking both lanes. Jeepneys cannot pass.',
+    type: 'road_obstruction',
+    severity: 'moderate',
+    barangay: 'Mat-y',
+    status: 'resolved',
+    at: { hours: 16 },
+    anyoneHurt: 'no',
+    confidence: { incidentType: 0.92, severity: 0.66, locationText: 0.88 },
+    locationText: 'National highway, UPV main gate',
+    reply:
+      'Thanks for reporting. The clearing team is on the way with chainsaws. Please use the coastal road for now.',
   },
   {
     key: 'fireUbosIlaya',
     from: 'hotline',
-    body: 'Caller on the office hotline: grass fire spreading toward houses behind the public market.',
+    body: 'Caller on the office hotline: kitchen fire in a house behind the public market, started by a candle during the brownout.',
     type: 'fire',
-    severity: 'high',
+    severity: 'critical',
     barangay: 'Ubos Ilaya',
-    status: 'dispatched',
-    at: { hours: 20 },
+    status: 'resolved',
+    at: { hours: 18 },
     anyoneHurt: 'no',
     locationText: 'Behind the public market',
+  },
+  {
+    key: 'roadSanJose',
+    from: 'hotline',
+    body: 'Walk-in from a habal-habal driver: bamboo fell across the road to San Jose; motorcycles can pass on one side only.',
+    type: 'road_obstruction',
+    severity: 'low',
+    barangay: 'San Jose',
+    status: 'closed',
+    at: { hours: 21 },
+    anyoneHurt: 'no',
+    locationText: 'Road to San Jose, near the creek crossing',
+  },
+  // Yesterday and the day before, as the typhoon came in.
+  {
+    key: 'surgeGuibongan',
+    from: 'rodrigo',
+    body: 'Ginbanlas sang balod ang seawall sa Guibongan, may tatlo ka balay nga nadaut. Ang mga tawo ara na sa barangay hall',
+    type: 'flood',
+    severity: 'high',
+    barangay: 'Guibongan',
+    status: 'resolved',
+    at: { hours: 27 },
+    anyoneHurt: 'no',
+    confidence: { incidentType: 0.8, severity: 0.75, locationText: 0.94 },
+    locationText: 'Seawall, Purok 1',
+  },
+  {
+    key: 'evacUbosIlawod',
+    from: 'liza',
+    body: 'Gin-evacuate kami sa eskwelahan sa Ubos Ilawod, mga 20 ka pamilya. Kulang ang banig kag tubig',
+    type: 'evacuation',
+    severity: 'moderate',
+    barangay: 'Ubos Ilawod',
+    status: 'resolved',
+    at: { hours: 30 },
+    anyoneHurt: 'no',
+    confidence: { incidentType: 0.89, severity: 0.7, locationText: 0.94 },
+    locationText: 'Elementary school',
   },
   {
     key: 'evacBacauan',
     from: 'nestor',
     body: 'Taas ang balod, gin-evacuate na namon ang 15 ka pamilya sa barangay hall',
     type: 'evacuation',
-    severity: 'critical',
+    severity: 'high',
     barangay: 'Bacauan',
     status: 'dispatched',
     at: { days: 2 },
@@ -212,43 +441,37 @@ const reports: ReportSeed[] = [
     from: 'elena',
     body: 'May nabanggaan nga bata sa coastal road sa Damilisan',
     type: 'accident',
-    severity: 'moderate',
+    severity: 'high',
     barangay: 'Damilisan',
-    status: 'validated',
+    status: 'resolved',
     at: { days: 2, hours: 3 },
     isProxy: true,
     anyoneHurt: 'yes',
     victims: [
       { sex: 'male', ageMin: 8, ageMax: 8, medicalCondition: 'Leg wound' },
     ],
-    confidence: { incidentType: 0.92, severity: 0.7, locationText: 0.95 },
+    confidence: {
+      incidentType: 0.92,
+      severity: 0.7,
+      locationText: 0.95,
+      isProxy: 0.88,
+    },
     corrections: [{ field: 'barangayId', from: 'Dingle', to: 'Damilisan' }],
   },
   {
-    key: 'landslideIgtuba',
+    key: 'landslideAlimodias',
     from: 'ramon',
-    body: 'Nagdalusdos ang duta sa dalan pakadto Igtuba, indi makaagi ang tricycle',
+    body: 'Nagdalusdos ang duta sa daan pakadto Alimodias, indi kapaagi ang tricycle. May duha ka balay sa ibabaw nga delikado',
     type: 'landslide',
-    severity: 'moderate',
-    barangay: 'Igtuba',
+    severity: 'high',
+    barangay: 'Alimodias',
     status: 'resolved',
     at: { days: 3 },
     anyoneHurt: 'no',
     confidence: { incidentType: 0.84, severity: 0.5, locationText: 0.92 },
     sharesLocation: true,
   },
-  {
-    key: 'evacUbosIlawod',
-    from: 'liza',
-    body: 'Gin-evacuate kami sa eskwelahan sa Ubos Ilawod, mga 20 ka pamilya',
-    type: 'evacuation',
-    severity: 'low',
-    barangay: 'Ubos Ilawod',
-    status: 'closed',
-    at: { days: 6 },
-    anyoneHurt: 'no',
-    confidence: { incidentType: 0.89, severity: 0.7, locationText: 0.94 },
-  },
+  // Before the typhoon.
   {
     key: 'medicalBolho',
     from: 'hotline',
@@ -256,7 +479,7 @@ const reports: ReportSeed[] = [
     type: 'medical',
     severity: 'moderate',
     barangay: 'Bolho',
-    status: 'resolved',
+    status: 'closed',
     at: { days: 7 },
     anyoneHurt: 'yes',
     victims: [
@@ -270,10 +493,11 @@ const reports: ReportSeed[] = [
     type: 'earthquake',
     severity: 'moderate',
     barangay: 'Mat-y',
-    status: 'resolved',
+    status: 'closed',
     at: { days: 9 },
     anyoneHurt: 'no',
     confidence: { incidentType: 0.96, severity: 0.72, locationText: 0.81 },
+    corrections: [{ field: 'severity', from: 'high', to: 'moderate' }],
   },
   {
     key: 'testMaty',
@@ -305,20 +529,26 @@ const reports: ReportSeed[] = [
         medicalCondition: 'Possible stroke',
       },
     ],
-    confidence: { incidentType: 0.87, severity: 0.9, locationText: 0.6 },
+    confidence: {
+      incidentType: 0.87,
+      severity: 0.9,
+      locationText: 0.6,
+      isProxy: 0.9,
+    },
     reply: 'Ginpadala na ang ambulansya. Ipahigda siya kag indi pagpainuma.',
   },
   {
     key: 'floodKirayanSur',
     from: 'joy',
-    body: 'Nagsulod ang tubig sa amon balay, abot tuhod na sa fish landing',
+    body: 'Nagsulod ang tubig sa amon balay tungod sa habagat, abot tuhod na sa fish landing',
     type: 'flood',
     severity: 'moderate',
     barangay: 'Kirayan Sur',
-    status: 'resolved',
+    status: 'closed',
     at: { days: 15 },
     anyoneHurt: 'no',
     confidence: { incidentType: 0.94, severity: 0.68, locationText: 0.88 },
+    corrections: [{ field: 'severity', from: 'high', to: 'moderate' }],
   },
   {
     key: 'fireIgbita',
@@ -327,7 +557,7 @@ const reports: ReportSeed[] = [
     type: 'fire',
     severity: 'high',
     barangay: 'Igbita',
-    status: 'resolved',
+    status: 'closed',
     at: { days: 20 },
     anyoneHurt: 'yes',
     victims: [
@@ -344,14 +574,15 @@ const reports: ReportSeed[] = [
   {
     key: 'otherTigbagacay',
     from: 'nestor',
-    body: 'Natumba ang poste sang kuryente sa dalan pakadto Tigbagacay, delikado sa mga nagaagi',
+    body: 'May nabugto nga linya sang kuryente sa may tulay sa Tigbagacay, nagaspark pa. Delikado sa mga nagaagi',
     type: 'other',
-    severity: 'moderate',
+    severity: 'high',
     barangay: 'Tigbagacay',
     status: 'closed',
     at: { days: 27 },
     anyoneHurt: 'no',
     confidence: { incidentType: 0.62, severity: 0.66, locationText: 0.95 },
+    locationText: 'Near the bridge',
   },
 ];
 
@@ -365,6 +596,28 @@ const REFERRALS: Record<string, string[]> = {
   landslide: ['OCD'],
   earthquake: ['OCD'],
 };
+
+/** Minutes after the report each status move happens; see {@link stepAt}. */
+const STEP_MINUTES: Partial<Record<ReportStatus, number>> = {
+  validated: 6,
+  invalid: 7,
+  dispatched: 15,
+};
+
+/**
+ * When a report reached `status`: reviewed within minutes, resolved a few
+ * hours in and closed within a day, never later than the seed runs.
+ */
+function stepAt(createdAt: Date, status: ReportStatus) {
+  const age = (Date.now() - createdAt.getTime()) / 60_000;
+  const minutes =
+    status === 'resolved'
+      ? Math.min(240, age * 0.5)
+      : status === 'closed'
+        ? Math.min(24 * 60, age * 0.8)
+        : STEP_MINUTES[status]!;
+  return later(createdAt, minutes);
+}
 
 /** How a report reached its status, one `report_edit` per step. */
 const STATUS_PATH: Record<ReportStatus, ReportStatus[]> = {
@@ -412,11 +665,6 @@ function conversation(
     // Intake finds the barangay in the parsed place.
     [sure('locationText'), BOT.barangay, r.barangay],
     [
-      sure('severity'),
-      BOT.severity,
-      r.severity ? SEVERITY_LABELS[r.severity] : null,
-    ],
-    [
       false,
       BOT.anyoneHurt,
       r.anyoneHurt ? ANYONE_HURT_LABELS[r.anyoneHurt] : null,
@@ -451,8 +699,17 @@ function conversation(
     );
   }
 
+  // Asked last, since triage can act without it.
+  if (!sure('isProxy')) {
+    turns.push(
+      { from: 'bot', body: BOT.isProxy },
+      { from: 'resident', body: PROXY_LABELS[`${r.isProxy ?? false}`] },
+    );
+  }
+
   turns.push({ from: 'bot', body: BOT.done });
   for (const body of r.followUps ?? []) turns.push({ from: 'resident', body });
+  if (r.cancelledByResident) turns.push({ from: 'resident', body: CANCEL });
   if (r.reply) turns.push({ from: 'responder', body: r.reply });
   return turns;
 }
@@ -475,10 +732,14 @@ export async function seedReports(
     const place = r.barangay ? barangayOf(ctx, r.barangay) : null;
     const location = r.barangay ? await pointIn(ctx, r.barangay, i) : null;
     const handler = i % 3 === 0 ? ctx.accounts.golez : ctx.accounts.responder;
+    // Intake set the severity a responder later corrected.
+    const initialSeverity =
+      (r.corrections?.find((c) => c.field === 'severity')?.from as
+        SeverityLevel | undefined) ?? r.severity;
     const fields = {
       isProxy: r.isProxy ?? false,
       incidentTypeId: r.type ? ctx.incidentTypes.get(r.type)!.id : null,
-      severity: r.severity,
+      severity: initialSeverity,
       anyoneHurt: r.anyoneHurt ?? null,
       barangayId: place?.id ?? null,
       locationText: r.locationText ?? r.barangay,
@@ -555,26 +816,43 @@ export async function seedReports(
     }
     ids[r.key] = id;
 
-    // A responder reviews it a few minutes in, then moves it along.
-    const history = [
-      ...(r.corrections ?? []),
-      ...STATUS_PATH[r.status].map((to, n, path) => ({
-        field: 'status',
-        from: n === 0 ? 'pending' : path[n - 1],
-        to,
-      })),
-    ].map((edit, n) => ({
+    // A responder corrects it while reviewing, then moves it along. A
+    // resident's cancellation has no responder and comes with their message.
+    const corrections = (r.corrections ?? []).map((edit, n) => ({
+      ...edit,
+      by: handler,
+      at: later(createdAt, 3 + n),
+    }));
+    const moves = r.cancelledByResident
+      ? [
+          {
+            field: 'status',
+            from: 'pending',
+            to: 'invalid',
+            by: null,
+            at: lastActivity,
+          },
+        ]
+      : STATUS_PATH[r.status].map((to, n, path) => ({
+          field: 'status',
+          from: n === 0 ? 'pending' : path[n - 1],
+          to,
+          by: handler,
+          at: stepAt(createdAt, to),
+        }));
+    const history = [...corrections, ...moves].map((edit) => ({
       reportId: id,
-      responderId: handler,
+      responderId: edit.by,
       field: edit.field,
       // report_edit stores column values, so barangay names become their IDs.
       oldValue: stored(ctx, edit.field, edit.from),
       newValue: stored(ctx, edit.field, edit.to),
-      editedAt: later(createdAt, 5 + n * 20),
+      editedAt: edit.at,
     }));
     if (history.length) {
       await ctx.tx.insert(reportEdit).values(history);
-      lastActivity = history.at(-1)!.editedAt;
+      const last = history.at(-1)!.editedAt;
+      if (last > lastActivity) lastActivity = last;
     }
 
     const referred = ['dispatched', 'resolved', 'closed'].includes(r.status);
@@ -584,17 +862,23 @@ export async function seedReports(
           reportId: id,
           agencyId: ctx.agencies.get(name)!,
           referredBy: handler,
-          referredAt: later(createdAt, 30),
+          referredAt: stepAt(createdAt, 'dispatched'),
         })),
       );
     }
 
-    // Intake only writes pending reports at insert time; backdate and advance.
+    // Intake only writes pending reports at insert time; backdate and
+    // advance. A responder's correction or review settles the severity; a
+    // pending resident report's is still intake's estimate.
     await ctx.tx
       .update(report)
       .set({
         status: r.status,
-        reviewedBy: r.status === 'pending' ? null : handler,
+        severity: r.severity,
+        severityEstimated:
+          r.status === 'pending' && r.from !== 'hotline' && !!r.severity,
+        reviewedBy:
+          r.status === 'pending' || r.cancelledByResident ? null : handler,
         duplicateOfId: r.duplicateOf ? ids[r.duplicateOf] : null,
         createdAt,
         updatedAt: lastActivity,

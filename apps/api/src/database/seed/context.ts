@@ -7,7 +7,7 @@ import type { Executor } from '../transaction.js';
 export const SEED_PREFIX = 'seed-';
 
 /** Fake but well-formed PH mobile numbers; none belongs to a real person. */
-export const fakeMobile = (n: number) => `0917000${String(n).padStart(4, '0')}`;
+export const fakeMobile = (n: number) => `0917555${String(n).padStart(4, '0')}`;
 
 /** A time `days`, `hours` and `minutes` before the seed runs. */
 export function ago({

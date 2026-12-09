@@ -32,7 +32,7 @@ const entries = [
   },
   {
     title: 'Ano ang i-report sa MIGO?',
-    body: 'Sunog, baha, aksidente, guho, linog, kag sin-o man nga nagakinahanglan medikal nga bulig. Kon delikado gid, tawagi man ang hotline.',
+    body: 'Sunog, baha, aksidente, guho, linog, dalan nga naharangan sang natumba nga kahoy ukon duta, kag sin-o man nga nagakinahanglan medikal nga bulig. Kon delikado gid, tawagi man ang hotline.',
     language: 'hil' as const,
   },
 ];
