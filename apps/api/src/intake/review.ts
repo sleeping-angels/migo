@@ -98,11 +98,47 @@ export function formatReview(summary: ReviewSummary): string {
   return ['Please check your report:', ...lines].join('\n');
 }
 
+/** Typed words that mean each review choice, beyond its label. */
+const REVIEW_WORDS: Record<ReviewChoice, string[]> = {
+  confirm: [
+    'ok',
+    'okay',
+    'yes',
+    'oo',
+    'opo',
+    'huo',
+    'sige',
+    'send',
+    'submit',
+    'tama',
+    'sakto',
+    'correct',
+  ],
+  edit: ['change', 'baguhin', 'ilisan', 'mali'],
+  cancel: [],
+};
+
+/** Typed words that ask to cancel a report, at any step. */
+const CANCEL_WORDS = [
+  CANCEL_REPORT_CHOICE,
+  REVIEW_CHOICES.cancel,
+  'cancel na',
+  'cancel ko',
+  'i cancel',
+  'kanselahin',
+];
+
+/** Whether a message asks to cancel the report, tapped or typed. */
+export function isCancel(text: string): boolean {
+  return matchChoice(text, [true], () => CANCEL_WORDS) !== null;
+}
+
 export function parseReviewChoice(text: string): ReviewChoice | null {
+  if (isCancel(text)) return 'cancel';
   return matchChoice(
     text,
     Object.keys(REVIEW_CHOICES) as ReviewChoice[],
-    (choice) => [REVIEW_CHOICES[choice]],
+    (choice) => [REVIEW_CHOICES[choice], ...REVIEW_WORDS[choice]],
   );
 }
 
@@ -114,10 +150,20 @@ export function parseEditField(text: string): EditableField | null {
   );
 }
 
+const CANCEL_YES = [
+  CANCEL_CHOICES.yes,
+  ...CANCEL_WORDS,
+  'sige',
+  'ok',
+  'okay',
+  'opo',
+];
+const CANCEL_NO = [CANCEL_CHOICES.no, 'keep', 'keep it', 'dont cancel'];
+
 /** Whether the resident is sure they want to cancel; null if unclear. */
 export function parseCancel(text: string): boolean | null {
-  if (matchChoice(text, [CANCEL_CHOICES.yes], (c) => [c])) return true;
-  if (matchChoice(text, [CANCEL_CHOICES.no], (c) => [c])) return false;
+  if (matchChoice(text, [true], () => CANCEL_YES)) return true;
+  if (matchChoice(text, [true], () => CANCEL_NO)) return false;
   const answer = parseAnyoneHurt(text);
   return answer === 'unknown' || !answer ? null : answer === 'yes';
 }

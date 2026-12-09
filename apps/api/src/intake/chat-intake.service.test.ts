@@ -744,7 +744,12 @@ describe('ChatIntakeService', () => {
       it('files a late status question as a report', async () => {
         classifyIn(INTENT_DEADLINE_MS + 1, classified({}, 'status'));
 
-        const handled = service.handle('messenger', recorded, 'status', thread);
+        const handled = service.handle(
+          'messenger',
+          recorded,
+          'kumusta na report ko',
+          thread,
+        );
         await vi.advanceTimersByTimeAsync(INTENT_DEADLINE_MS + 1);
         await handled;
         expect(feedback.statusReply).not.toHaveBeenCalled();
@@ -1340,6 +1345,7 @@ describe('ChatIntakeService', () => {
 
     it('keeps the report when the resident changes their mind', async () => {
       reviewing({ step: 'cancel' });
+      intake.missingFields.mockResolvedValue([]);
       await service.handle('messenger', recorded, 'No', thread);
       expect(intake.cancelReport).not.toHaveBeenCalled();
       expect(sent()).toEqual([formatReview(summary)]);
@@ -1382,6 +1388,45 @@ describe('ChatIntakeService', () => {
       expect(intake.cancelReport).not.toHaveBeenCalled();
       expect(thread.setState).toHaveBeenCalledWith({ review: null });
       expect(sent()).toEqual([FOLLOW_UP_REPLY]);
+    });
+
+    it('confirms on a typed "ok po"', async () => {
+      reviewing();
+      feedback.confirmReport.mockResolvedValue('Confirmed.');
+      await service.handle('messenger', recorded, 'ok po', thread);
+      expect(feedback.confirmReport).toHaveBeenCalledWith('report-1');
+    });
+
+    it('cancels a confirmed report on a typed "cancel"', async () => {
+      reviewing({ step: 'cancel', confirmed: true });
+      intake.cancelReport.mockResolvedValue(true);
+      await service.handle('messenger', recorded, 'cancel!', thread);
+      expect(intake.cancelReport).toHaveBeenCalledWith('report-1');
+      expect(sent()).toEqual([CANCELLED_REPLY]);
+    });
+
+    it('asks before cancelling mid-questions', async () => {
+      followUp(['barangay']);
+      await service.handle('messenger', recorded, 'kanselahin', thread);
+      expect(intake.answer).not.toHaveBeenCalled();
+      expect(thread.setState).toHaveBeenCalledWith({
+        review: { reportId: 'report-1', step: 'cancel', confirmed: false },
+      });
+      expect(sent()).toEqual([CANCEL_ASK]);
+    });
+
+    it('asks before cancelling mid-person', async () => {
+      asking({ step: 'age' });
+      await service.handle('messenger', recorded, 'Cancel', thread);
+      expect(sent()).toEqual([CANCEL_ASK]);
+    });
+
+    it('goes back to the question on No mid-questions', async () => {
+      reviewing({ step: 'cancel', confirmed: false });
+      intake.missingFields.mockResolvedValue(['barangay']);
+      await service.handle('messenger', recorded, 'No', thread);
+      expect(intake.cancelReport).not.toHaveBeenCalled();
+      expect(sent()).toEqual([QUESTIONS.barangay.ask]);
     });
 
     it('still asks to cancel a pending report that went quiet', async () => {

@@ -76,7 +76,7 @@ describe('ProfileChatService', () => {
     expect(reply.text).toBe(
       `${PROFILE_INTRO} What number can responders call you on?`,
     );
-    expect(reply.choices).toEqual([PROFILE_SKIP_CHOICE]);
+    expect(reply.choices).toEqual([PROFILE_SKIP_CHOICE, PROFILE_DONE_CHOICE]);
     expect(reply.state).toMatchObject({
       step: 'field',
       field: 'contactNumber',
@@ -110,7 +110,12 @@ describe('ProfileChatService', () => {
     });
     // Age is already saved, so sex comes next.
     expect(reply?.state).toMatchObject({ field: 'sex' });
-    expect(reply?.choices).toEqual(['Male', 'Female', PROFILE_SKIP_CHOICE]);
+    expect(reply?.choices).toEqual([
+      'Male',
+      'Female',
+      PROFILE_SKIP_CHOICE,
+      PROFILE_DONE_CHOICE,
+    ]);
   });
 
   it('moves on without saving when skipped', async () => {
@@ -222,6 +227,22 @@ describe('ProfileChatService', () => {
       state: null,
     });
   });
+
+  it('finishes on Done mid-setup without saving it', async () => {
+    await expect(
+      service.answer('r1', asking('name'), 'Done po'),
+    ).resolves.toEqual({ text: PROFILE_SAVED_REPLY, state: null });
+    expect(residents.saveDetails).not.toHaveBeenCalled();
+  });
+
+  it.each(['hi', 'OK!', 'salamat'])(
+    'asks again instead of saving "%s" as the name',
+    async (text) => {
+      const reply = await service.answer('r1', asking('name'), text);
+      expect(residents.saveDetails).not.toHaveBeenCalled();
+      expect(reply?.state).toMatchObject({ field: 'name' });
+    },
+  );
 
   it('leaves other text at the card to chat', async () => {
     await expect(

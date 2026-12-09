@@ -17,6 +17,7 @@ import { firstVictimDraft, QUESTIONS, VICTIM_STEPS } from './questions.js';
 import {
   CANCEL_ASK,
   CANCEL_CHOICES,
+  CANCEL_REPORT_CHOICE,
   CANCELLED_REPLY,
   EDIT_ASK,
   FIELD_LABELS,
@@ -53,7 +54,10 @@ const sent: Partial<
   },
   edit: { says: [EDIT_ASK], options: Object.values(FIELD_LABELS) },
   cancelAsk: { says: [CANCEL_ASK], options: Object.values(CANCEL_CHOICES) },
-  cancelled: { says: [CANCELLED_REPLY] },
+  cancelled: {
+    says: [CANCELLED_REPLY],
+    options: [NEW_REPORT_CHOICE, CHECK_STATUS_CHOICE],
+  },
   sent: { says: [CONFIRMED_REPLY], options: FINISH_CHOICES },
   profile: {
     says: [PROFILE_INTRO],
@@ -77,6 +81,7 @@ describe('CHAT_FLOW', () => {
       NEW_REPORT_CHOICE,
       CHECK_STATUS_CHOICE,
       EDIT_PROFILE_CHOICE,
+      CANCEL_REPORT_CHOICE,
     ]);
   });
 });

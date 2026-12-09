@@ -3,6 +3,7 @@ import {
   APP_NAME,
   confidenceOf,
   type IntakeField,
+  matchChoice,
   type MessageIntent,
   type OfficeInfo,
   type ParsedReport,
@@ -22,6 +23,7 @@ import {
   EDIT_PROFILE_CHOICE,
   isActiveProfile,
   isEditProfile,
+  PROFILE_DONE_CHOICE,
   ProfileChatService,
   type ProfileReply,
   type ProfileState,
@@ -50,6 +52,7 @@ import {
   EDIT_ASK,
   FIELD_LABELS,
   formatChanges,
+  isCancel,
   formatReview,
   KEPT_REPLY,
   parseCancel,
@@ -94,6 +97,28 @@ export const NEW_REPORT_CHOICE = 'New report';
 
 /** Asks how the resident's latest report is going, as a tap or typed in any case. */
 export const CHECK_STATUS_CHOICE = 'Check status';
+
+/** Whether a message asks for another report, tapped or typed. */
+function isNewReport(text: string) {
+  return (
+    matchChoice(text, [true], () => [
+      NEW_REPORT_CHOICE,
+      'another report',
+      'bagong report',
+    ]) !== null
+  );
+}
+
+/** Whether a message asks how the latest report is going, tapped or typed. */
+function isCheckStatus(text: string) {
+  return (
+    matchChoice(text, [true], () => [
+      CHECK_STATUS_CHOICE,
+      'status',
+      'report status',
+    ]) !== null
+  );
+}
 
 /** The payload of Messenger's Get Started button, set by `messenger:profile`. */
 export const GET_STARTED_PAYLOAD = 'Get started';
@@ -186,9 +211,8 @@ export class ChatIntakeService implements OnModuleInit {
     thread: IntakeThread,
   ) {
     const { intake } = this.deps;
-    const newReport = text.toLowerCase() === NEW_REPORT_CHOICE.toLowerCase();
-    const cancelReport =
-      text.toLowerCase() === CANCEL_REPORT_CHOICE.toLowerCase();
+    const newReport = isNewReport(text);
+    const cancelReport = isCancel(text);
     const { residentId } = recorded;
     await this.privacyNotice.show(residentId, channel);
     // Answered from any step: these start nothing and change no report.
@@ -199,7 +223,7 @@ export class ChatIntakeService implements OnModuleInit {
       });
       return;
     }
-    if (text.toLowerCase() === CHECK_STATUS_CHOICE.toLowerCase()) {
+    if (isCheckStatus(text)) {
       return this.answerStatus(channel, residentId);
     }
     if (isEditProfile(text)) {
@@ -209,9 +233,21 @@ export class ChatIntakeService implements OnModuleInit {
     let classified: ClassifiedMessage | null | undefined;
     const profile = (await thread.state)?.profile;
     if (profile) {
-      // "New report" and "Cancel report" always work, and a profile left
-      // half-done long ago doesn't swallow a new emergency.
-      if (isActiveProfile(profile) && !newReport && !cancelReport) {
+      // "New report" and the "Cancel report" tap always work, and a profile
+      // left half-done long ago doesn't swallow a new emergency. A typed
+      // "cancel" leaves the profile, as Done does.
+      const cancelTap = matchChoice(text, [CANCEL_REPORT_CHOICE], (c) => [c]);
+      if (isActiveProfile(profile) && !newReport && !cancelTap) {
+        if (cancelReport) {
+          const reply = await this.profiles.answer(
+            residentId,
+            profile,
+            PROFILE_DONE_CHOICE,
+          );
+          if (reply) {
+            return this.replyProfile(channel, residentId, thread, reply);
+          }
+        }
         // A name or address takes almost any text, so an emergency sent
         // there ("may sunog sa Tacas") is read as one instead.
         const freeText =
@@ -240,6 +276,7 @@ export class ChatIntakeService implements OnModuleInit {
           recorded.residentId,
           channel,
           CANT_CANCEL_REPLY,
+          { choices: [NEW_REPORT_CHOICE, CHECK_STATUS_CHOICE] },
         );
         return;
       }
@@ -289,12 +326,26 @@ export class ChatIntakeService implements OnModuleInit {
 
     // A draft or review from an older report is stale and ignored.
     const state = await thread.state;
+    const review = state?.review?.reportId === reportId ? state.review : null;
+    if (review?.step === 'cancel') {
+      return this.answerReview(turn, thread, review, text);
+    }
+    // Cancel works at every step, asked first like the card's Cancel.
+    if (cancelReport) {
+      const confirmed =
+        !review &&
+        state?.victim?.reportId !== reportId &&
+        state?.resume !== reportId &&
+        !(await intake.missingFields(reportId)).length;
+      await thread.setState({
+        review: { reportId, step: 'cancel', confirmed },
+      });
+      return this.reply(turn, CANCEL_ASK, Object.values(CANCEL_CHOICES));
+    }
     if (state?.victim?.reportId === reportId) {
       return this.answerVictim(turn, thread, state.victim, text);
     }
-    if (state?.review?.reportId === reportId) {
-      return this.answerReview(turn, thread, state.review, text);
-    }
+    if (review) return this.answerReview(turn, thread, review, text);
 
     const missing = await intake.missingFields(reportId);
     const [field] = missing;
@@ -303,14 +354,8 @@ export class ChatIntakeService implements OnModuleInit {
     if (!field && state?.resume === reportId) {
       return this.askNext(turn, thread);
     }
-    // Confirmed already: fields are the responders' now, but the resident can
-    // still cancel, and later messages stay on the report as updates.
-    if (!field && cancelReport) {
-      await thread.setState({
-        review: { reportId, step: 'cancel', confirmed: true },
-      });
-      return this.reply(turn, CANCEL_ASK, Object.values(CANCEL_CHOICES));
-    }
+    // Confirmed already: fields are the responders' now, and later messages
+    // stay on the report as updates.
     if (!field) {
       // An update stays on the report, but a profile change ("my number is
       // new") also opens the profile, and another incident starts a report.
@@ -751,12 +796,20 @@ export class ChatIntakeService implements OnModuleInit {
           await thread.setState({ review: null });
           return this.finish(turn, KEPT_REPLY);
         }
-        if (!cancel) return this.showReview(turn, thread);
         await thread.setState({ review: null });
+        // Back to the question they were on, or the card.
+        if (!cancel) {
+          const victim = (await thread.state)?.victim;
+          if (victim?.reportId === reportId) {
+            return this.askVictim(turn, victim);
+          }
+          return this.askNext(turn, thread);
+        }
         const cancelled = await this.deps.intake.cancelReport(reportId);
         return this.reply(
           turn,
           cancelled ? CANCELLED_REPLY : CANT_CANCEL_REPLY,
+          [NEW_REPORT_CHOICE, CHECK_STATUS_CHOICE],
         );
       }
     }

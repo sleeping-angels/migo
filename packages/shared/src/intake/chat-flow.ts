@@ -47,17 +47,20 @@ export interface ChatTransition {
 export const CHAT_FLOW: {
   steps: readonly ChatStep[];
   transitions: readonly ChatTransition[];
-  /** Typed or tapped, these work at any step. */
+  /**
+   * Typed or tapped, these work at any step; "Cancel report" while a report
+   * is open.
+   */
   anytime: readonly string[];
 } = {
-  anytime: ['New report', 'Check status', 'Edit profile'],
+  anytime: ['New report', 'Check status', 'Edit profile', 'Cancel report'],
   steps: [
     {
       id: 'message',
       title: 'Resident messages MIGO',
       kind: 'start',
       summary:
-        'On Messenger or the web chat. A resident messaging for the first time gets the privacy notice before anything else.',
+        'On Messenger. A resident messaging for the first time gets the privacy notice before anything else.',
     },
     {
       id: 'read',
@@ -87,7 +90,7 @@ export const CHAT_FLOW: {
       title: 'Profile details',
       readsMessage: true,
       summary:
-        'Contact number, name, age, sex, address and barangay, each one skippable. Saved for the next reports, so the resident gives them once.',
+        'Contact number, name, age, sex, address and barangay, each one skippable. Done, or typing "cancel", ends it at any question. Saved for the next reports, so the resident gives them once.',
       says: [
         'Your details are saved for your next reports, so you only give them once. Responders see them with each report.',
       ],
@@ -136,7 +139,7 @@ export const CHAT_FLOW: {
       title: 'Resident checks the report',
       readsMessage: true,
       summary:
-        'MIGO sums up the report. The resident can also type a correction, like "flood pala, not fire", and MIGO shows what it changed.',
+        'MIGO sums up the report. Typed replies like "ok" or "sige" confirm it. The resident can also type a correction, like "flood pala, not fire", and MIGO shows what it changed.',
       says: ['Please check your report:'],
       options: ['Confirm', 'Edit', 'Cancel'],
     },
@@ -158,7 +161,7 @@ export const CHAT_FLOW: {
       id: 'cancelAsk',
       title: 'Asks before cancelling',
       summary:
-        'One wrong tap could drop a real emergency, so MIGO asks first. Only a Pending report can be cancelled.',
+        'Typing "cancel" works at any step of a report, and natural replies like "oo" or "sige" count. One wrong tap could drop a real emergency, so MIGO asks first. Only a Pending report can be cancelled.',
       says: [
         'Cancel this report? Responders will no longer treat it as an emergency.',
       ],
@@ -173,6 +176,7 @@ export const CHAT_FLOW: {
       says: [
         'Your report is cancelled. Send a message anytime to report again.',
       ],
+      options: ['New report', 'Check status'],
       dashboard:
         'The report becomes Invalid and shows it was cancelled by the resident.',
     },
@@ -206,7 +210,10 @@ export const CHAT_FLOW: {
     { from: 'review', to: 'cancelAsk', when: 'Cancel' },
     { from: 'edit', to: 'review', when: 'Detail changed' },
     { from: 'edit', to: 'people', when: 'Now someone is hurt' },
+    { from: 'questions', to: 'cancelAsk', when: 'Cancel' },
+    { from: 'people', to: 'cancelAsk', when: 'Cancel' },
     { from: 'cancelAsk', to: 'cancelled', when: 'Yes, cancel' },
+    { from: 'cancelAsk', to: 'questions', when: 'No, details missing' },
     { from: 'cancelAsk', to: 'review', when: 'No, before Confirm' },
     { from: 'cancelAsk', to: 'sent', when: 'No, after Confirm' },
     { from: 'sent', to: 'cancelAsk', when: 'Cancel report' },
