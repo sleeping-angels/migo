@@ -9,6 +9,7 @@ import {
 } from '../residents/profile-chat.service.js';
 import {
   CHECK_STATUS_CHOICE,
+  DESCRIBE_ASK,
   FINISH_CHOICES,
   NEW_REPORT_CHOICE,
   receivedReply,
@@ -32,6 +33,10 @@ const draft = firstVictimDraft('report');
 const sent: Partial<
   Record<ChatStepId, { says?: string[]; options?: string[] }>
 > = {
+  greeting: {
+    options: [NEW_REPORT_CHOICE, CHECK_STATUS_CHOICE, EDIT_PROFILE_CHOICE],
+  },
+  describe: { says: [DESCRIBE_ASK] },
   answer: { options: [NEW_REPORT_CHOICE, EDIT_PROFILE_CHOICE] },
   status: { options: [NEW_REPORT_CHOICE, EDIT_PROFILE_CHOICE] },
   filed: { says: [receivedReply('').trim()] },

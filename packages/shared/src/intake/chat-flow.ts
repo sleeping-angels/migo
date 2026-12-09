@@ -8,9 +8,11 @@
 export type ChatStepId =
   | 'message'
   | 'read'
+  | 'greeting'
   | 'answer'
   | 'status'
   | 'profile'
+  | 'describe'
   | 'filed'
   | 'questions'
   | 'people'
@@ -67,7 +69,15 @@ export const CHAT_FLOW: {
       title: 'MIGO reads the message',
       readsMessage: true,
       summary:
-        'MIGO decides whether it is a report, a question about MDRRMO, a status check or a profile change. When unsure, it treats the message as a report so no emergency is missed.',
+        'MIGO decides whether it is a report, a question about MDRRMO, a status check, a profile change or just a greeting. A message that may be an emergency is treated as a report, and so is one MIGO cannot read in time, so no emergency is missed.',
+    },
+    {
+      id: 'greeting',
+      title: 'Greets the resident',
+      kind: 'end',
+      summary:
+        'A greeting, thanks or a message with nothing to report files no report. MIGO says what it is for and gives the hotline.',
+      options: ['New report', 'Check status', 'Edit profile'],
     },
     {
       id: 'answer',
@@ -98,10 +108,17 @@ export const CHAT_FLOW: {
       dashboard: "Shown on the resident's profile in Residents.",
     },
     {
+      id: 'describe',
+      title: 'Asks what happened',
+      summary:
+        'After "New report", MIGO asks first, so no report is filed empty. The answer is filed as a new report.',
+      says: ['What happened, and where?'],
+    },
+    {
       id: 'filed',
       title: 'Report filed',
       summary:
-        'The report is created from the first message, and MIGO fills in whatever details it could read from it.',
+        'The report is created from the message, and MIGO fills in whatever details it could read from it.',
       says: ['We received your report. MDRRMO responders can see it now.'],
       dashboard:
         'Appears in Incidents as Pending right away, even if the resident stops replying.',
@@ -198,7 +215,10 @@ export const CHAT_FLOW: {
     { from: 'read', to: 'answer', when: 'A question about MDRRMO' },
     { from: 'read', to: 'status', when: 'Asks about their report' },
     { from: 'read', to: 'profile', when: 'Wants to change their details' },
+    { from: 'read', to: 'greeting', when: 'A greeting, nothing to report' },
     { from: 'read', to: 'filed', when: 'Anything else' },
+    { from: 'greeting', to: 'describe', when: 'New report' },
+    { from: 'describe', to: 'filed', when: 'Any message' },
     { from: 'filed', to: 'questions', when: 'Details missing' },
     { from: 'filed', to: 'review', when: 'MIGO read every detail' },
     { from: 'questions', to: 'people', when: 'Someone is hurt' },
@@ -217,7 +237,8 @@ export const CHAT_FLOW: {
     { from: 'cancelAsk', to: 'review', when: 'No, before Confirm' },
     { from: 'cancelAsk', to: 'sent', when: 'No, after Confirm' },
     { from: 'sent', to: 'cancelAsk', when: 'Cancel report' },
-    { from: 'sent', to: 'filed', when: 'New report, or another incident' },
+    { from: 'sent', to: 'describe', when: 'New report' },
+    { from: 'sent', to: 'filed', when: 'Another incident' },
     { from: 'sent', to: 'profile', when: 'Edit profile' },
     { from: 'profile', to: 'questions', when: 'Done, back to the report' },
   ],
