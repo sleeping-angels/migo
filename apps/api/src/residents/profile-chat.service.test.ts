@@ -244,6 +244,16 @@ describe('ProfileChatService', () => {
     },
   );
 
+  it.each([
+    ['0917 123 4567', { contactNumber: '09171234567' }],
+    ['34', { age: 34 }],
+    ['babae', { sex: 'female' }],
+  ] as const)('saves "%s" typed at the card', async (text, values) => {
+    const reply = await service.answer('r1', card, text);
+    expect(residents.saveDetails).toHaveBeenCalledWith('r1', values);
+    expect(reply?.state).toMatchObject({ step: 'card' });
+  });
+
   it('leaves other text at the card to chat', async () => {
     await expect(
       service.answer('r1', card, 'may sunog sa Tacas'),

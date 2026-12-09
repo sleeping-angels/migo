@@ -269,7 +269,12 @@ export class ProfileChatService {
       const field = matchChoice(text, PROFILE_FIELDS, (f) => [
         PROFILE_LABELS[f],
       ]);
-      return field ? this.ask(field, false) : null;
+      if (field) return this.ask(field, false);
+      // A value typed instead of a tap, told by its shape ("09171234567").
+      const values = await this.byShape(text);
+      if (!values) return null;
+      await this.residents.saveDetails(residentId, values);
+      return this.card(await this.details(residentId));
     }
 
     const { field, setup } = state;
@@ -292,6 +297,23 @@ export class ProfileChatService {
       if (next) return this.ask(next, true);
     }
     return this.card(details);
+  }
+
+  /**
+   * The details a value typed at the card can only be: a contact number, an
+   * age or a sex. Null for anything else, such as a name or a place.
+   */
+  private async byShape(
+    text: string,
+  ): Promise<Partial<ResidentDetails> | null> {
+    for (const field of ['contactNumber', 'age', 'sex'] as const) {
+      const values = await QUESTIONS[field].parse(text, {
+        barangays: this.barangays,
+        geocoding: this.geocoding,
+      });
+      if (values) return values;
+    }
+    return null;
   }
 
   private async details(residentId: string) {
