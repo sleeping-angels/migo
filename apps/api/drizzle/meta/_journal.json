@@ -141,6 +141,13 @@
       "when": 1796813959783,
       "tag": "0019_office_location",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796816617268,
+      "tag": "0020_office_info_fields",
+      "breakpoints": true
     }
   ]
 }

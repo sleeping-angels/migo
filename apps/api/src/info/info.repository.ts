@@ -32,7 +32,7 @@ const officeColumns = {
   address: officeInfo.address,
   location: officeInfo.location,
   hours: officeInfo.hours,
-  phone: officeInfo.phone,
+  phones: officeInfo.phones,
   facebook: officeInfo.facebook,
   staff: officeInfo.staff,
 };

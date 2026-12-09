@@ -37,7 +37,9 @@ describe('OfficeInfoEditorPage', () => {
     expect(
       await screen.findByDisplayValue(defaultOfficeInfo.address),
     ).toBeDefined();
-    expect(screen.getByDisplayValue(defaultOfficeInfo.staff)).toBeDefined();
+    expect(
+      screen.getByDisplayValue(defaultOfficeInfo.staff[0]!.role),
+    ).toBeDefined();
   });
 
   it('saves every field', async () => {
@@ -94,6 +96,54 @@ describe('OfficeInfoEditorPage', () => {
       address: 'Zulueta Avenue, Baybay Sur',
       location: { lng: 122.235, lat: 10.641 },
     });
+  });
+
+  it('saves numbers in their written form and blanks as null', async () => {
+    const fetch = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(
+      () => json(defaultOfficeInfo),
+    );
+    vi.stubGlobal('fetch', fetch);
+    renderWithProviders(<OfficeInfoEditorPage />);
+
+    fireEvent.change(await screen.findByLabelText('Phone 1'), {
+      target: { value: '+63 966 243 0331' },
+    });
+    fireEvent.change(screen.getByLabelText('Facebook page (optional)'), {
+      target: { value: '  ' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() =>
+      expect(fetch.mock.calls.some(([, init]) => init?.method === 'PUT')).toBe(
+        true,
+      ),
+    );
+    const [, init] = fetch.mock.calls.find(
+      ([, init]) => init?.method === 'PUT',
+    )!;
+    const body = JSON.parse(init!.body as string);
+    expect(body.phones[0]).toBe('0966 243 0331');
+    expect(body.facebook).toBeNull();
+  });
+
+  it('shows what is wrong and saves nothing for an invalid number', async () => {
+    const fetch = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(
+      () => json(defaultOfficeInfo),
+    );
+    vi.stubGlobal('fetch', fetch);
+    renderWithProviders(<OfficeInfoEditorPage />);
+
+    fireEvent.change(await screen.findByLabelText('Phone 1'), {
+      target: { value: '337-6249' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(
+      await screen.findByText(/Enter a landline with its area code/),
+    ).toBeDefined();
+    expect(fetch.mock.calls.some(([, init]) => init?.method === 'PUT')).toBe(
+      false,
+    );
   });
 
   it('keeps the form open when the API rejects the change', async () => {

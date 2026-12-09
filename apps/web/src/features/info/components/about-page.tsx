@@ -116,8 +116,8 @@ export function AboutPage() {
         <p>
           MIGO doesn't replace radio or calling the office. You can still reach
           MDRRMO at{' '}
-          <a href={toTelHref(office.phone)} className={link}>
-            {office.phone}
+          <a href={toTelHref(office.phones[0]!)} className={link}>
+            {office.phones[0]}
           </a>
           .
         </p>

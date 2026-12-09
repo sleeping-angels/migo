@@ -1,4 +1,4 @@
-import { defaultOfficeInfo } from '@repo/shared';
+import { defaultOfficeInfo, formatOfficeHours } from '@repo/shared';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { cn } from 'cn';
@@ -10,6 +10,14 @@ import { toTelHref } from '@/lib/format';
 import { infoQueries } from '../queries';
 
 const OFFICE_ZOOM = 16;
+
+const link = 'underline-offset-4 hover:underline';
+
+/** "https://www.facebook.com/MDRRMOMiagao/" → "facebook.com/MDRRMOMiagao". */
+function displayUrl(url: string) {
+  const { hostname, pathname } = new URL(url);
+  return `${hostname.replace(/^www\./, '')}${pathname.replace(/\/$/, '')}`;
+}
 
 /** Office contact details, location and staff roles (FR18). */
 export function OfficeInfoPage() {
@@ -36,23 +44,35 @@ export function OfficeInfoPage() {
           </div>
           <div>
             <dt className="text-sm text-muted-foreground">Hours</dt>
-            <dd>{info.hours}</dd>
+            {formatOfficeHours(info.hours).map((line) => (
+              <dd key={line}>{line}</dd>
+            ))}
           </div>
           <div>
             <dt className="text-sm text-muted-foreground">Phone</dt>
-            <dd>
-              <a
-                href={toTelHref(info.phone)}
-                className="underline-offset-4 hover:underline"
-              >
-                {info.phone}
-              </a>
-            </dd>
+            {info.phones.map((phone) => (
+              <dd key={phone}>
+                <a href={toTelHref(phone)} className={link}>
+                  {phone}
+                </a>
+              </dd>
+            ))}
           </div>
-          <div>
-            <dt className="text-sm text-muted-foreground">Facebook</dt>
-            <dd>{info.facebook}</dd>
-          </div>
+          {info.facebook && (
+            <div>
+              <dt className="text-sm text-muted-foreground">Facebook</dt>
+              <dd>
+                <a
+                  href={info.facebook}
+                  target="_blank"
+                  rel="noreferrer"
+                  className={link}
+                >
+                  {displayUrl(info.facebook)}
+                </a>
+              </dd>
+            </div>
+          )}
         </dl>
       </section>
 
@@ -80,7 +100,14 @@ export function OfficeInfoPage() {
         <h2 id="office-staff" className="text-lg font-semibold">
           Staff
         </h2>
-        <p className="text-muted-foreground">{info.staff}</p>
+        <ul className="flex flex-col gap-1">
+          {info.staff.map(({ role, name }, index) => (
+            <li key={`${index}-${role}`}>
+              {role}
+              {name && <span className="text-muted-foreground"> · {name}</span>}
+            </li>
+          ))}
+        </ul>
       </section>
 
       <Link

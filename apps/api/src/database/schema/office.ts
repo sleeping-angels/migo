@@ -1,5 +1,13 @@
+import type { OfficeHours, StaffMember } from '@repo/shared';
 import { relations } from 'drizzle-orm';
-import { index, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import {
+  index,
+  jsonb,
+  pgTable,
+  text,
+  timestamp,
+  uuid,
+} from 'drizzle-orm/pg-core';
 import { user } from './auth.js';
 import { geometryPoint } from './columns.js';
 
@@ -22,14 +30,21 @@ export const officeInfo = pgTable(
     address: text('address').notNull(),
     /** Where the office is, pinned on `/info` and the responders' map. */
     location: geometryPoint('location').notNull(),
-    /** When the office and its operations center are open. */
-    hours: text('hours').notNull(),
-    /** The office's own landline, separate from partner-agency hotlines. */
-    phone: text('phone').notNull(),
-    /** The Facebook page residents can message. */
-    facebook: text('facebook').notNull(),
-    /** Who works at the office, by role; there is no public directory yet. */
-    staff: text('staff').notNull(),
+    /**
+     * When the office is open: `{ alwaysOpen, schedule: [{ day, opens, closes }],
+     * note }`, with times as "HH:MM" in Philippine time.
+     */
+    hours: jsonb('hours').$type<OfficeHours>().notNull(),
+    /**
+     * The office's own numbers, formatted as `formatPhPhone` writes them and
+     * separate from partner-agency hotlines. The first is the one the
+     * emergency line names.
+     */
+    phones: text('phones').array().notNull(),
+    /** The Facebook page or Messenger link residents can message; null when none. */
+    facebook: text('facebook'),
+    /** Who works at the office, as `[{ role, name }]` in display order; `name` may be null. */
+    staff: jsonb('staff').$type<StaffMember[]>().notNull(),
     updatedBy: text('updated_by').references(() => user.id, {
       onDelete: 'restrict',
     }),

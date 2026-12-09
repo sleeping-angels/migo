@@ -18,7 +18,7 @@ export function useFacilities(): Facility[] {
         name: office.name,
         ...office.location,
         place: office.address,
-        contactNumber: office.phone,
+        contactNumber: office.phones[0],
         source: 'office',
       },
       ...FACILITIES,
