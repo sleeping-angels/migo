@@ -52,6 +52,29 @@ const SETUP_FIELDS: readonly ProfileField[] = [
   'barangay',
 ];
 
+/** Replies and greetings that are never a name, typed at the name question. */
+const NOT_NAMES = [
+  PROFILE_DONE_CHOICE,
+  PROFILE_SKIP_CHOICE,
+  EDIT_PROFILE_CHOICE,
+  'hi',
+  'hello',
+  'hey',
+  'ok',
+  'okay',
+  'yes',
+  'no',
+  'oo',
+  'thanks',
+  'thank you',
+  'salamat',
+  'cancel',
+  'stop',
+];
+
+/** Typed words that end profile editing, beyond Done. */
+const DONE_WORDS = [PROFILE_DONE_CHOICE, 'tapos', 'tapos na', 'stop', 'exit'];
+
 /** Sent before the barangay question when the address names none. */
 export const NO_BARANGAY_REPLY = "We couldn't tell the barangay from that.";
 
@@ -104,6 +127,7 @@ const QUESTIONS: Record<ProfileField, ProfileQuestion> = {
     retry: 'Please send your name.',
     async parse(text) {
       const name = text.trim();
+      if (matchChoice(name, [true], () => NOT_NAMES)) return null;
       return /\p{L}/u.test(name) && name.length <= 100 ? { name } : null;
     },
   },
@@ -238,10 +262,10 @@ export class ProfileChatService {
     state: ProfileState,
     text: string,
   ): Promise<ProfileReply | null> {
+    if (matchChoice(text, [true], () => DONE_WORDS)) {
+      return { text: PROFILE_SAVED_REPLY, state: null };
+    }
     if (state.step === 'card') {
-      if (matchChoice(text, [PROFILE_DONE_CHOICE], (c) => [c])) {
-        return { text: PROFILE_SAVED_REPLY, state: null };
-      }
       const field = matchChoice(text, PROFILE_FIELDS, (f) => [
         PROFILE_LABELS[f],
       ]);
@@ -280,7 +304,7 @@ export class ProfileChatService {
     const { ask, choices = [] } = QUESTIONS[field];
     return {
       text: prefix ? `${prefix} ${ask}` : ask,
-      choices: [...choices, PROFILE_SKIP_CHOICE],
+      choices: [...choices, PROFILE_SKIP_CHOICE, PROFILE_DONE_CHOICE],
       state: { step: 'field', field, setup, askedAt: now() },
     } satisfies ProfileReply;
   }
