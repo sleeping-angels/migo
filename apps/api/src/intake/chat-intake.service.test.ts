@@ -32,6 +32,7 @@ import {
   type IntakeState,
   receivedReply,
   SPLIT_REPLY,
+  TAKEN_REPLY,
 } from './chat-intake.service.js';
 import type { IntakeService, ReviewSummary } from './intake.service.js';
 import {
@@ -95,6 +96,8 @@ describe('ChatIntakeService', () => {
     cancelReport: vi.fn(),
     reopenToCancel: vi.fn(),
     openReportSummary: vi.fn(),
+    recentReport: vi.fn(),
+    addToReport: vi.fn(),
   };
   const barangays = {
     findByName: vi.fn(),
@@ -1854,6 +1857,62 @@ describe('ChatIntakeService', () => {
       FOLLOW_UP_REPLY,
       { ...options, choices: FINISH_CHOICES },
     );
+  });
+
+  describe('a report the resident wrote about recently', () => {
+    beforeEach(() => {
+      intake.hasOpenReport.mockResolvedValue(false);
+      intake.openReportSummary.mockResolvedValue({
+        incidentType: 'Fire',
+        barangay: 'Tacas',
+      });
+    });
+
+    it('adds a message to a report a responder took up, alerting them', async () => {
+      const recent = { id: 'report-1', status: 'dispatched' };
+      intake.recentReport.mockResolvedValue(recent);
+      classifier.classify.mockResolvedValue(classified());
+
+      await service.handle('messenger', recorded, 'lumala na po', thread);
+
+      expect(intake.addToReport).toHaveBeenCalledWith(recorded, recent);
+      expect(intake.receiveMessage).not.toHaveBeenCalled();
+      expect(sent()).toEqual([TAKEN_REPLY]);
+    });
+
+    it('resumes a pending report that went quiet', async () => {
+      const recent = { id: 'report-1', status: 'pending' };
+      intake.recentReport.mockResolvedValue(recent);
+      classifier.classify.mockResolvedValue(classified());
+      followUp(['anyoneHurt'], []);
+
+      await service.handle('messenger', recorded, 'No', thread);
+
+      expect(intake.addToReport).toHaveBeenCalledWith(recorded, recent);
+      expect(intake.answer).toHaveBeenCalledWith('report-1', {
+        anyoneHurt: 'no',
+      });
+    });
+
+    it('starts a new report for another incident', async () => {
+      intake.recentReport.mockResolvedValue({
+        id: 'report-1',
+        status: 'dispatched',
+      });
+      classifier.classify.mockResolvedValue(
+        newIncident({ incidentType: { value: 'flood', confidence: 1 } }),
+      );
+      intake.receiveMessage.mockResolvedValue({
+        reportId: 'report-2',
+        created: true,
+      });
+      intake.missingFields.mockResolvedValue(['barangay']);
+
+      await service.handle('messenger', recorded, 'may baha sa Tacas', thread);
+
+      expect(intake.addToReport).not.toHaveBeenCalled();
+      expect(sent()[0]).toBe(RECEIVED_REPLY);
+    });
   });
 
   describe('another incident on an open report', () => {

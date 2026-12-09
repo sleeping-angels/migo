@@ -20,6 +20,7 @@ export type ChatStepId =
   | 'edit'
   | 'cancelAsk'
   | 'cancelled'
+  | 'added'
   | 'sent';
 
 export interface ChatStep {
@@ -198,6 +199,19 @@ export const CHAT_FLOW: {
         'The report becomes Invalid and shows it was cancelled by the resident.',
     },
     {
+      id: 'added',
+      title: 'Added to their report',
+      kind: 'end',
+      summary:
+        'Within 12 hours of their last message, a resident writing about a report responders already have gets the message added to it, not a new report. Only "New report" or a clearly different incident starts one.',
+      says: [
+        'Responders already have your report. We added this to it. Tap "New report" if this is a different incident.',
+      ],
+      options: ['New report', 'Check status'],
+      dashboard:
+        "Appears in the report's chat, with the new-report chime so responders notice.",
+    },
+    {
       id: 'sent',
       title: 'Report sent',
       readsMessage: true,
@@ -216,6 +230,12 @@ export const CHAT_FLOW: {
     { from: 'read', to: 'status', when: 'Asks about their report' },
     { from: 'read', to: 'profile', when: 'Wants to change their details' },
     { from: 'read', to: 'greeting', when: 'A greeting, nothing to report' },
+    { from: 'read', to: 'added', when: 'About a report responders have' },
+    {
+      from: 'read',
+      to: 'questions',
+      when: 'About a quiet Pending report, details missing',
+    },
     { from: 'read', to: 'filed', when: 'Anything else' },
     { from: 'greeting', to: 'describe', when: 'New report' },
     { from: 'describe', to: 'filed', when: 'Any message' },

@@ -82,6 +82,9 @@ export function receivedReply(emergency: string) {
 }
 export const FOLLOW_UP_REPLY =
   'Added to your report. Tap "New report" if this is a different incident.';
+/** A message added to a report a responder already took up. */
+export const TAKEN_REPLY =
+  'Responders already have your report. We added this to it. Tap "New report" if this is a different incident.';
 /** Before {@link receivedReply} when a message is split off to a new report. */
 export const SPLIT_REPLY =
   'This looks like a different incident, so I started a new report.';
@@ -321,7 +324,7 @@ export class ChatIntakeService implements OnModuleInit {
     }
     const described = isRecent(describe) && !!text && !cancelReport;
     // Only a conversation's first message can be something other than a report.
-    const first =
+    let first =
       described || !(await intake.hasOpenReport(recorded.residentId, channel));
     // The report went quiet but may still be pending, so the tap can still
     // cancel it. Never start a report from the tap meant to cancel one.
@@ -344,6 +347,35 @@ export class ChatIntakeService implements OnModuleInit {
         CANCEL_ASK,
         Object.values(CANCEL_CHOICES),
       );
+    }
+    // Past the open window, the report the resident last wrote about is still
+    // theirs: a message goes on it unless it's another incident.
+    if (first && text && !described) {
+      const recent = await intake.recentReport(residentId, channel);
+      const onReport = recent && (await this.classifyOnReport(text, recent.id));
+      if (isSure(onReport ?? null, 'question')) {
+        return this.answerQuestion(channel, residentId, text);
+      }
+      if (isSure(onReport ?? null, 'status')) {
+        return this.answerStatus(channel, residentId);
+      }
+      if (isSure(onReport ?? null, 'profile')) {
+        return this.startProfile(channel, residentId, thread);
+      }
+      if (recent && onReport && isNewIncident(onReport)) {
+        classified = onReport;
+      } else if (recent) {
+        await intake.addToReport(recorded, recent);
+        if (recent.status !== 'pending') {
+          return this.reply(
+            { channel, residentId, reportId: recent.id },
+            TAKEN_REPLY,
+            [NEW_REPORT_CHOICE, CHECK_STATUS_CHOICE],
+          );
+        }
+        // Pending: open to chat again, so its questions or card resume.
+        first = false;
+      }
     }
     if (!first || !text) classified = null;
     // A classification past the intent deadline, still filling the fields.

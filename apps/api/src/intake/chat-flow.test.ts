@@ -13,6 +13,7 @@ import {
   FINISH_CHOICES,
   NEW_REPORT_CHOICE,
   receivedReply,
+  TAKEN_REPLY,
 } from './chat-intake.service.js';
 import { firstVictimDraft, QUESTIONS, VICTIM_STEPS } from './questions.js';
 import {
@@ -61,6 +62,10 @@ const sent: Partial<
   cancelAsk: { says: [CANCEL_ASK], options: Object.values(CANCEL_CHOICES) },
   cancelled: {
     says: [CANCELLED_REPLY],
+    options: [NEW_REPORT_CHOICE, CHECK_STATUS_CHOICE],
+  },
+  added: {
+    says: [TAKEN_REPLY],
     options: [NEW_REPORT_CHOICE, CHECK_STATUS_CHOICE],
   },
   sent: { says: [CONFIRMED_REPLY], options: FINISH_CHOICES },

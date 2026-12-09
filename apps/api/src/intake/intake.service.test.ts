@@ -1,5 +1,9 @@
 import { Logger } from '@nestjs/common';
-import type { ReportFeedItem, WebReport } from '@repo/shared';
+import {
+  REPORT_EVENTS,
+  type ReportFeedItem,
+  type WebReport,
+} from '@repo/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { BarangayService } from '../geo/barangay.service.js';
 import type { RealtimeService } from '../realtime/realtime.service.js';
@@ -461,4 +465,34 @@ describe('IntakeService report writes', () => {
       expect(realtime.toDashboard).not.toHaveBeenCalled();
     },
   );
+});
+
+describe('IntakeService.addToReport', () => {
+  const realtime = { toDashboard: vi.fn() };
+  const intake = new IntakeService(
+    asRepository,
+    realtime as unknown as RealtimeService,
+    asReports,
+    asBarangays,
+    asResidents,
+  );
+  const message = { residentId: id, messageId: 'msg-1' };
+
+  afterEach(() => vi.clearAllMocks());
+
+  it('alerts responders to a message on a report they took up', async () => {
+    reports.findFeedItem.mockResolvedValue(item);
+    await intake.addToReport(message, { id, status: 'dispatched' });
+    expect(repository.linkMessage).toHaveBeenCalledWith('msg-1', id, tx);
+    expect(realtime.toDashboard).toHaveBeenCalledWith(
+      REPORT_EVENTS.message,
+      expect.objectContaining({ id: item.id }),
+    );
+  });
+
+  it('reopens a pending report quietly', async () => {
+    await intake.addToReport(message, { id, status: 'pending' });
+    expect(repository.linkMessage).toHaveBeenCalledWith('msg-1', id, tx);
+    expect(realtime.toDashboard).not.toHaveBeenCalled();
+  });
 });

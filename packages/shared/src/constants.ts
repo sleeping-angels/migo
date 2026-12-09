@@ -8,3 +8,11 @@ export const SRID = 4326;
  * within it fill in the same report; later ones start a new one.
  */
 export const OPEN_REPORT_MINUTES = 30;
+
+/**
+ * How long a resident's latest report stays theirs to write about after their
+ * last message, whatever its status. Past {@link OPEN_REPORT_MINUTES}, a
+ * message within it is added to that report instead of starting a new one,
+ * unless it's another incident.
+ */
+export const REPORT_CONTEXT_HOURS = 12;
