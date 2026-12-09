@@ -3,7 +3,7 @@
 Shared location lookup for intake and broadcast targeting.
 
 - API: `apps/api/src/geo/`
-- Web: `apps/web/src/features/geo/` (no screens; the location picker and `geoQueries`)
+- Web: `apps/web/src/features/geo/` (no screens; the location picker, `BarangayMap` and `geoQueries`). The barangay flags page belongs to `admin` ([admin.md](admin.md#dashboard)).
 - Schemas: `packages/shared/src/geo/`
 - Barangay data: `apps/api/scripts/build-barangays.py`, seeded by migration
 
