@@ -37,12 +37,7 @@ function ChoiceToggle<T extends string>({
       onValueChange={(next) => onChange((next[0] as T | undefined) ?? null)}
     >
       {options.map((option) => (
-        <ToggleGroupItem
-          key={option}
-          value={option}
-          // A primary tint and border, so the picked answer differs from hover in both themes.
-          className="aria-pressed:border-primary aria-pressed:bg-primary/15 aria-pressed:text-foreground"
-        >
+        <ToggleGroupItem key={option} value={option}>
           {labelOf(option)}
         </ToggleGroupItem>
       ))}
