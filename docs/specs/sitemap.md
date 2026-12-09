@@ -24,6 +24,7 @@ flowchart LR
         D --> E["/export"]:::stretch
         D --> HP["/help"]:::stretch
         D --> SE["/settings"]
+        D --> HE["/health"]
         subgraph Admin["Admin only"]
             AD["/admin"] --> AU["/admin/users"]:::stretch
             AD --> AT["/admin/incident-types"]
@@ -87,3 +88,4 @@ Every route but `/login` and `/invite/:token` sits under `/dashboard`.
 | `/admin/office`         | Edit the office details `/info` and chat answers show                                                  | admin only       |
 | `/help`                 | In-app help and documentation (Stretch)                                                                | all roles        |
 | `/settings`             | Your own account: name, password, theme and sounds                                                     | all roles        |
+| `/health`               | System status: API and database health                                                                 | all roles        |
