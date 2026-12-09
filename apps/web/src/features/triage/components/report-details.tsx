@@ -1,7 +1,11 @@
-import { formatAgeRange, type ReportDetail } from '@repo/shared';
+import {
+  formatAgeRange,
+  REPORT_STATUS_TRANSITIONS,
+  type ReportDetail,
+} from '@repo/shared';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { MousePointerClick, X } from 'lucide-react';
+import { Maximize2, MousePointerClick, X } from 'lucide-react';
 import { Fragment } from 'react';
 import { CallButton, ContactNumber } from '@/components/contact-number';
 import { DetailItem } from '@/components/detail-item';
@@ -24,7 +28,13 @@ import {
   ResizablePanel,
   ResizablePanelGroup,
 } from '@/components/ui/resizable';
+import { Separator } from '@/components/ui/separator';
 import { Skeleton } from '@/components/ui/skeleton';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { formatTime, label } from '@/lib/format';
 import { MessageComposer, MessageThread } from '@/features/messaging';
@@ -113,19 +123,34 @@ function QuickViewHeader({
           status={report.status}
           estimatedSeverity={report.severityEstimated ? report.severity : null}
         />
-        <Button
-          variant="outline"
-          size="sm"
-          nativeButton={false}
-          render={
-            <Link
-              to="/dashboard/incidents/$reportId"
-              params={{ reportId: report.id }}
-            />
-          }
-        >
-          Open full report
-        </Button>
+        {/* Icons for the view itself, set apart from the status moves. */}
+        {REPORT_STATUS_TRANSITIONS[report.status].length > 0 && (
+          <Separator
+            orientation="vertical"
+            className="mx-1 data-vertical:h-5 data-vertical:self-center"
+          />
+        )}
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label="Open full report"
+                nativeButton={false}
+                render={
+                  <Link
+                    to="/dashboard/incidents/$reportId"
+                    params={{ reportId: report.id }}
+                  />
+                }
+              />
+            }
+          >
+            <Maximize2 />
+          </TooltipTrigger>
+          <TooltipContent>Open full report</TooltipContent>
+        </Tooltip>
         {onClose && (
           <Button
             variant="ghost"

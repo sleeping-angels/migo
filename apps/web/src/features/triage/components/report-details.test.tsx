@@ -79,6 +79,11 @@ describe('ReportDetails', () => {
       await screen.findByRole('button', { name: 'Mark dispatched' }),
     ).toBeDefined();
     expect(screen.getByRole('button', { name: 'Mark invalid' })).toBeDefined();
+    expect(
+      screen
+        .getByRole('button', { name: 'Open full report' })
+        .getAttribute('href'),
+    ).toBe(`/dashboard/incidents/${id}`);
   });
 
   it('says so when the report does not exist', async () => {
