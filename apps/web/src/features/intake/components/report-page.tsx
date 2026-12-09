@@ -266,10 +266,10 @@ export function ReportPage() {
                 set('isProxy', next === undefined ? null : next === 'true')
               }
             >
-              <ToggleGroupItem value="false" className={touchTarget}>
+              <ToggleGroupItem value="false">
                 {PROXY_LABELS.false}
               </ToggleGroupItem>
-              <ToggleGroupItem value="true" className={touchTarget}>
+              <ToggleGroupItem value="true">
                 {PROXY_LABELS.true}
               </ToggleGroupItem>
             </ToggleGroup>
