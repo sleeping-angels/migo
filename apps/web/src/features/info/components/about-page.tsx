@@ -2,16 +2,11 @@ import { defaultOfficeInfo } from '@repo/shared';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { cn } from 'cn';
-import {
-  MessageCircle,
-  NotebookPen,
-  PhoneCall,
-  TriangleAlert,
-} from 'lucide-react';
+import { MessageCircle, NotebookPen, Phone, TriangleAlert } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { buttonVariants } from '@/components/ui/button';
 import { MESSENGER_URL } from '@/lib/env';
-import { toTelHref } from '@/lib/format';
+import { ContactNumber } from '@/components/contact-number';
 import { infoQueries } from '../queries';
 
 /** Tall enough for a thumb tap (44px+), even in a hurry. */
@@ -103,11 +98,7 @@ export function AboutPage() {
         </h2>
         <p>
           MIGO is not an emergency line. If you or someone else is in danger
-          right now, call{' '}
-          <a href={toTelHref('911')} className={link}>
-            911
-          </a>{' '}
-          or one of the{' '}
+          right now, call <ContactNumber number="911" /> or one of the{' '}
           <Link to="/info/hotlines" className={link}>
             emergency hotlines
           </Link>
@@ -115,11 +106,7 @@ export function AboutPage() {
         </p>
         <p>
           MIGO doesn't replace radio or calling the office. You can still reach
-          MDRRMO at{' '}
-          <a href={toTelHref(office.phones[0]!)} className={link}>
-            {office.phones[0]}
-          </a>
-          .
+          MDRRMO at <ContactNumber number={office.phones[0]!} />.
         </p>
       </section>
 
@@ -161,7 +148,7 @@ export function AboutPage() {
           to="/info/hotlines"
           className={cn(buttonVariants({ variant: 'outline' }), touchTarget)}
         >
-          <PhoneCall data-icon="inline-start" />
+          <Phone data-icon="inline-start" />
           Emergency hotlines
         </Link>
       </nav>

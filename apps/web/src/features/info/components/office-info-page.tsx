@@ -1,12 +1,10 @@
 import { defaultOfficeInfo, formatOfficeHours } from '@repo/shared';
 import { useQuery } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
-import { cn } from 'cn';
 import { FacilityPin } from '@/components/facility-pin';
 import { Map as AppMap } from '@/components/map';
-import { buttonVariants } from '@/components/ui/button';
 import { MapControls, MapMarker, MarkerContent } from '@/components/ui/map';
-import { toTelHref } from '@/lib/format';
+import { ContactNumber } from '@/components/contact-number';
+import { HotlineButtons } from '@/components/hotline-buttons';
 import { infoQueries } from '../queries';
 
 const OFFICE_ZOOM = 16;
@@ -87,9 +85,7 @@ export function OfficeInfoPage() {
             <dt className="text-sm text-muted-foreground">Phone</dt>
             {info.phones.map((phone) => (
               <dd key={phone}>
-                <a href={toTelHref(phone)} className={link}>
-                  {phone}
-                </a>
+                <ContactNumber number={phone} />
               </dd>
             ))}
           </div>
@@ -109,6 +105,7 @@ export function OfficeInfoPage() {
             </div>
           )}
         </dl>
+        <HotlineButtons />
       </Section>
 
       <Section id="office-staff" title="Staff">
@@ -121,16 +118,6 @@ export function OfficeInfoPage() {
           ))}
         </ul>
       </Section>
-
-      <Link
-        to="/info/hotlines"
-        className={cn(
-          buttonVariants({ variant: 'outline' }),
-          'h-11 w-full text-base',
-        )}
-      >
-        Emergency hotlines
-      </Link>
     </div>
   );
 }
