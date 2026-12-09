@@ -26,3 +26,6 @@ export const features = tableFeatures({
   sortFns: { alphanumeric: sortFn_alphanumeric, text: sortFn_text },
 });
 export type DataTableFeatures = typeof features;
+
+/** Rows per page a table starts with; matches the incidents feed. */
+export const initialPagination = { pageIndex: 0, pageSize: 25 };

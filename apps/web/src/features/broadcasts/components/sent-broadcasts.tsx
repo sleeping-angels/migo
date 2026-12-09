@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { Radio, SearchIcon } from 'lucide-react';
 import { LoadError } from '@/components/load-error';
+import { Pager } from '@/components/pager';
 import { Button } from '@/components/ui/button';
 import {
   Empty,
@@ -184,29 +185,13 @@ export function SentBroadcasts({
             {Math.min(pageStart + data.items.length, data.total)} of{' '}
             {data.total} broadcasts
           </p>
-          <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={page === 1}
-              onClick={() =>
-                setSearchParams({ page: page > 2 ? page - 1 : undefined })
-              }
-            >
-              Previous
-            </Button>
-            <span className="text-sm text-muted-foreground">
-              Page {page} of {pageCount}
-            </span>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={page >= pageCount}
-              onClick={() => setSearchParams({ page: page + 1 })}
-            >
-              Next
-            </Button>
-          </div>
+          <Pager
+            page={page}
+            pageCount={pageCount}
+            onPageChange={(next) =>
+              setSearchParams({ page: next > 1 ? next : undefined })
+            }
+          />
         </div>
       )}
     </section>

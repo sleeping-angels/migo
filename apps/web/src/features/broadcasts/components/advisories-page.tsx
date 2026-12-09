@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { Megaphone } from 'lucide-react';
 import { LoadError } from '@/components/load-error';
+import { Pager } from '@/components/pager';
 import { Button } from '@/components/ui/button';
 import {
   Empty,
@@ -152,27 +153,7 @@ export function AdvisoriesPage() {
             {Math.min(data.page * data.pageSize, data.total)} of {data.total}{' '}
             advisories
           </p>
-          <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={page === 1}
-              onClick={() => setPage((current) => current - 1)}
-            >
-              Previous
-            </Button>
-            <span className="text-sm text-muted-foreground">
-              Page {page} of {pageCount}
-            </span>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={page >= pageCount}
-              onClick={() => setPage((current) => current + 1)}
-            >
-              Next
-            </Button>
-          </div>
+          <Pager page={page} pageCount={pageCount} onPageChange={setPage} />
         </div>
       )}
     </div>

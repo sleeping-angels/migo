@@ -17,6 +17,7 @@ import { ReportFilters as ReportFiltersMenu } from './report-filters';
 import { ReportSortMenu } from './report-sort';
 import { ReportTable } from './report-table';
 import { Badge } from '@/components/ui/badge';
+import { Pager } from '@/components/pager';
 import { Button } from '@/components/ui/button';
 import {
   InputGroup,
@@ -303,7 +304,7 @@ function Reports({
           </Button>
         </div>
       )}
-      <Pager
+      <ReportPager
         page={page}
         shown={reports.length}
         total={total}
@@ -314,7 +315,7 @@ function Reports({
 }
 
 /** "Showing 26–50 of 120 reports", with Previous and Next once there is more than one page. */
-function Pager({
+function ReportPager({
   page,
   shown,
   total,
@@ -336,27 +337,7 @@ function Pager({
           : `${total} reports`}
       </p>
       {pageCount > 1 && (
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={page <= 1}
-            onClick={() => onPageChange(Math.min(page, pageCount + 1) - 1)}
-          >
-            Previous
-          </Button>
-          <span className="text-sm text-muted-foreground">
-            Page {page} of {pageCount}
-          </span>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={page >= pageCount}
-            onClick={() => onPageChange(page + 1)}
-          >
-            Next
-          </Button>
-        </div>
+        <Pager page={page} pageCount={pageCount} onPageChange={onPageChange} />
       )}
     </div>
   );

@@ -27,7 +27,11 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { features, type DataTableFeatures } from '@/lib/data-table-features';
+import {
+  features,
+  initialPagination,
+  type DataTableFeatures,
+} from '@/lib/data-table-features';
 import type { ResidentListItem } from '@repo/shared';
 export type ResidentData = ResidentListItem;
 
@@ -54,6 +58,7 @@ export function ResidentTable<TData extends RowData>({
     columns,
     data,
     features,
+    initialState: { pagination: initialPagination },
     onSortingChange: setSorting,
     onColumnFiltersChange: setColumnFilters,
     onColumnVisibilityChange: setColumnVisibility,

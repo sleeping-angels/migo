@@ -315,14 +315,14 @@ describe('EmergencyBroadcasts', () => {
   it('shows five broadcasts per page and navigates to the remaining broadcasts', async () => {
     renderWorkspace();
 
-    expect(await screen.findByText('Page 1 of 2')).toBeDefined();
+    expect(await screen.findByText('1 of 2')).toBeDefined();
     expect(screen.queryByText('Broadcast 6')).toBeNull();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
 
     expect(await screen.findByText('Broadcast 6')).toBeDefined();
     expect(screen.getByLabelText('URL search').textContent).toBe('?page=2');
-    expect(screen.getByText('Page 2 of 2')).toBeDefined();
+    expect(screen.getByText('2 of 2')).toBeDefined();
     expect(screen.queryByText(/Residents in high-risk zones/)).toBeNull();
   });
   it('fills the title and message from a quick template', async () => {

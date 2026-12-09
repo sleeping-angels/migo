@@ -5,6 +5,7 @@ import { getRouteApi, Link } from '@tanstack/react-router';
 import { ArrowLeft, FileQuestionMark } from 'lucide-react';
 import { LoadError } from '@/components/load-error';
 import { Badge } from '@/components/ui/badge';
+import { Pager } from '@/components/pager';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -545,25 +546,11 @@ export function BroadcastDetailContent({
                 )}{' '}
                 of {visibleDeliveries.length} residents
               </p>
-              <div className="flex items-center gap-2">
-                <Button
-                  disabled={currentPageIndex === 0}
-                  onClick={() => setPageIndex(currentPageIndex - 1)}
-                  variant="outline"
-                >
-                  Previous
-                </Button>
-                <span className="text-sm text-muted-foreground">
-                  Page {currentPageIndex + 1} of {pageCount}
-                </span>
-                <Button
-                  disabled={currentPageIndex >= pageCount - 1}
-                  onClick={() => setPageIndex(currentPageIndex + 1)}
-                  variant="outline"
-                >
-                  Next
-                </Button>
-              </div>
+              <Pager
+                page={currentPageIndex + 1}
+                pageCount={pageCount}
+                onPageChange={(next) => setPageIndex(next - 1)}
+              />
             </div>
           )}
         </CardContent>

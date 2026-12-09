@@ -17,7 +17,11 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { features, type DataTableFeatures } from '@/lib/data-table-features';
+import {
+  features,
+  initialPagination,
+  type DataTableFeatures,
+} from '@/lib/data-table-features';
 import { COLUMN_LABELS, columns } from './knowledge-columns';
 
 export function KnowledgeTable({ data }: { data: KnowledgeEntry[] }) {
@@ -32,6 +36,7 @@ export function KnowledgeTable({ data }: { data: KnowledgeEntry[] }) {
     columns,
     data,
     features,
+    initialState: { pagination: initialPagination },
     getRowId: (row) => row.id,
     onSortingChange: setSorting,
     onColumnFiltersChange: setColumnFilters,

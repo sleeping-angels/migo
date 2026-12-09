@@ -280,7 +280,7 @@ describe('BroadcastDetailPage', () => {
     expect(screen.queryByText('Resident 11')).toBeNull();
     expect(screen.getByText('Showing 1–10 of 11 residents')).toBeDefined();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
     expect(screen.getByText('Resident 11')).toBeDefined();
     expect(screen.queryByText('Resident 1')).toBeNull();
 
@@ -290,7 +290,7 @@ describe('BroadcastDetailPage', () => {
     );
 
     expect(screen.getByText('Resident 11')).toBeDefined();
-    expect(screen.queryByRole('button', { name: 'Previous' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Previous page' })).toBeNull();
   });
 
   it('filters deliveries by status', async () => {

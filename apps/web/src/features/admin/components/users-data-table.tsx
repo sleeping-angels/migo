@@ -17,7 +17,11 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { features, type DataTableFeatures } from '@/lib/data-table-features';
+import {
+  features,
+  initialPagination,
+  type DataTableFeatures,
+} from '@/lib/data-table-features';
 import { COLUMN_LABELS, userColumns } from './users-columns';
 
 export function UsersTable({
@@ -39,6 +43,7 @@ export function UsersTable({
     columns,
     data,
     features,
+    initialState: { pagination: initialPagination },
     getRowId: (row) => row.id,
     onSortingChange: setSorting,
     onColumnFiltersChange: setColumnFilters,
