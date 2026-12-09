@@ -22,6 +22,9 @@ dashboard without a deploy.
   publishes one. Reads `GET /info/office`; while it loads or when the API
   fails, the page shows the seeded defaults from
   `packages/shared/src/info/office.ts`.
+  The seeded numbers come from the municipality's emergency contacts page
+  (miagao.gov.ph), the staff roles from the MDRRMO's composition under RA
+  10121 Section 12, and no Facebook page is seeded until MDRRMO confirms one.
 - `/info/hotlines`: emergency numbers, each a tap-to-call link: 911, then the
   public agencies from `GET /info/hotlines`. 911 stays on the page even when
   the agency list fails to load.

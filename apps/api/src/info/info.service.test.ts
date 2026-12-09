@@ -138,7 +138,9 @@ describe('InfoService.answer', () => {
 
     const answer = await info.answer('Who are the staff?');
 
-    expect(answer).toContain('Head: MDRRM Officer, Operations, Admin');
+    expect(answer).toContain(
+      'MDRRM Officer (head), Administration and Training',
+    );
     expect(answer).not.toBe(staffEntry.body);
   });
 
@@ -147,7 +149,7 @@ describe('InfoService.answer', () => {
 
     const answer = await info.answer('Sin-o ang mga kawani sa MDRRMO?');
 
-    expect(answer).toContain('Head: MDRRM Officer');
+    expect(answer).toContain('MDRRM Officer (head)');
   });
 
   it('uses edited office details at once', async () => {

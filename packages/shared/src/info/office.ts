@@ -236,12 +236,25 @@ export const defaultOfficeInfo = {
   address: 'MDRRM Emergency Operation Center, Igtuba, Miagao, Iloilo',
   /* The office's own Google Maps listing, given by the team. */
   location: { lng: 122.2445867, lat: 10.6435117 },
-  hours: { alwaysOpen: true, schedule: [], note: null },
-  phones: ['(033) 315-0000'],
+  /* Standard government office hours; the operations center runs 24/7. */
+  hours: {
+    alwaysOpen: true,
+    schedule: (['mon', 'tue', 'wed', 'thu', 'fri'] as const).map((day) => ({
+      day,
+      opens: '08:00',
+      closes: '17:00',
+    })),
+    note: null,
+  },
+  /* From the municipality's emergency contacts page (miagao.gov.ph). */
+  phones: ['(033) 337-6249', '0966 243 0331', '0963 986 6435'],
+  /* No official page link is confirmed yet. */
   facebook: null,
+  /* The MDRRMO's composition under RA 10121, Section 12; no names published. */
   staff: [
-    { role: 'Head: MDRRM Officer', name: null },
-    { role: 'Operations', name: null },
-    { role: 'Admin', name: null },
+    { role: 'MDRRM Officer (head)', name: null },
+    { role: 'Administration and Training', name: null },
+    { role: 'Research and Planning', name: null },
+    { role: 'Operations and Warning', name: null },
   ],
 } satisfies OfficeInfo;
