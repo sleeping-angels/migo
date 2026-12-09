@@ -1,5 +1,6 @@
 import {
   defaultOfficeInfo,
+  DONT_KNOW,
   type IntakeField,
   type ParsedReport,
   PROXY_LABELS,
@@ -37,6 +38,7 @@ import {
   COMMON_CONDITIONS,
   firstVictimDraft,
   NO_HOME_RETRY,
+  NO_NUMBER,
   QUESTIONS,
   VICTIM_STEPS,
   type VictimDraft,
@@ -948,6 +950,52 @@ describe('ChatIntakeService', () => {
     expect(sent()).toEqual([
       `${QUESTIONS.barangay.retry} ${QUESTIONS.barangay.ask}`,
     ]);
+  });
+
+  it('offers "Don\'t know" with the Where retry', async () => {
+    followUp(['barangay'], ['barangay']);
+    barangays.findByName.mockResolvedValue(null);
+    geocoding.geocode.mockResolvedValue(null);
+    await service.handle('messenger', recorded, 'somewhere', thread);
+    expect(channels.send.mock.calls[0]![3]).toMatchObject({
+      choices: [DONT_KNOW],
+    });
+  });
+
+  it('moves on when the resident does not know where', async () => {
+    intake.receiveMessage.mockResolvedValue({
+      reportId: 'report-1',
+      created: false,
+    });
+    intake.missingFields.mockResolvedValue(['barangay', 'anyoneHurt']);
+    await service.handle('messenger', recorded, 'ambot', thread);
+    expect(intake.answer).not.toHaveBeenCalled();
+    expect(thread.setState).toHaveBeenCalledWith({
+      skipped: { reportId: 'report-1', fields: ['barangay'] },
+    });
+    expect(sent()).toEqual([QUESTIONS.anyoneHurt.ask]);
+  });
+
+  it('shows the card once the resident has no number', async () => {
+    thread = threadWith({
+      skipped: { reportId: 'report-1', fields: ['barangay'] },
+    });
+    intake.receiveMessage.mockResolvedValue({
+      reportId: 'report-1',
+      created: false,
+    });
+    intake.missingFields.mockResolvedValue(['barangay', 'contactNumber']);
+    await service.handle('messenger', recorded, NO_NUMBER, thread);
+    expect(residents.saveDetails).not.toHaveBeenCalled();
+    expect(sent()).toEqual([formatReview(summary)]);
+  });
+
+  it('takes a contact number with words around it', async () => {
+    followUp(['contactNumber'], []);
+    await service.handle('messenger', recorded, 'ito po 0917 123 4567', thread);
+    expect(residents.saveDetails).toHaveBeenCalledWith('resident-1', {
+      contactNumber: '09171234567',
+    });
   });
 
   describe('home as the answer to Where', () => {

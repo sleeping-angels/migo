@@ -191,6 +191,8 @@ export interface IntakeState {
   review?: ReviewState | null;
   /** Where the resident is in editing their profile; null when they aren't. */
   profile?: ProfileState | null;
+  /** Fields the resident said they can't give on this report, never asked again. */
+  skipped?: { reportId: string; fields: IntakeField[] } | null;
   /**
    * When "New report" asked what happened, as an ISO string; the next message
    * files a new report. Null once it's answered.
@@ -402,7 +404,7 @@ export class ChatIntakeService implements OnModuleInit {
         !review &&
         state?.victim?.reportId !== reportId &&
         state?.resume !== reportId &&
-        !(await intake.missingFields(reportId)).length;
+        !(await this.missing(reportId, thread)).length;
       await thread.setState({
         review: { reportId, step: 'cancel', confirmed },
       });
@@ -413,7 +415,7 @@ export class ChatIntakeService implements OnModuleInit {
     }
     if (review) return this.answerReview(turn, thread, review, text);
 
-    const missing = await intake.missingFields(reportId);
+    const missing = await this.missing(reportId, thread);
     const [field] = missing;
     // The profile completed the report before it was confirmed: the message
     // stays on the report as a detail, and the review card is shown.
@@ -439,9 +441,19 @@ export class ChatIntakeService implements OnModuleInit {
     // Asked before, but the draft expired: start the person over.
     if (field === 'victims') return this.askNext(turn, thread);
 
+    // "Don't know" or "No number": the field stays empty on this report.
+    const { skip } = QUESTIONS[field];
+    if (skip && matchChoice(text, [true], () => skip.words)) {
+      const fields =
+        state?.skipped?.reportId === reportId ? state.skipped.fields : [];
+      await thread.setState({
+        skipped: { reportId, fields: [...fields, field] },
+      });
+      return this.askNext(turn, thread);
+    }
     if (!(await QUESTIONS[field].answer(text, turn, this.deps))) {
       const retry = QUESTIONS[field].retryFor?.(text);
-      if (retry) return this.ask(turn, field, retry);
+      if (retry) return this.ask(turn, field, retry, true);
       // Not an answer, but maybe a description ("may sunog sa simbahan"),
       // another incident, or a profile change ("bago na number ko"). The
       // report stays open, and its questions resume after the profile's Done.
@@ -463,9 +475,9 @@ export class ChatIntakeService implements OnModuleInit {
         ))
       ) {
         // Reread: a failed parse can save before publishing throws.
-        const [still] = await intake.missingFields(reportId);
+        const [still] = await this.missing(reportId, thread);
         if (still === field) {
-          return this.ask(turn, field, QUESTIONS[field].retry);
+          return this.ask(turn, field, QUESTIONS[field].retry, true);
         }
       }
     }
@@ -494,7 +506,7 @@ export class ChatIntakeService implements OnModuleInit {
         turn,
         text,
         classified.fields,
-        await this.deps.intake.missingFields(turn.reportId),
+        await this.missing(turn.reportId, thread),
       );
     }
     return this.askNext(turn, thread);
@@ -734,7 +746,7 @@ export class ChatIntakeService implements OnModuleInit {
    * `prefix` goes before either, such as what a correction changed.
    */
   private async askNext(turn: Turn, thread: IntakeThread, prefix?: string) {
-    const [next] = await this.deps.intake.missingFields(turn.reportId);
+    const [next] = await this.missing(turn.reportId, thread);
     if (next === 'victims') {
       const draft = firstVictimDraft(turn.reportId);
       await thread.setState({ victim: draft });
@@ -911,13 +923,29 @@ export class ChatIntakeService implements OnModuleInit {
     await this.askNext(turn, thread);
   }
 
+  /** Asks a field; `retrying` after an answer that didn't fit, offering its skip. */
   private async ask(
     turn: Turn,
     field: Exclude<IntakeField, 'victims'>,
     prefix?: string,
+    retrying = false,
   ) {
-    const { ask, choices } = QUESTIONS[field];
-    await this.reply(turn, withPrefix(ask, prefix), await choices?.(this.deps));
+    const { ask, choices, skip } = QUESTIONS[field];
+    const taps = (await choices?.(this.deps)) ?? [];
+    if (retrying && skip) taps.push(skip.label);
+    await this.reply(
+      turn,
+      withPrefix(ask, prefix),
+      taps.length ? taps : undefined,
+    );
+  }
+
+  /** The report's missing fields, less those skipped on it. */
+  private async missing(reportId: string, thread: IntakeThread) {
+    const fields = await this.deps.intake.missingFields(reportId);
+    const { skipped } = (await thread.state) ?? {};
+    if (skipped?.reportId !== reportId) return fields;
+    return fields.filter((field) => !skipped.fields.includes(field));
   }
 
   private askVictim(turn: Turn, draft: VictimDraft, prefix?: string) {
@@ -962,7 +990,7 @@ export class ChatIntakeService implements OnModuleInit {
       (state?.resume === reportId ||
         (state?.review?.reportId === reportId &&
           !(state.review.step === 'cancel' && state.review.confirmed)) ||
-        (await intake.missingFields(reportId)).length > 0);
+        (await this.missing(reportId, thread)).length > 0);
     await thread.setState({ resume: unconfirmed ? reportId : null });
     const reply = await this.profiles.start(residentId);
     return this.replyProfile(channel, residentId, thread, reply);
@@ -993,7 +1021,7 @@ export class ChatIntakeService implements OnModuleInit {
       const turn = { channel, residentId, reportId };
       if (
         (await thread.state)?.resume === reportId ||
-        (await intake.missingFields(reportId)).length
+        (await this.missing(reportId, thread)).length
       ) {
         return this.askNext(turn, thread, reply.text);
       }

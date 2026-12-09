@@ -128,7 +128,7 @@ export const CHAT_FLOW: {
       title: 'Asks for missing details',
       readsMessage: true,
       summary:
-        'One question at a time, only for details MIGO does not have yet. The contact number is skipped once saved. Severity is never asked; MIGO sets it from the incident type and injuries.',
+        'One question at a time, only for details MIGO does not have yet. The contact number is skipped once saved. If an answer to Where or the contact number does not fit, MIGO offers "Don\'t know" or "No number", so the resident is never stuck. Severity is never asked; MIGO sets it from the incident type and injuries.',
       says: [
         'What happened?',
         'Where is it? Send the barangay, or a street or landmark.',

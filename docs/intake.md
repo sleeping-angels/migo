@@ -53,12 +53,13 @@ flowchart TD
     A(["Resident message"]) --> CS{"'Check status'?"}
     CS -->|Yes| ST["Status of the latest report (feedback)"]
     CS -->|No| NR{"'New report'?"}
-    NR -->|Yes| NEW["Start a new report"]
+    NR -->|Yes| DESC["Ask what happened"] -.->|"Next message"| NEW["Start a new report"]
     NR -->|No| O{"Open report?"}
     O -->|Yes| M{"Fields missing?"}
     O -->|No| Q{"A question?"}
     Q -->|Yes| INFO["Answer it (info)"]
     Q -->|"About their report"| ST
+    Q -->|"A greeting, nothing to report"| HI["Greet"]
     Q -->|No| NEW
     NEW --> ACK["receivedReply"] --> PF["Fill from the classifier"] --> M
     M -->|"Yes, just created"| ASK["Ask first missing field"]
@@ -76,16 +77,18 @@ flowchart TD
     NI2 -->|No| FU["FOLLOW_UP_REPLY + FINISH_CHOICES"]
 ```
 
-| Field           | Asked as                                                       | Answer                                                                 |
-| --------------- | -------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| `incidentType`  | What happened?                                                 | Tap or type an active incident type's name or code                     |
-| `barangay`      | Where is it?                                                   | Home (`isHome`), a barangay name (`findByName`), else geocoded (below) |
-| `contactNumber` | What number can responders call you on?                        | PH mobile (`contactNumberSchema`); saved on the resident               |
-| `anyoneHurt`    | Is anyone hurt?                                                | Yes, No or Don't know (`parseAnyoneHurt`)                              |
-| `victims`       | Per person, see below                                          | Tap or type each detail, or "Don't know"                               |
-| `isProxy`       | Did this happen to you, or are you reporting for someone else? | "It happened to me" or "For someone else" (`parseIsProxy`)             |
+| Field           | Asked as                                                       | Answer                                                                    |
+| --------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `incidentType`  | What happened?                                                 | Tap or type an active incident type's name or code                        |
+| `barangay`      | Where is it?                                                   | Home (`isHome`), a barangay name (`findByName`), else geocoded (below)    |
+| `contactNumber` | What number can responders call you on?                        | PH mobile, found in the text (`findContactNumber`); saved on the resident |
+| `anyoneHurt`    | Is anyone hurt?                                                | Yes, No or Don't know (`parseAnyoneHurt`)                                 |
+| `victims`       | Per person, see below                                          | Tap or type each detail, or "Don't know"                                  |
+| `isProxy`       | Did this happen to you, or are you reporting for someone else? | "It happened to me" or "For someone else" (`parseIsProxy`)                |
 
 A reply to Where that only says the resident's home ("sa bahay ko", "di sa balay", "my house") takes the profile's address, barangay and point, there and as an edit on the review card. `isHome` matches it by words, since the reply is short. With no address on the profile, chat sends `NO_HOME_RETRY` and asks for the barangay, without reading the reply as a description or correction.
+
+Where and the contact number are the two questions a resident may be unable to answer: a passer-by may not know the barangay, and not everyone has a number to give. Their retry offers a way past (`Question.skip`): "Don't know" for Where and "No number" (`NO_NUMBER`) for the contact number, also typed ("ambot", "wala"). Taken, the field stays empty and the report moves on; the review card shows "Not given", and Confirm works as usual. Skips live in thread state (`IntakeState.skipped`), keyed by report, so the next report asks again.
 
 Severity is never asked: a resident in an emergency shouldn't have to judge it, and many are obvious from the type. It's derived instead ([Severity](#severity)).
 
