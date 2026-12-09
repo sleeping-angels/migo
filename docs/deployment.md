@@ -43,7 +43,7 @@ Free instances sleep after about 15 idle minutes, and the first request after th
 
 ## Web
 
-The same Deploy workflow builds the web app with `VITE_API_URL` set to the Render URL and `VITE_SITE_URL` set to the Pages URL, then uploads `apps/web/dist` to Pages with `wrangler pages deploy`. The site URL feeds canonical links and the build's `robots.txt` and `sitemap.xml`, so change it if the app moves to a custom domain. The job runs after the API job and only if that job succeeds. It reads two more secrets from the `production` environment:
+The same Deploy workflow builds the web app with `VITE_API_URL` set to the Render URL, `VITE_SITE_URL` set to the Pages URL and `VITE_MESSENGER_URL` set to the MDRRMO page's `m.me` link, then uploads `apps/web/dist` to Pages with `wrangler pages deploy`. The site URL feeds canonical links and the build's `robots.txt` and `sitemap.xml`, so change it if the app moves to a custom domain. The job runs after the API job and only if that job succeeds. It reads two more secrets from the `production` environment:
 
 | Secret                  | Value                                                                        |
 | ----------------------- | ---------------------------------------------------------------------------- |
