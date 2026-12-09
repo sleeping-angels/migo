@@ -2173,6 +2173,46 @@ describe('ChatIntakeService', () => {
       expect(thread.setState).toHaveBeenCalledWith({ profile: null });
     });
 
+    it('saves an address without classifying it', async () => {
+      const state: ProfileState = {
+        step: 'field',
+        field: 'address',
+        setup: true,
+        askedAt,
+      };
+      editing(state);
+      profiles.answer.mockResolvedValue({ text: 'Saved.', state: card });
+
+      await service.handle('messenger', recorded, 'sapa-bolho', thread);
+
+      expect(classifier.classify).not.toHaveBeenCalled();
+      expect(profiles.answer).toHaveBeenCalledWith(
+        'resident-1',
+        state,
+        'sapa-bolho',
+      );
+      expect(intake.receiveMessage).not.toHaveBeenCalled();
+    });
+
+    it('saves a name that is a sure incident naming no type', async () => {
+      const state: ProfileState = {
+        step: 'field',
+        field: 'name',
+        setup: true,
+        askedAt,
+      };
+      editing(state);
+      classifier.classify.mockResolvedValue(
+        classified({ locationText: { value: 'Tacas', confidence: 1 } }),
+      );
+      profiles.answer.mockResolvedValue({ text: 'How old?', state: card });
+
+      await service.handle('messenger', recorded, 'Tacas', thread);
+
+      expect(profiles.answer).toHaveBeenCalled();
+      expect(intake.receiveMessage).not.toHaveBeenCalled();
+    });
+
     it('saves a name the classifier is unsure is an incident', async () => {
       const state: ProfileState = {
         step: 'field',

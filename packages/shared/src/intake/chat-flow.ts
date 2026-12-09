@@ -100,7 +100,7 @@ export const CHAT_FLOW: {
       title: 'Profile details',
       readsMessage: true,
       summary:
-        'Contact number, name, age, sex, address and barangay, each one skippable. Done, or typing "cancel", ends it at any question. Saved for the next reports, so the resident gives them once.',
+        'Contact number, name, age, sex, address and barangay, each one skippable. Done, or typing "cancel", ends it at any question. An emergency typed at the name question is filed as a report; an address is always kept as the address. Saved for the next reports, so the resident gives them once.',
       says: [
         'Your details are saved for your next reports, so you only give them once. Responders see them with each report.',
       ],

@@ -291,13 +291,14 @@ export class ChatIntakeService implements OnModuleInit {
             return this.replyProfile(channel, residentId, thread, reply);
           }
         }
-        // A name or address takes almost any text, so an emergency sent
-        // there ("may sunog sa Tacas") is read as one instead.
-        const freeText =
-          profile.step === 'field' &&
-          (profile.field === 'name' || profile.field === 'address');
-        if (freeText) classified = await this.classify(text);
-        if (!isSure(classified ?? null, 'incident')) {
+        // A name takes almost any text, so an emergency sent there ("may
+        // sunog sa Tacas") is read as one instead, but only when it names
+        // what happened. An address is always the address, since a bare
+        // place ("sapa-bolho") reads as an incident too.
+        if (profile.step === 'field' && profile.field === 'name') {
+          classified = await this.classify(text);
+        }
+        if (!isEmergency(classified ?? null)) {
           const reply = await this.profiles.answer(residentId, profile, text);
           if (reply) {
             return this.replyProfile(channel, residentId, thread, reply);
@@ -1061,6 +1062,15 @@ async function within<T>(
   } finally {
     clearTimeout(timer);
   }
+}
+
+/** Whether the classifier is sure the message is an incident of a known type. */
+function isEmergency(classified: ClassifiedMessage | null): boolean {
+  return (
+    !!classified &&
+    isSure(classified, 'incident') &&
+    sureOf(classified.fields)('incidentType') != null
+  );
 }
 
 /** Whether the classifier is sure the message is `intent`. */
