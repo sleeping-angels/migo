@@ -20,7 +20,7 @@ const { reportId, created } = await this.intake.receiveMessage({
 });
 ```
 
-The first message creates a `pending` report unless it is a question about MDRRMO, which the info module answers instead (see [info.md](info.md#chat-answers)), and the classifier says so within `INTENT_DEADLINE_MS` ([Classifying](#classifying)). Otherwise it creates the report straight away, so it reaches the feed even if the resident stops replying (US40). Later messages are linked to the same report while it's open: still `pending`, on the same channel, and the resident messaged about it in the last `OPEN_REPORT_MINUTES` (30). After that, the next message starts a new report. A per-resident lock makes a burst of messages open one report.
+The first message creates a `pending` report unless it is a question about MDRRMO, which the info module answers instead (see [info.md](info.md#chat-answers)), and the classifier says so within `INTENT_DEADLINE_MS` ([Classifying](#classifying)). Otherwise it creates the report straight away, so it reaches the feed even if the resident stops replying (US40). Later messages are linked to the same report while it's open: still `pending`, on the same channel, and the resident messaged about it in the last `OPEN_REPORT_MINUTES` (30). After that, the report the resident last wrote about stays theirs for `REPORT_CONTEXT_HOURS` (12), whatever its status, unless it was resolved, closed or cancelled ([Recent report](#recent-report)). A per-resident lock makes a burst of messages open one report.
 
 Pass `newReport: true` to start a report even when one is open. The old report stops taking messages, since only the report holding the resident's latest message is open.
 
@@ -145,7 +145,7 @@ stateDiagram-v2
     ConfirmedCancel --> NoReport: Yes
 ```
 
-Two transitions leave every state and are left out above. "New report" asks what happened, and the next message starts a new report and its questions. The report closing (30 minutes without a resident message, or a responder moving it out of `pending`) returns to No open report, so the next message starts a new report. Yes to cancelling leaves the report either way: it's marked `invalid` if still `pending`, and was otherwise already taken up by a responder.
+Two transitions leave every state and are left out above. "New report" asks what happened, and the next message starts a new report and its questions. The report closing (30 minutes without a resident message, or a responder moving it out of `pending`) returns to No open report; within 12 hours, the next message still goes on it unless it's another incident ([Recent report](#recent-report)). Yes to cancelling leaves the report either way: it's marked `invalid` if still `pending`, and was otherwise already taken up by a responder.
 
 Most states aren't stored. Each is read from the report or the Chat SDK thread state (`IntakeState`) when a message arrives:
 
@@ -234,6 +234,15 @@ The message is filed under the open report before it's classified, then moved, s
 
 Answers go through `IntakeService.answer`, which emits `report:updated`. It, `saveParse` and `addVictims` write only while the report is `pending`: once a responder has moved it on, a late answer or parse is dropped and emits nothing, so it can't replace a correction. The contact number is saved on the resident through `ResidentsService.saveDetails` (see [residents.md](residents.md#details-from-residents)), so their next report skips it.
 
+### Recent report
+
+Past the open window, a message isn't a fresh start if the resident wrote about a report in the last `REPORT_CONTEXT_HOURS` (12) and it's still being handled (`IntakeService.recentReport`: the report their latest message is on, unless `resolved`, `closed` or `invalid`). It's classified against that report (`classifyOnReport`). A question, status check or profile change gets its usual answer, and another incident the classifier is sure of starts a new report. Anything else is filed under the report (`IntakeService.addToReport`):
+
+- **Still `pending`**: the report is open to chat again, so the message is handled as part of it: an answer to its question, a tap on its card, or an update after Confirm.
+- **Taken up by a responder**: the message is added to the report's chat without changing a field, so it can't replace a responder's correction. The bot sends `TAKEN_REPLY` with "New report" and "Check status", and `report:message` alerts the dashboard with the new-report chime ([triage.md](triage.md)).
+
+"New report" always starts a new one.
+
 ### Profile
 
 Sending "Edit profile" (`EDIT_PROFILE_CHOICE`, tapped or typed in any case) hands the chat to `ProfileChatService` (see [residents.md](residents.md#profile-in-chat)) at any point, without filing the message under a report. It's offered after Confirm and with answers to general and status questions. A message the classifier is sure (`ACCEPT_CONFIDENCE`) is a profile change ("bago na number ko") opens it too: as a conversation's first message, it starts no report; as a message that doesn't answer the current question, the report stays open and its questions resume after Done. After Confirm, each follow-up is classified too, so "my phone number is new" opens the profile instead of being only an update; it stays on the report either way. The intent's instructions say to choose `incident` when unsure, so "naaksidente tatay ko, bago number niya" stays a report. While `IntakeState.profile` is set, messages are profile answers; Done, or a typed "cancel", ends the profile at any question, and command words are never saved as the name. "New report", the "Cancel report" tap, text at the profile card that isn't a choice or a contact number, age or sex, and a profile untouched for `OPEN_REPORT_MINUTES` clear it, and the message is handled as usual, so an emergency is never read as a profile answer at the card. The name question takes almost any text, so its answer is classified first, and one the classifier is sure is an `incident` of a type it's sure of ("may sunog sa Tacas") is handled as usual too. A bare place reads as an incident, so the address question's answer is never classified: it's always the address. Opening the profile while the open report is still being asked about or is on its review card keeps it in `IntakeState.resume`, since a report the profile completed (the contact number was the last answer) can't otherwise be told from a confirmed one. After Done, that report gets its next question or its review card, prefixed with `PROFILE_SAVED_REPLY`; leaving the profile any other way shows the card on the next message. After Done with a confirmed report open, the reply offers "New report", "Edit profile" and "Cancel report"; with none, "New report" and "Edit profile".
@@ -306,17 +315,17 @@ Each classifier translates the spec into its own request and returns answers by 
 
 ## Contracts
 
-| Schema                                                 | Shape                                                                         |
-| ------------------------------------------------------ | ----------------------------------------------------------------------------- |
-| `parsedReportSchema`                                   | The classifier's report fields: each as `{ value, confidence }`, 0–1          |
-| `messageIntentSchema`                                  | `incident`, `question`, `status`, `profile` or `unclear`                      |
-| `parseConfidenceSchema`                                | `report.parse_confidence`: field → confidence                                 |
-| `reportInputSchema`                                    | `createReport` input; needs a resident or a `createdBy` responder             |
-| `dashboardReportInputSchema`                           | `POST /intake/reports` body                                                   |
-| `webReportInputSchema`, `webReportCreatedSchema`       | `POST /intake/web-reports` body and response                                  |
-| `reportFeedItemSchema`                                 | A report as the triage feed shows it                                          |
-| `reportDetailSchema`                                   | One report as a responder reviews it, with the contact number; see triage.md  |
-| `reportCreatedEventSchema`, `reportUpdatedEventSchema` | Feed item payloads of `report:created` and `report:updated` (`REPORT_EVENTS`) |
+| Schema                                                                             | Shape                                                                                           |
+| ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `parsedReportSchema`                                                               | The classifier's report fields: each as `{ value, confidence }`, 0–1                            |
+| `messageIntentSchema`                                                              | `incident`, `question`, `status`, `profile` or `unclear`                                        |
+| `parseConfidenceSchema`                                                            | `report.parse_confidence`: field → confidence                                                   |
+| `reportInputSchema`                                                                | `createReport` input; needs a resident or a `createdBy` responder                               |
+| `dashboardReportInputSchema`                                                       | `POST /intake/reports` body                                                                     |
+| `webReportInputSchema`, `webReportCreatedSchema`                                   | `POST /intake/web-reports` body and response                                                    |
+| `reportFeedItemSchema`                                                             | A report as the triage feed shows it                                                            |
+| `reportDetailSchema`                                                               | One report as a responder reviews it, with the contact number; see triage.md                    |
+| `reportCreatedEventSchema`, `reportUpdatedEventSchema`, `reportMessageEventSchema` | Feed item payloads of `report:created`, `report:updated` and `report:message` (`REPORT_EVENTS`) |
 
 Victims have no name field (FR9). A `ParsedReport` carries `anyoneHurt`, never victims; `parse_confidence` may still have `victims` and `barangay` keys on reports parsed before those fields were dropped. `createReport` sets `anyoneHurt` to `yes` when given victims.
 
