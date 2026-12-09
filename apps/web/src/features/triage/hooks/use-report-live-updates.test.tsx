@@ -122,6 +122,12 @@ describe('useReportLiveUpdates', () => {
       );
     }
 
+    it('chimes for a message on a report already taken up', async () => {
+      await renderLive();
+      emit(REPORT_EVENTS.message, { ...item, status: 'dispatched' });
+      expect(playSound).toHaveBeenCalledWith('newReport');
+    });
+
     it('chimes for a new report', async () => {
       await renderLive();
       emit(REPORT_EVENTS.created);

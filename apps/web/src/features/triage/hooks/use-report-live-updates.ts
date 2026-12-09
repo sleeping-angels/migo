@@ -34,7 +34,8 @@ function cachedSeverity(queryClient: QueryClient, id: string) {
  *
  * Sounds an alert too, so responders notice reports off the feed (FR42): a
  * chime for a new report, and a more urgent one when a pending report turns
- * critical, or the chime if they switched that one off. Chat reports usually
+ * critical, or the chime if they switched that one off. A resident message
+ * on a report already taken up chimes too. Chat reports usually
  * get their severity after they're created, so updates are checked as well as
  * new reports. A report the responder logged themselves stays quiet.
  */
@@ -92,6 +93,12 @@ export function useReportLiveUpdates() {
       : cachedSeverity(queryClient, report.id);
     refresh();
     alertIfCritical(report, before);
+  });
+  // A resident wrote about a report a responder already took up: often
+  // news ("lumala na"), so it chimes like a new report.
+  useRealtimeEvent<ReportEventPayload>(REPORT_EVENTS.message, () => {
+    refresh();
+    playSound('newReport');
   });
   useRealtimeReconnect(refresh);
 }
