@@ -7,6 +7,7 @@ import {
   type LucideIcon,
   Mountain,
   Tent,
+  TrafficCone,
   Waves,
   Wind,
 } from 'lucide-react';
@@ -21,6 +22,7 @@ const ICONS: Record<string, LucideIcon> = {
   accident: CarFront,
   medical: HeartPulse,
   evacuation: Tent,
+  road_obstruction: TrafficCone,
 };
 
 /**

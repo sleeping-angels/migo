@@ -5,6 +5,16 @@ import type { ClassifiedMessage, OpenReport } from './classifier.js';
 import { IntakeService } from './intake.service.js';
 
 /**
+ * What a seeded incident type covers, for codes whose name alone the
+ * classifier reads wrong: Clairic took "natumba nga kahoy sa dalan" for an
+ * accident. Types admins add go by their name.
+ */
+export const INCIDENT_TYPE_HINTS: Record<string, string> = {
+  road_obstruction:
+    'a road blocked by a fallen tree, bamboo, post or debris, with no one hurt ("natumba nga kahoy sa dalan", "naharangan ang dalan")',
+};
+
+/**
  * One field to read from a message, in no vendor's format. Each classifier
  * translates it into its own request, so the rules live here once.
  */
@@ -71,7 +81,12 @@ export class ExtractionSpecService {
         incidentType: {
           type: 'enum',
           values: types.map((t) => t.code),
-          instructions: `The kind of incident, by code: ${types.map((t) => `${t.code} (${t.name})`).join(', ')}.`,
+          instructions: `The kind of incident, by code: ${types
+            .map((t) => {
+              const hint = INCIDENT_TYPE_HINTS[t.code];
+              return `${t.code} (${hint ? `${t.name}: ${hint}` : t.name})`;
+            })
+            .join(', ')}.`,
         },
         severity: {
           type: 'enum',

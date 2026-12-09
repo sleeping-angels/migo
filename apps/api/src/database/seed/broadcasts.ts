@@ -25,48 +25,61 @@ interface AdvisorySeed {
   target: 'all' | 'coastal' | 'upland';
 }
 
+/**
+ * Bagyong Talisay (made up) as MDRRMO would have warned about it: a low
+ * pressure area, rising signals, gale and evacuation warnings for the coast,
+ * slope and road warnings for the uplands, and a relief schedule still in
+ * draft. Matches the seeded reports' timeline.
+ */
 const advisories: AdvisorySeed[] = [
   {
-    title: 'Prepare for possible evacuation',
-    body: 'Residents in high-risk zones are advised to prepare for possible evacuation. Keep communication lines open, assist vulnerable household members, and follow barangay teams for updates.',
-    hazard: 'fire',
-    sentHoursAgo: 0.05,
-    target: 'all',
-  },
-  {
-    title: 'Road monitoring in progress',
-    body: 'Road monitoring in progress. Expect rerouting along main thoroughfares. Stay tuned for updates.',
+    title: 'Rivers still rising',
+    body: 'Nagataas pa ang tubig sa mga suba pagkatapos sang ulan kagab-i. Ang mga nagaestar malapit sa pangpang sang suba, maghanda sa pag-evacuate kag indi magtabok sa nagaawas nga tubig.',
     hazard: 'flood',
-    sentHoursAgo: 0.4,
-    target: 'all',
-  },
-  {
-    title: 'Report injuries and medical concerns',
-    body: 'Report injuries and urgent medical concerns to the barangay health officer immediately.',
-    hazard: 'earthquake',
-    sentHoursAgo: 0.6,
-    target: 'all',
-  },
-  {
-    title: 'Stock clean water and food',
-    body: 'Stockpile clean drinking water and non-perishable food for at least three days. Coordinate with barangay captains.',
-    hazard: 'storm_surge',
     sentHoursAgo: 1,
     target: 'all',
   },
   {
-    title: 'Stay away from unstable slopes',
-    body: 'Stay away from unstable slopes and riverbanks. Move to higher ground when ordered and follow official evacuation instructions.',
+    title: 'Roads to upland barangays blocked',
+    body: 'Several roads to upland barangays are blocked by fallen trees and landslides. Clearing teams are out. Avoid unnecessary travel, and report blocked roads through MIGO.',
     hazard: 'landslide',
-    sentHoursAgo: 3,
+    sentHoursAgo: 8,
+    target: 'upland',
+  },
+  {
+    title: 'Stay away from unstable slopes',
+    body: 'Malapit sa bukid kag pangpang? Magpalayo sa mga bakilid nga may buka ukon nagatulo nga tubig. Magkadto sa barangay hall kon mag-order ang barangay sang evacuation.',
+    hazard: 'landslide',
+    sentHoursAgo: 20,
+    target: 'upland',
+  },
+  {
+    title: 'Signal No. 2: stay indoors',
+    body: 'Bagyong Talisay: Tropical Cyclone Wind Signal No. 2 is up over Iloilo. Stay indoors, unplug appliances during brownouts, and use flashlights instead of candles.',
+    hazard: 'flood',
+    sentHoursAgo: 30,
     target: 'all',
   },
   {
-    title: 'Gale warning along the coast',
-    body: 'Gale warning: big waves expected along the Miagao coast tonight. Fishers, do not go out to sea. Secure your boats and move away from the shoreline.',
+    title: 'Preemptive evacuation for coastal areas',
+    body: 'Preemptive evacuation: ang mga pamilya sa baybay kag sa mababa nga lugar, magkadto na sa inyo barangay hall ukon eskwelahan antes magdulom. Dal-a ang go-bag, ID kag bulong.',
     hazard: 'storm_surge',
-    sentHoursAgo: 26,
+    sentHoursAgo: 46,
     target: 'coastal',
+  },
+  {
+    title: 'Gale warning along the coast',
+    body: 'Gale warning: big waves expected along the Miagao coast. Fishers, do not go out to sea. Secure your boats and move away from the shoreline.',
+    hazard: 'storm_surge',
+    sentHoursAgo: 50,
+    target: 'coastal',
+  },
+  {
+    title: 'Signal No. 1 over Iloilo',
+    body: 'Bagyong Talisay: Signal No. 1 is up over Iloilo. Classes are suspended in all levels. Tie down loose roofing, charge your phones and prepare your go-bag.',
+    hazard: 'flood',
+    sentHoursAgo: 70,
+    target: 'all',
   },
   {
     title: 'Heavy rain in the uplands',
@@ -76,8 +89,15 @@ const advisories: AdvisorySeed[] = [
     target: 'upland',
   },
   {
-    title: 'Free anti-rabies vaccination',
-    body: 'Libreng bakuna kontra rabies sa Sabado sa plaza, 8 AM hasta 12 PM.',
+    title: 'Low pressure area east of the Visayas',
+    body: 'May low pressure area sa sidlangan sang Visayas nga pwede mangin bagyo sa masunod nga adlaw. Magbantay sa mga abiso sang MDRRMO kag PAGASA.',
+    hazard: null,
+    sentHoursAgo: 110,
+    target: 'all',
+  },
+  {
+    title: 'Relief distribution schedule',
+    body: 'Relief packs para sa mga apektado sang Bagyong Talisay: ihatag sa barangay hall. Ang schedule kada barangay ipaabot sang inyo kapitan.',
     hazard: null,
     sentHoursAgo: null,
     target: 'all',
@@ -85,13 +105,21 @@ const advisories: AdvisorySeed[] = [
 ];
 
 const survey = {
-  body: 'Kumusta kamo pagkatapos sang baha? I-tap ang isa para mahibal-an sang MDRRMO kon sin-o ang nagakinahanglan bulig.',
+  body: 'Bagyong Talisay: kumusta kamo? I-tap ang isa para mahibal-an sang MDRRMO kon sin-o ang nagakinahanglan bulig.',
   hazard: 'flood' as const,
-  sentHoursAgo: 30,
-  barangays: ['Baybay Sur', 'Kirayan Norte', 'Kirayan Sur', 'Sapa', 'Tacas'],
+  sentHoursAgo: 20,
+  barangays: [
+    'Baybay Sur',
+    'Baybay Norte',
+    'Guibongan',
+    'Kirayan Norte',
+    'Kirayan Sur',
+    'Sapa',
+    'Damilisan',
+  ],
   options: ['Safe kami', 'Kinahanglan namon bulig', 'Nag-evacuate na kami'],
   /** Who answered, by option index. */
-  responses: { maria: 0, ana: 2, jose: 1 } as Partial<
+  responses: { ana: 0, teresita: 2, rodrigo: 2, elena: 2, jose: 1 } as Partial<
     Record<ResidentKey, number>
   >,
   /** The "need help" answer a responder turned into a report. */
@@ -222,7 +250,7 @@ export async function seedBroadcasts(
       residentId: asker.id,
       sourceChannel: asker.channel,
       incidentTypeId: ctx.incidentTypes.get('flood')!.id,
-      severity: 'moderate',
+      severity: 'high',
       barangayId: barangayOf(ctx, asker.barangay!).id,
       locationText: asker.barangay,
       incidentAt: later(sentAt, 40),

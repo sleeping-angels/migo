@@ -67,6 +67,26 @@ describe('toClassified', () => {
 });
 
 describe('ExtractionSpecService', () => {
+  it('lists active incident types by code, describing those with a hint', async () => {
+    const service = new ExtractionSpecService({
+      incidentTypes: () =>
+        Promise.resolve([
+          { id: '1', code: 'fire', name: 'Fire' },
+          { id: '2', code: 'road_obstruction', name: 'Road obstruction' },
+        ]),
+    } as unknown as IntakeService);
+
+    const { incidentType } = (await service.spec()).fields;
+
+    expect(incidentType).toMatchObject({
+      values: ['fire', 'road_obstruction'],
+    });
+    expect(incidentType!.instructions).toContain('fire (Fire)');
+    expect(incidentType!.instructions).toContain(
+      'road_obstruction (Road obstruction: a road blocked by a fallen tree',
+    );
+  });
+
   it('gives incidentAt the Manila time to count back from, in its own instructions', async () => {
     const service = new ExtractionSpecService({
       incidentTypes: () => Promise.resolve([]),
