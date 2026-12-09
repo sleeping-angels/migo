@@ -93,9 +93,15 @@ function typesIn(reports: ReportFeedItem[]) {
   return [...types.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
 
-/* /dashboard/map: filters and a pin per located report, centered on `focusId` if given. */
+/* /dashboard/map: filters and a pin per located report, centered on `focusId` or pinned at `focusPlace` if given. */
 // TODO(#66): place reports without a point at their barangay's centroid.
-export function IncidentsMap({ focusId }: { focusId?: string }) {
+export function IncidentsMap({
+  focusId,
+  focusPlace,
+}: {
+  focusId?: string;
+  focusPlace?: { label: string; point: { lng: number; lat: number } };
+}) {
   const [filters, setFilters] = useState(DEFAULT_FILTERS);
   // Open reports are a small slice of the archive, so fetch only them while
   // the filters show nothing else; a closed status, or a linked report that
@@ -118,7 +124,11 @@ export function IncidentsMap({ focusId }: { focusId?: string }) {
   const { data, isError, refetch } =
     openOnly && !focusClosed ? openReports : everyReport;
   const [facilityKinds, setFacilityKinds] = useState(DEFAULT_FACILITY_KINDS);
-  const [searchHit, setSearchHit] = useState<SearchHit | null>(null);
+  const [searchHit, setSearchHit] = useState<SearchHit | null>(
+    focusPlace
+      ? { kind: 'place', place: { ...focusPlace, barangay: null } }
+      : null,
+  );
 
   /* Updates one filter. */
   const setFilter =

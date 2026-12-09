@@ -4,6 +4,7 @@ import { DetailItem } from '@/components/detail-item';
 import { LoadError } from '@/components/load-error';
 import { SexLabel } from '@/components/sex-label';
 import { LocationLabel } from '@/components/location-label';
+import { OptInBadge } from '@/components/opt-in-badge';
 import { LANGUAGE_LABELS } from '@/lib/format';
 import {
   Breadcrumb,
@@ -56,8 +57,8 @@ export function ResidentProfilePage() {
             </BreadcrumbItem>
           </BreadcrumbList>
         </Breadcrumb>
-        <div className="flex gap-2">
-          <h1 className="text-xl font-semibold">{name}</h1>
+        <div className="flex flex-wrap items-center gap-2">
+          <h1 className="mr-auto text-xl font-semibold">{name}</h1>
           <Button variant="outline" onClick={() => setHistoryOpen(true)}>
             <History data-icon="inline-start" />
             History
@@ -92,14 +93,15 @@ export function ResidentProfilePage() {
               value={LANGUAGE_LABELS[data.languagePreference]}
             />
             <DetailItem label="Barangay" value={data.barangay} />
-            {/* No link: a resident's address has no point on the map. */}
             <DetailItem
               label="Home address"
-              value={home && <LocationLabel text={home} />}
+              value={
+                home && <LocationLabel text={home} point={data.location} />
+              }
             />
             <DetailItem
               label="Broadcasts"
-              value={data.broadcastsOptIn ? 'Opted in' : 'Opted out'}
+              value={<OptInBadge optedIn={data.broadcastsOptIn} />}
             />
             <DetailItem label="Reports" value={data.reportCount.toString()} />
           </dl>

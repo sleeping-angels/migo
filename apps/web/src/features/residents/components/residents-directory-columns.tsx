@@ -1,7 +1,7 @@
 import type { ResidentListItem } from '@repo/shared';
 import { createColumnHelper } from '@tanstack/react-table';
 import { DataTableColumnHeader } from '@/components/ui/data-table-column-header';
-import { Badge } from '@/components/ui/badge';
+import { OptInBadge } from '@/components/opt-in-badge';
 import type { DataTableFeatures } from '@/lib/data-table-features';
 import { formatTime, formatTimeAgo, LANGUAGE_LABELS } from '@/lib/format';
 import { ContactNumber } from '@/components/contact-number';
@@ -63,12 +63,7 @@ export const columns = columnHelper.columns([
     header: ({ column }) => (
       <DataTableColumnHeader column={column} title="Broadcasts" />
     ),
-    cell: ({ row }) =>
-      row.original.broadcastsOptIn ? (
-        <Badge className="bg-success/12 text-success">Opted in</Badge>
-      ) : (
-        <Badge variant="outline">Opted out</Badge>
-      ),
+    cell: ({ row }) => <OptInBadge optedIn={row.original.broadcastsOptIn} />,
   }),
   columnHelper.accessor((row) => row.lastMessaged?.getTime() ?? 0, {
     id: 'lastMessaged',
