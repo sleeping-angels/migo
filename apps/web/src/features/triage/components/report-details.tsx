@@ -1,7 +1,11 @@
-import { formatAgeRange, type ReportDetail } from '@repo/shared';
+import {
+  formatAgeRange,
+  REPORT_STATUS_TRANSITIONS,
+  type ReportDetail,
+} from '@repo/shared';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { MousePointerClick, X } from 'lucide-react';
+import { Maximize2, MousePointerClick, X } from 'lucide-react';
 import { Fragment } from 'react';
 import { CallButton, ContactNumber } from '@/components/contact-number';
 import { DetailItem } from '@/components/detail-item';
@@ -24,12 +28,19 @@ import {
   ResizablePanel,
   ResizablePanelGroup,
 } from '@/components/ui/resizable';
+import { Separator } from '@/components/ui/separator';
 import { Skeleton } from '@/components/ui/skeleton';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { formatTime, label } from '@/lib/format';
 import { MessageComposer, MessageThread } from '@/features/messaging';
 import { reportQueries } from '../queries';
 import { ReportNotFound } from './report-not-found';
+import { ReportStatusActions } from './report-status-actions';
 import { reportTitle } from '../lib/report-title';
 
 /**
@@ -86,7 +97,10 @@ function QuickViewPanel({
   );
 }
 
-/** The report's ID and when it arrived, with the link to the full report page. */
+/**
+ * The report's ID and when it arrived, with its status moves and the link to
+ * the full report page, so triage needs no trip to the full report.
+ */
 function QuickViewHeader({
   report,
   onClose,
@@ -103,20 +117,40 @@ function QuickViewHeader({
         Received {formatTime(report.createdAt)} via{' '}
         {label(report.sourceChannel)}
       </div>
-      <div className="flex items-center gap-1">
-        <Button
-          variant="outline"
-          size="sm"
-          nativeButton={false}
-          render={
-            <Link
-              to="/dashboard/incidents/$reportId"
-              params={{ reportId: report.id }}
-            />
-          }
-        >
-          Open full report
-        </Button>
+      <div className="flex flex-wrap items-center gap-1">
+        <ReportStatusActions
+          reportId={report.id}
+          status={report.status}
+          estimatedSeverity={report.severityEstimated ? report.severity : null}
+        />
+        {/* Icons for the view itself, set apart from the status moves. */}
+        {REPORT_STATUS_TRANSITIONS[report.status].length > 0 && (
+          <Separator
+            orientation="vertical"
+            className="mx-1 data-vertical:h-5 data-vertical:self-center"
+          />
+        )}
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label="Open full report"
+                nativeButton={false}
+                render={
+                  <Link
+                    to="/dashboard/incidents/$reportId"
+                    params={{ reportId: report.id }}
+                  />
+                }
+              />
+            }
+          >
+            <Maximize2 />
+          </TooltipTrigger>
+          <TooltipContent>Open full report</TooltipContent>
+        </Tooltip>
         {onClose && (
           <Button
             variant="ghost"
@@ -203,7 +237,7 @@ export function SelectReportPrompt() {
   );
 }
 
-/** The quick view: read-only panes for one report; editing arrives with #39. */
+/** The quick view: one report's chat and details, with its status moves. */
 export function ReportDetails({
   reportId,
   onClose,
