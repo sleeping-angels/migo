@@ -1,7 +1,8 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderWithProviders, respondWith } from '@/testing/render';
-import type { Facility, FacilityKind } from '../lib/facilities';
+import type { FacilityKind } from '@/lib/facility-kinds';
+import type { Facility } from '../lib/facilities';
 import { IncidentsMap } from './incidents-map';
 
 /* A fake map: each marker renders its longitude, and the camera records flights and framings. */
@@ -75,11 +76,8 @@ vi.mock('./map-search', () => ({
 
 /* Facilities each test sets; empty keeps the pin counts reports only. */
 const facilities = vi.hoisted((): { list: Facility[] } => ({ list: [] }));
-vi.mock('../lib/facilities', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../lib/facilities')>()),
-  get FACILITIES() {
-    return facilities.list;
-  },
+vi.mock('../hooks/use-facilities', () => ({
+  useFacilities: () => facilities.list,
 }));
 
 /* One facility of `kind`, pinned at `lng`. */
@@ -89,7 +87,7 @@ function facility(kind: FacilityKind, lng: number): Facility {
     name: `${kind} ${lng}`,
     lng,
     lat: 10.6,
-    barangay: 'Tacas',
+    place: 'Tacas',
     source: `osm:n${lng * 1000}`,
   };
 }

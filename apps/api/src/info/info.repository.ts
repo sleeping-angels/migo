@@ -30,6 +30,7 @@ const entryColumns = {
 const officeColumns = {
   name: officeInfo.name,
   address: officeInfo.address,
+  location: officeInfo.location,
   hours: officeInfo.hours,
   phone: officeInfo.phone,
   facebook: officeInfo.facebook,

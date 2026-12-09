@@ -15,7 +15,7 @@ const station = {
   name: 'Miagao Municipal Police Office',
   lng: 122.23,
   lat: 10.64,
-  barangay: 'Baybay Sur',
+  place: 'Baybay Sur',
   source: 'osm:w298340136',
 };
 

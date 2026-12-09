@@ -1,9 +1,12 @@
 import { z } from 'zod';
+import { geoPoint } from '../codecs.js';
 
 /** MDRRMO's public office details, as `/info` and the chatbot show them. */
 export const officeInfoSchema = z.object({
   name: z.string(),
   address: z.string(),
+  /** Where the office is; `/info` and the responders' map pin it here. */
+  location: geoPoint,
   /** When the office and its operations center are open. */
   hours: z.string(),
   /** The office's own landline, separate from the partner-agency hotlines. */
@@ -22,6 +25,7 @@ const field = (message: string, max = 300) =>
 export const officeInfoUpdateSchema = z.object({
   name: field('Enter the office name', 120),
   address: field('Enter the address'),
+  location: geoPoint,
   hours: field('Enter the office hours', 120),
   phone: field('Enter the phone number', 40),
   facebook: field('Enter the Facebook page', 200),
@@ -35,7 +39,9 @@ export type OfficeInfoUpdate = z.infer<typeof officeInfoUpdateSchema>;
  */
 export const defaultOfficeInfo = {
   name: 'MDRRMO Miagao',
-  address: 'Municipal Hall, Poblacion, Miagao, Iloilo',
+  address: 'MDRRM Emergency Operation Center, Igtuba, Miagao, Iloilo',
+  /* The office's own Google Maps listing, given by the team. */
+  location: { lng: 122.2445867, lat: 10.6435117 },
   hours: 'Open 24/7 for emergencies',
   phone: '(033) 315-0000',
   facebook: 'MIGO Miagao page',

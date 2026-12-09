@@ -84,7 +84,7 @@ erDiagram
 | Agency            | A partner agency for referrals and hotlines                          |
 | AgencyReferral    | A report handed to an agency                                         |
 | KnowledgeEntry    | MDRRMO's maintained content for chatbot answers                      |
-| OfficeInfo        | MDRRMO's office details for `/info` and chat answers, one row        |
+| OfficeInfo        | MDRRMO's office details and location for `/info`, the map and chat   |
 
 The schema includes the Stretch entities (surveys, referrals, invites, knowledge base, duplicates, responder-created reports) so later features need few migrations.
 

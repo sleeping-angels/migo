@@ -1,6 +1,7 @@
 import { relations } from 'drizzle-orm';
 import { index, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 import { user } from './auth.js';
+import { geometryPoint } from './columns.js';
 
 /**
  * The fixed ID of the single office-info row. A migration seeds it, and an
@@ -19,6 +20,8 @@ export const officeInfo = pgTable(
     id: uuid('id').primaryKey().default(OFFICE_INFO_ID),
     name: text('name').notNull(),
     address: text('address').notNull(),
+    /** Where the office is, pinned on `/info` and the responders' map. */
+    location: geometryPoint('location').notNull(),
     /** When the office and its operations center are open. */
     hours: text('hours').notNull(),
     /** The office's own landline, separate from partner-agency hotlines. */

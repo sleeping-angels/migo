@@ -1,19 +1,17 @@
 import { cn } from 'cn';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
-import {
-  FACILITIES,
-  FACILITY_KINDS,
-  type FacilityKind,
-} from '../lib/facilities';
-import { FacilityBadge } from './facility-pin';
+import { FacilityBadge } from '@/components/facility-pin';
+import { FACILITY_KINDS, type FacilityKind } from '@/lib/facility-kinds';
+import { type Facility } from '../lib/facilities';
+import { useFacilities } from '../hooks/use-facilities';
 
 /* Kinds with at least one facility, in legend order, with their counts. */
-function kindsWithCounts() {
+function kindsWithCounts(facilities: Facility[]) {
   return (Object.keys(FACILITY_KINDS) as FacilityKind[])
     .map((kind) => ({
       kind,
-      count: FACILITIES.filter((facility) => facility.kind === kind).length,
+      count: facilities.filter((facility) => facility.kind === kind).length,
     }))
     .filter(({ count }) => count > 0);
 }
@@ -28,7 +26,7 @@ export function FacilityLegend({
   onChange: (value: FacilityKind[]) => void;
   className?: string;
 }) {
-  const kinds = kindsWithCounts();
+  const kinds = kindsWithCounts(useFacilities());
   if (!kinds.length) return null;
 
   /* Adds or removes one kind. */

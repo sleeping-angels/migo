@@ -1,4 +1,5 @@
 import {
+  type GeoPoint,
   type OfficeInfo,
   type OfficeInfoUpdate,
   officeInfoUpdateSchema,
@@ -17,16 +18,22 @@ import {
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
+import { LocationPicker } from '@/features/geo';
 import { useUpdateOfficeInfoMutation } from '../mutations';
 import { infoQueries } from '../queries';
 
 type Errors = Partial<Record<keyof OfficeInfoUpdate | 'form', string>>;
 
+/** The form's values; the pin is cleared while a barangay search waits for one. */
+type Values = Omit<OfficeInfoUpdate, 'location'> & {
+  location: GeoPoint | null;
+};
+
 function OfficeInfoForm({ info }: { info: OfficeInfo }) {
   const update = useUpdateOfficeInfoMutation();
-  const [values, setValues] = useState<OfficeInfoUpdate>(info);
+  const [values, setValues] = useState<Values>(info);
   const [errors, setErrors] = useState<Errors>({});
-  const set = (changes: Partial<OfficeInfoUpdate>) => {
+  const set = (changes: Partial<Values>) => {
     setValues((current) => ({ ...current, ...changes }));
     setErrors({});
   };
@@ -37,8 +44,9 @@ function OfficeInfoForm({ info }: { info: OfficeInfo }) {
     if (!parsed.success) {
       const next: Errors = {};
       for (const issue of parsed.error.issues) {
-        next[(issue.path[0] as keyof OfficeInfoUpdate) ?? 'form'] ??=
-          issue.message;
+        const key = (issue.path[0] as keyof OfficeInfoUpdate) ?? 'form';
+        next[key] ??=
+          key === 'location' ? 'Pin the office on the map.' : issue.message;
       }
       setErrors(next);
       return;
@@ -64,17 +72,20 @@ function OfficeInfoForm({ info }: { info: OfficeInfo }) {
           />
           {errors.name && <FieldError>{errors.name}</FieldError>}
         </Field>
-        <Field data-invalid={errors.address ? true : undefined}>
-          <FieldLabel htmlFor="office-address">Address</FieldLabel>
-          <Textarea
-            id="office-address"
-            rows={2}
-            value={values.address}
-            aria-invalid={errors.address ? true : undefined}
-            onChange={(event) => set({ address: event.target.value })}
-          />
-          {errors.address && <FieldError>{errors.address}</FieldError>}
-        </Field>
+        <LocationPicker
+          label="Address"
+          value={{
+            text: values.address,
+            point: values.location,
+            barangayId: null,
+          }}
+          onChange={({ text, point }) =>
+            set({ address: text, location: point })
+          }
+        />
+        {(errors.address || errors.location) && (
+          <FieldError>{errors.address ?? errors.location}</FieldError>
+        )}
         <Field data-invalid={errors.hours ? true : undefined}>
           <FieldLabel htmlFor="office-hours">Hours</FieldLabel>
           <Input

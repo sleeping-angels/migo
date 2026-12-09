@@ -13,8 +13,8 @@ dashboard without a deploy.
 - `/`: resident home. Offers reporting on Messenger (`VITE_MESSENGER_URL`) or
   through `/report`, a tracking-code box for `/status/:token`, and links to the
   pages below.
-- `/info`: the office's address, hours, phone and Facebook page, a location
-  map placeholder, the staff roles, and a link to the hotlines page. Reads
+- `/info`: the office's address, hours, phone and Facebook page, a map with
+  the office pinned at its saved location, the staff roles, and a link to the hotlines page. Reads
   `GET /info/office`; while it loads or when the API fails, the page shows the
   seeded defaults from `packages/shared/src/info/office.ts`. Staff are listed by
   role, with no names or public directory yet.
@@ -41,9 +41,11 @@ Info owns the content editors. They sit under the admin-only dashboard routes:
   included. Admins add an answer, edit its title, answer and language, and
   retire or restore it from the table. Retiring hides it from `/faq` and chat
   at once.
-- `/dashboard/admin/office`: the office's name, address, hours, phone,
-  Facebook page and staff roles. Saving replaces every field; `/info`,
-  `/about`'s office phone, chat answers and the emergency line that ends chat
+- `/dashboard/admin/office`: the office's name, address, location, hours,
+  phone, Facebook page and staff roles. The address and its pin are one
+  `LocationPicker`, as on the report forms: searching, clicking the map or
+  dragging the pin keeps them in sync. Saving replaces every field; `/info`,
+  the responders' map pin, `/about`'s office phone, chat answers and the emergency line that ends chat
   and feedback replies use the new text immediately.
 
 ## Chat answers
@@ -84,7 +86,7 @@ knowledge:
 ## API
 
 `GET /info/office` (public, no session) returns the office details as
-`{ name, address, hours, phone, facebook, staff }`. `PUT /info/office` (admin)
+`{ name, address, location: { lng, lat }, hours, phone, facebook, staff }`. `PUT /info/office` (admin)
 replaces every field and records the admin as `updated_by`.
 
 `GET /info/faq` (public, no session) lists every active knowledge-base entry as

@@ -1,5 +1,5 @@
 import { cn } from 'cn';
-import { FACILITY_KINDS, type FacilityKind } from '../lib/facilities';
+import { FACILITY_KINDS, type FacilityKind } from '@/lib/facility-kinds';
 
 /** A facility kind's letter on a tinted square in its color; square so it never reads as a severity pin. */
 export function FacilityBadge({

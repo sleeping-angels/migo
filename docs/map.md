@@ -39,13 +39,13 @@ When a map can't start, most often because the browser has no WebGL2, the shared
 
 ## Facilities
 
-`/dashboard/map` also pins emergency facilities (#187): MDRRMO, barangay halls, police, fire, health offices and evacuation centers. Each is a square with its kind's letter (`M B P F H E`), outlined and lettered in the kind's `--facility-*` color on a tint of it ([brand.md](specs/brand.md#facility-colors) explains the colors). Only incident pins are solid, so the two never read alike. Facility markers sit at `z-0` and incident markers at `z-1` (focused and the search pin `z-10`, popups `z-20`), so incidents stay on top whenever a kind is toggled on. The "Show on map" legend has a checkbox per kind that has facilities, with its count; barangay halls start shown. A facility's popup shows its name, kind, barangay, contact number when known, and its OpenStreetMap link.
+`/dashboard/map` also pins emergency facilities (#187): MDRRMO, barangay halls, police, fire, health offices and evacuation centers. Each is a square with its kind's letter (`M B P F H E`), outlined and lettered in the kind's `--facility-*` color on a tint of it ([brand.md](specs/brand.md#facility-colors) explains the colors). Only incident pins are solid, so the two never read alike. Facility markers sit at `z-0` and incident markers at `z-1` (focused and the search pin `z-10`, popups `z-20`), so incidents stay on top whenever a kind is toggled on. The "Show on map" legend has a checkbox per kind that has facilities, with its count; barangay halls start shown. A facility's popup shows its name, kind, barangay (the address for MDRRMO), contact number when known, and its OpenStreetMap link.
 
-The list is `FACILITIES` in `apps/web/src/features/map/lib/facilities.ts`, edited by hand. Each entry keeps one source: an OpenStreetMap element (`osm:w123`, ODbL) or entry n of MDRRMO's list (`mdrrmo:1`). To add one, append an entry with its barangay spelled as in the barangay table; `facilities.test.ts` checks it lies inside Miagao and its source is unique. The home minimap shows reports only.
+The list is `FACILITIES` in `apps/web/src/features/map/lib/facilities.ts`, edited by hand. The MDRRMO office isn't in it: `useFacilities` adds it from the office info admins edit (`GET /info/office`, [info.md](info.md)), falling back to the seeded location while that loads. Each entry keeps one source: an OpenStreetMap element (`osm:w123`, ODbL) or entry n of MDRRMO's list (`mdrrmo:1`). To add one, append an entry with its `place` spelled as in the barangay table; `facilities.test.ts` checks it lies inside Miagao and its source is unique. The home minimap shows reports only.
 
 ### Not mapped yet
 
-The list is partial, so a missing pin doesn't mean there's no facility nearby. MDRRMO's office comes from its own listing (`mdrrmo:1`); the rest is from OpenStreetMap, which lacks:
+The list is partial, so a missing pin doesn't mean there's no facility nearby. MDRRMO's office comes from its office info; the rest is from OpenStreetMap, which lacks:
 
 - **Evacuation centers:** none mapped.
 - **Barangay health stations:** none added; only the Miagao Health Center (RHU) is mapped.

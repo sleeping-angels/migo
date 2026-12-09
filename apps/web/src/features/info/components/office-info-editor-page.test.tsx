@@ -4,6 +4,28 @@ import { describe, expect, it, vi } from 'vitest';
 import { renderWithProviders, respondWith } from '@/testing/render';
 import { OfficeInfoEditorPage } from './office-info-editor-page';
 
+/* A fake map whose "my location" button pins a fixed spot. */
+vi.mock('@/components/map', () => ({
+  Map: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+}));
+vi.mock('@/components/ui/map', () => ({
+  MapMarker: () => null,
+  MarkerContent: () => null,
+  MapControls: ({
+    onLocate,
+  }: {
+    onLocate: (coords: { longitude: number; latitude: number }) => void;
+  }) => (
+    <button
+      type="button"
+      onClick={() => onLocate({ longitude: 122.235, latitude: 10.641 })}
+    >
+      My location
+    </button>
+  ),
+  useMap: () => ({ map: null }),
+}));
+
 const json = (body: unknown, status = 200) =>
   Promise.resolve(new Response(JSON.stringify(body), { status }));
 
@@ -42,6 +64,35 @@ describe('OfficeInfoEditorPage', () => {
     expect(JSON.parse(init!.body as string)).toEqual({
       ...defaultOfficeInfo,
       address: 'New Municipal Hall',
+    });
+  });
+
+  it('saves the pinned location and its place name', async () => {
+    const fetch = vi.fn((url: string, init?: RequestInit) =>
+      init?.method === 'PUT'
+        ? json(defaultOfficeInfo)
+        : url.includes('/geo/reverse')
+          ? json({ label: 'Zulueta Avenue, Baybay Sur', barangay: null })
+          : json(defaultOfficeInfo),
+    );
+    vi.stubGlobal('fetch', fetch);
+    renderWithProviders(<OfficeInfoEditorPage />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'My location' }));
+    await screen.findByDisplayValue('Zulueta Avenue, Baybay Sur');
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() =>
+      expect(fetch.mock.calls.some(([, init]) => init?.method === 'PUT')).toBe(
+        true,
+      ),
+    );
+    const [, init] = fetch.mock.calls.find(
+      ([, init]) => init?.method === 'PUT',
+    )!;
+    expect(JSON.parse(init!.body as string)).toMatchObject({
+      address: 'Zulueta Avenue, Baybay Sur',
+      location: { lng: 122.235, lat: 10.641 },
     });
   });
 
