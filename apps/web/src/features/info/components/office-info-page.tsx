@@ -2,15 +2,21 @@ import { defaultOfficeInfo } from '@repo/shared';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { cn } from 'cn';
+import { FacilityPin } from '@/components/facility-pin';
+import { Map as AppMap } from '@/components/map';
 import { buttonVariants } from '@/components/ui/button';
+import { MapControls, MapMarker, MarkerContent } from '@/components/ui/map';
 import { toTelHref } from '@/lib/format';
 import { infoQueries } from '../queries';
+
+const OFFICE_ZOOM = 16;
 
 /** Office contact details, location and staff roles (FR18). */
 export function OfficeInfoPage() {
   const { data } = useQuery(infoQueries.office());
   // The static defaults keep the emergency page readable when the API is down.
   const info = data ?? defaultOfficeInfo;
+  const { lng, lat } = info.location;
 
   return (
     <div className="flex flex-col gap-4">
@@ -50,9 +56,21 @@ export function OfficeInfoPage() {
         </dl>
       </section>
 
-      {/* Placeholder until the office location gets a map embed. */}
-      <div className="flex h-32 items-center justify-center rounded-xl bg-muted text-sm text-muted-foreground">
-        Office location map
+      <div className="h-56 overflow-hidden rounded-xl border">
+        {/* `center` only applies on mount, so a moved office gets a new map. */}
+        <AppMap
+          key={`${lng},${lat}`}
+          className="size-full"
+          center={[lng, lat]}
+          zoom={OFFICE_ZOOM}
+        >
+          <MapMarker longitude={lng} latitude={lat}>
+            <MarkerContent>
+              <FacilityPin kind="mdrrmo" name={info.name} />
+            </MarkerContent>
+          </MapMarker>
+          <MapControls />
+        </AppMap>
       </div>
 
       <section

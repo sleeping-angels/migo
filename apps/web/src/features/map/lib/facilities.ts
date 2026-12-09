@@ -1,3 +1,5 @@
+import type { FacilityKind } from '@/lib/facility-kinds';
+
 /**
  * Emergency facilities shown on the responders' map. Edit by hand; each entry
  * keeps one source:
@@ -7,64 +9,15 @@
  *   each checked to lie inside a Miagao barangay boundary.
  * - `mdrrmo:<n>`: entry n of MDRRMO Miagao's own list, numbered from 1.
  *
+ * The MDRRMO office isn't listed: its pin comes from the office info admins
+ * edit (`useFacilities`).
+ *
  * Names are tidied; a hall is named after its barangay, including unnamed OSM
  * townhalls. Other unnamed points, private clinics and OSM "shelter" points
  * (often waiting sheds) are left out. OSM has no evacuation center in Miagao
  * yet; add them from MDRRMO's list. Alimodias's hall lies inside Olango's
  * boundary; confirm locally.
  */
-
-/**
- * Facility kinds in legend order, with their marker's letter and color. Colors
- * are the `--facility-*` theme tokens (index.css, brand.md), drawn as outline
- * and letter on a tint, so only incident pins are solid color.
- */
-export const FACILITY_KINDS = {
-  mdrrmo: {
-    label: 'MDRRMO',
-    one: 'MDRRMO office',
-    letter: 'M',
-    color:
-      'border-facility-mdrrmo bg-facility-mdrrmo-tint text-facility-mdrrmo-foreground',
-  },
-  'barangay-hall': {
-    label: 'Barangay halls',
-    one: 'Barangay hall',
-    letter: 'B',
-    color:
-      'border-facility-hall bg-facility-hall-tint text-facility-hall-foreground',
-  },
-  police: {
-    label: 'Police stations',
-    one: 'Police station',
-    letter: 'P',
-    color:
-      'border-facility-police bg-facility-police-tint text-facility-police-foreground',
-  },
-  fire: {
-    label: 'Fire stations',
-    one: 'Fire station',
-    letter: 'F',
-    color:
-      'border-facility-fire bg-facility-fire-tint text-facility-fire-foreground',
-  },
-  health: {
-    label: 'Health offices',
-    one: 'Health office',
-    letter: 'H',
-    color:
-      'border-facility-health bg-facility-health-tint text-facility-health-foreground',
-  },
-  evacuation: {
-    label: 'Evacuation centers',
-    one: 'Evacuation center',
-    letter: 'E',
-    color:
-      'border-facility-evacuation bg-facility-evacuation-tint text-facility-evacuation-foreground',
-  },
-} as const;
-
-export type FacilityKind = keyof typeof FACILITY_KINDS;
 
 /** Kinds shown when the map opens. */
 export const DEFAULT_FACILITY_KINDS: FacilityKind[] = ['barangay-hall'];
@@ -74,29 +27,20 @@ export type Facility = {
   name: string;
   lng: number;
   lat: number;
-  /** Barangay name as in the barangay table. */
-  barangay: string;
+  /** The barangay name as in the barangay table, or the office's address. */
+  place: string;
   contactNumber?: string;
-  /** `osm:<n|w|r><id>` or `mdrrmo:<n>`; unique, so it doubles as the React key. */
+  /** `osm:<n|w|r><id>`, `mdrrmo:<n>` or `office`; unique, so it doubles as the React key. */
   source: string;
 };
 
 export const FACILITIES: Facility[] = [
-  /* Location from the office's own Google Maps listing, given by the team. */
-  {
-    kind: 'mdrrmo',
-    name: 'Miagao MDRRM Emergency Operation Center',
-    lng: 122.2445867,
-    lat: 10.6435117,
-    barangay: 'Igtuba',
-    source: 'mdrrmo:1',
-  },
   {
     kind: 'police',
     name: 'Miagao Municipal Police Office',
     lng: 122.234808,
     lat: 10.640787,
-    barangay: 'Baybay Sur',
+    place: 'Baybay Sur',
     source: 'osm:w298340136',
   },
   {
@@ -104,7 +48,7 @@ export const FACILITIES: Facility[] = [
     name: 'Miagao Municipal Fire Station',
     lng: 122.234924,
     lat: 10.640859,
-    barangay: 'Baybay Sur',
+    place: 'Baybay Sur',
     source: 'osm:w298340135',
   },
   {
@@ -112,7 +56,7 @@ export const FACILITIES: Facility[] = [
     name: 'Miagao Health Center',
     lng: 122.235105,
     lat: 10.640516,
-    barangay: 'Baybay Sur',
+    place: 'Baybay Sur',
     source: 'osm:w298135417',
   },
   {
@@ -120,7 +64,7 @@ export const FACILITIES: Facility[] = [
     name: 'Aguiauan Barangay Hall',
     lng: 122.207406,
     lat: 10.679897,
-    barangay: 'Aguiauan',
+    place: 'Aguiauan',
     source: 'osm:w661058362',
   },
   {
@@ -128,7 +72,7 @@ export const FACILITIES: Facility[] = [
     name: 'Alimodias Barangay Hall',
     lng: 122.148378,
     lat: 10.702099,
-    barangay: 'Alimodias',
+    place: 'Alimodias',
     source: 'osm:w642782037',
   },
   {
@@ -136,7 +80,7 @@ export const FACILITIES: Facility[] = [
     name: 'Bangladan Barangay Hall',
     lng: 122.261899,
     lat: 10.678466,
-    barangay: 'Bangladan',
+    place: 'Bangladan',
     source: 'osm:w810317327',
   },
   {
@@ -144,7 +88,7 @@ export const FACILITIES: Facility[] = [
     name: 'Baybay Norte Barangay Hall',
     lng: 122.237705,
     lat: 10.638556,
-    barangay: 'Baybay Norte',
+    place: 'Baybay Norte',
     source: 'osm:w1472538931',
   },
   {
@@ -152,7 +96,7 @@ export const FACILITIES: Facility[] = [
     name: 'Bugtong Lumangan Barangay Hall',
     lng: 122.202298,
     lat: 10.664542,
-    barangay: 'Bugtong Lumangan',
+    place: 'Bugtong Lumangan',
     source: 'osm:w661058356',
   },
   {
@@ -160,7 +104,7 @@ export const FACILITIES: Facility[] = [
     name: 'Damilisan Barangay Hall',
     lng: 122.197827,
     lat: 10.632387,
-    barangay: 'Damilisan',
+    place: 'Damilisan',
     source: 'osm:w1527427530',
   },
   {
@@ -168,7 +112,7 @@ export const FACILITIES: Facility[] = [
     name: 'Diday Barangay Hall',
     lng: 122.198471,
     lat: 10.669225,
-    barangay: 'Diday',
+    place: 'Diday',
     source: 'osm:w661058354',
   },
   {
@@ -176,7 +120,7 @@ export const FACILITIES: Facility[] = [
     name: 'Lanutan Barangay Hall',
     lng: 122.18225,
     lat: 10.622041,
-    barangay: 'Lanutan',
+    place: 'Lanutan',
     source: 'osm:w299029252',
   },
   {
@@ -184,7 +128,7 @@ export const FACILITIES: Facility[] = [
     name: 'Maringyan Barangay Hall',
     lng: 122.178618,
     lat: 10.621686,
-    barangay: 'Maringyan',
+    place: 'Maringyan',
     source: 'osm:w299029250',
   },
   {
@@ -192,7 +136,7 @@ export const FACILITIES: Facility[] = [
     name: 'Palaca Barangay Hall',
     lng: 122.208421,
     lat: 10.63912,
-    barangay: 'Palaca',
+    place: 'Palaca',
     source: 'osm:w1359781197',
   },
   {
@@ -200,7 +144,7 @@ export const FACILITIES: Facility[] = [
     name: 'San Rafael Barangay Hall',
     lng: 122.175106,
     lat: 10.617698,
-    barangay: 'San Rafael',
+    place: 'San Rafael',
     source: 'osm:w299029254',
   },
 ];

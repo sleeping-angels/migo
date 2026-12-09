@@ -10,11 +10,8 @@ import { Button } from '@/components/ui/button';
 import { Kbd } from '@/components/ui/kbd';
 import { authQueries } from '@/features/auth';
 import { ServiceStatus } from '@/features/health';
-import {
-  FACILITY_KINDS,
-  FacilityBadge,
-  type FacilityKind,
-} from '@/features/map';
+import { FacilityBadge } from '@/components/facility-pin';
+import { FACILITY_KINDS, type FacilityKind } from '@/lib/facility-kinds';
 
 type PageTo =
   | '/dashboard/incidents'
