@@ -30,6 +30,12 @@ export const parsedReportSchema = z.object({
   severity: parsed(severityLevelSchema),
   /** The place as written; its barangay is found in it through the geo module. */
   locationText: parsed(z.string()),
+  /**
+   * Whether the place is the sender's own home ("sa balay namon"), so the
+   * profile's address can stand in for it. The address never goes to the
+   * classifier.
+   */
+  atHome: parsed(z.boolean()),
   incidentAt: parsed(z.iso.datetime()),
   isProxy: parsed(z.boolean()),
   /**

@@ -63,6 +63,7 @@ import {
   correctPlace,
   keepLandmark,
   firstVictimDraft,
+  homePlace,
   QUESTIONS,
   type QuestionDeps,
   type Turn,
@@ -328,6 +329,8 @@ export class ChatIntakeService implements OnModuleInit {
     if (field === 'victims') return this.askNext(turn, thread);
 
     if (!(await QUESTIONS[field].answer(text, turn, this.deps))) {
+      const retry = QUESTIONS[field].retryFor?.(text);
+      if (retry) return this.ask(turn, field, retry);
       // Not an answer, but maybe a description ("may sunog sa simbahan"),
       // another incident, or a profile change ("bago na number ko"). The
       // report stays open, and its questions resume after the profile's Done.
@@ -475,7 +478,7 @@ export class ChatIntakeService implements OnModuleInit {
     }
 
     if (missing.includes('barangay')) {
-      Object.assign(answers, await this.resolvePlace(text, parsed));
+      Object.assign(answers, await this.resolvePlace(turn, text, parsed));
     }
 
     // Saved even when set: it's never asked, and saving can only raise it.
@@ -508,18 +511,26 @@ export class ChatIntakeService implements OnModuleInit {
    * read at any confidence for its barangay, since the classifier may be
    * unsure only where it starts and ends, but saved and geocoded only when
    * it's sure. The place is kept even if it doesn't geocode; responders can
-   * still read it.
+   * still read it. A place the classifier is sure is the resident's home
+   * ("sa balay namon") takes their profile's address, unless the message
+   * names a barangay; with no address on the profile, it's asked as usual.
    */
   private async resolvePlace(
+    turn: Turn,
     text: string,
     parsed: ParsedReport,
   ): Promise<Place> {
-    const place = sureOf(parsed)('locationText');
+    const sure = sureOf(parsed);
+    const place = sure('locationText');
     const resolved = await resolvePlace(
       text,
       { written: parsed.locationText.value, place },
       this.deps,
     );
+    if (sure('atHome') && !resolved.named) {
+      const home = await homePlace(turn.residentId, this.deps);
+      if (home) return home;
+    }
     return {
       barangayId: resolved.barangayId ?? undefined,
       ...(place && { locationText: place }),
@@ -700,6 +711,8 @@ export class ChatIntakeService implements OnModuleInit {
       case 'edit': {
         const { field } = review;
         if (!(await QUESTIONS[field].answer(text, turn, this.deps, true))) {
+          const retry = QUESTIONS[field].retryFor?.(text);
+          if (retry) return this.ask(turn, field, retry);
           // Corrections never change the contact number, so a malformed one
           // gets its retry without waiting on the classifier.
           if (

@@ -35,6 +35,7 @@ import type { IntakeService, ReviewSummary } from './intake.service.js';
 import {
   COMMON_CONDITIONS,
   firstVictimDraft,
+  NO_HOME_RETRY,
   QUESTIONS,
   VICTIM_STEPS,
   type VictimDraft,
@@ -104,7 +105,7 @@ describe('ChatIntakeService', () => {
     office: () => Promise.resolve(office),
     emergencyLine: () => Promise.resolve(EMERGENCY_LINE),
   };
-  const residents = { saveDetails: vi.fn() };
+  const residents = { saveDetails: vi.fn(), details: vi.fn() };
   const profiles = { start: vi.fn(), answer: vi.fn() };
   const privacyNotice = { show: vi.fn() };
   const feedback = { confirmReport: vi.fn(), statusReply: vi.fn() };
@@ -132,6 +133,7 @@ describe('ChatIntakeService', () => {
     incidentType: { value: null, confidence: 1 },
     severity: { value: null, confidence: 1 },
     locationText: { value: null, confidence: 1 },
+    atHome: { value: null, confidence: 1 },
     incidentAt: { value: null, confidence: 1 },
     isProxy: { value: null, confidence: 1 },
     anyoneHurt: { value: null, confidence: 1 },
@@ -463,6 +465,7 @@ describe('ChatIntakeService', () => {
           incidentType: 0.9,
           severity: 0.5,
           locationText: 0.8,
+          atHome: 1,
           incidentAt: 0.7,
           isProxy: 0.9,
           anyoneHurt: 1,
@@ -592,6 +595,94 @@ describe('ChatIntakeService', () => {
         locationText: 'church sa Tacas',
       });
       expect(saved().answers.location).toBeUndefined();
+    });
+
+    describe('at home', () => {
+      const home = {
+        barangayId: 'brgy-sapa',
+        locationText: 'Purok 2, Sapa',
+        location: { lng: 122.23, lat: 10.64 },
+      };
+      const atHome = (fields: Partial<ParsedReport> = {}) =>
+        classified({
+          locationText: { value: 'balay namon', confidence: 0.9 },
+          atHome: { value: true, confidence: 0.9 },
+          ...fields,
+        });
+
+      beforeEach(() => {
+        barangays.findIn.mockResolvedValue(null);
+        geocoding.geocode.mockResolvedValue(null);
+      });
+
+      it("takes the profile's address", async () => {
+        residents.details.mockResolvedValue(home);
+        classifier.classify.mockResolvedValue(atHome());
+
+        await service.handle(
+          'messenger',
+          recorded,
+          'sunog sa balay namon',
+          thread,
+        );
+
+        expect(residents.details).toHaveBeenCalledWith('resident-1');
+        expect(saved().answers).toMatchObject(home);
+      });
+
+      it('keeps a barangay the message names', async () => {
+        residents.details.mockResolvedValue(home);
+        barangays.findIn.mockResolvedValue({ id: 'brgy-tacas' });
+        barangays.mentionedIn.mockResolvedValue([{ id: 'brgy-tacas' }]);
+        classifier.classify.mockResolvedValue(
+          atHome({
+            locationText: { value: 'balay namon sa Tacas', confidence: 0.9 },
+          }),
+        );
+
+        await service.handle(
+          'messenger',
+          recorded,
+          'sunog sa balay namon sa Tacas',
+          thread,
+        );
+
+        expect(saved().answers).toMatchObject({
+          barangayId: 'brgy-tacas',
+          locationText: 'balay namon sa Tacas',
+        });
+      });
+
+      it('asks where when the profile has no address', async () => {
+        residents.details.mockResolvedValue({ barangayId: null });
+        classifier.classify.mockResolvedValue(
+          atHome({ incidentType: { value: 'fire', confidence: 0.9 } }),
+        );
+
+        await service.handle(
+          'messenger',
+          recorded,
+          'sunog sa balay namon',
+          thread,
+        );
+
+        expect(saved().answers.barangayId).toBeUndefined();
+      });
+
+      it("ignores the profile when the classifier is unsure it's home", async () => {
+        residents.details.mockResolvedValue(home);
+        classifier.classify.mockResolvedValue(
+          atHome({
+            incidentType: { value: 'fire', confidence: 0.9 },
+            atHome: { value: true, confidence: 0.5 },
+          }),
+        );
+
+        await service.handle('messenger', recorded, 'sunog sa balay', thread);
+
+        expect(residents.details).not.toHaveBeenCalled();
+        expect(saved().answers.barangayId).toBeUndefined();
+      });
     });
 
     it.each(['yes', 'no'] as const)(
@@ -828,6 +919,40 @@ describe('ChatIntakeService', () => {
     expect(sent()).toEqual([
       `${QUESTIONS.barangay.retry} ${QUESTIONS.barangay.ask}`,
     ]);
+  });
+
+  describe('home as the answer to Where', () => {
+    const home = {
+      barangayId: 'brgy-sapa',
+      locationText: 'Purok 2, Sapa',
+      location: { lng: 122.23, lat: 10.64 },
+    };
+
+    it("takes the profile's address", async () => {
+      followUp(['barangay', 'anyoneHurt']);
+      residents.details.mockResolvedValue(home);
+      await service.handle('messenger', recorded, 'sa bahay ko', thread);
+      expect(intake.answer).toHaveBeenCalledWith('report-1', home);
+      expect(sent()).toEqual([QUESTIONS.anyoneHurt.ask]);
+    });
+
+    it('asks for the barangay, without classifying, when the profile has no address', async () => {
+      followUp(['barangay', 'anyoneHurt'], ['barangay', 'anyoneHurt']);
+      residents.details.mockResolvedValue({ barangayId: null });
+      await service.handle('messenger', recorded, 'di sa balay', thread);
+      expect(intake.answer).not.toHaveBeenCalled();
+      expect(classifier.classify).not.toHaveBeenCalled();
+      expect(sent()).toEqual([`${NO_HOME_RETRY} ${QUESTIONS.barangay.ask}`]);
+    });
+
+    it("takes the profile's address as an edit on the review card", async () => {
+      reviewing({ step: 'edit', field: 'barangay' });
+      intake.missingFields.mockResolvedValue([]);
+      residents.details.mockResolvedValue(home);
+      await service.handle('messenger', recorded, 'my house', thread);
+      expect(intake.answer).toHaveBeenCalledExactlyOnceWith('report-1', home);
+      expect(classifier.classify).not.toHaveBeenCalled();
+    });
   });
 
   it('asks again when the answer does not fit', async () => {
