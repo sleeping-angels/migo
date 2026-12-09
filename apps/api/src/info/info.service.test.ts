@@ -112,7 +112,7 @@ describe('InfoService.answer', () => {
     const answer = await info.answer('Saan ang opisina ninyo?');
 
     expect(answer).toContain(office.address);
-    expect(answer).toContain(office.hours);
+    expect(answer).toContain('Open 24/7 for emergencies.');
   });
 
   it('answers from a matching knowledge-base entry', async () => {
@@ -138,7 +138,9 @@ describe('InfoService.answer', () => {
 
     const answer = await info.answer('Who are the staff?');
 
-    expect(answer).toContain(office.staff);
+    expect(answer).toContain(
+      'MDRRM Officer (head), Administration and Training',
+    );
     expect(answer).not.toBe(staffEntry.body);
   });
 
@@ -147,7 +149,7 @@ describe('InfoService.answer', () => {
 
     const answer = await info.answer('Sin-o ang mga kawani sa MDRRMO?');
 
-    expect(answer).toContain(office.staff);
+    expect(answer).toContain('MDRRM Officer (head)');
   });
 
   it('uses edited office details at once', async () => {
@@ -231,7 +233,7 @@ describe('InfoService.answer', () => {
     const answer = await info.answer('Are you open today?');
 
     expect(answer).toContain(office.address);
-    expect(answer).toContain(office.hours);
+    expect(answer).toContain('Open 24/7 for emergencies.');
   });
 
   it('falls back when the knowledge base fails', async () => {
@@ -255,7 +257,11 @@ describe('InfoService.answer', () => {
 
 describe('InfoService.emergencyLine', () => {
   it('carries the saved office name and phone', async () => {
-    const saved = { ...office, name: 'Edited MDRRMO', phone: '(033) 999-0000' };
+    const saved = {
+      ...office,
+      name: 'Edited MDRRMO',
+      phones: ['(033) 999-0000', '0917 123 4567'],
+    };
     const repository = { findOfficeInfo: vi.fn().mockResolvedValue(saved) };
     const info = new InfoService(repository as unknown as InfoRepository);
 

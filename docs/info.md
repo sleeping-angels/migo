@@ -13,11 +13,23 @@ dashboard without a deploy.
 - `/`: resident home. Offers reporting on Messenger (`VITE_MESSENGER_URL`) or
   through `/report`, a tracking-code box for `/status/:token`, and links to the
   pages below.
-- `/info`: the office's address, hours, phone and Facebook page, a map with
-  the office pinned at its saved location, the staff roles, and a link to the hotlines page. Reads
-  `GET /info/office`; while it loads or when the API fails, the page shows the
-  seeded defaults from `packages/shared/src/info/office.ts`. Staff are listed by
-  role, with no names or public directory yet.
+- `/info`: the office name, then four sections, each a card:
+  - **Address**: the address and a map with the office pinned at its saved
+    location.
+  - **Hours**: lines from `formatOfficeHours`: "Open 24/7 for emergencies",
+    then days sharing hours grouped ("Mon–Fri, 8:00 AM–5:00 PM"), then the
+    note.
+  - **Contact**: the phone numbers, each a tap-to-call link, and the Facebook
+    page as a link, hidden when none is saved.
+  - **Staff**: by role, with a name only where the office publishes one.
+
+  Then a link to the hotlines page. Reads `GET /info/office`; while it loads
+  or when the API fails, the page shows the seeded defaults from
+  `packages/shared/src/info/office.ts`. The seeded numbers come from the
+  municipality's emergency contacts page (miagao.gov.ph), the staff roles from
+  the MDRRMO's composition under RA 10121 Section 12, and no Facebook page is
+  seeded until MDRRMO confirms one.
+
 - `/info/hotlines`: emergency numbers, each a tap-to-call link: 911, then the
   public agencies from `GET /info/hotlines`. 911 stays on the page even when
   the agency list fails to load.
@@ -41,12 +53,20 @@ Info owns the content editors. They sit under the admin-only dashboard routes:
   included. Admins add an answer, edit its title, answer and language, and
   retire or restore it from the table. Retiring hides it from `/faq` and chat
   at once.
-- `/dashboard/admin/office`: the office's name, address, location, hours,
-  phone, Facebook page and staff roles. The address and its pin are one
+- `/dashboard/admin/office`: the office name, then the same four sections as
+  `/info` (Address, Hours, Contact, Staff). The address and its pin are one
   `LocationPicker`, as on the report forms: searching, clicking the map or
-  dragging the pin keeps them in sync. Saving replaces every field; `/info`,
-  the responders' map pin, `/about`'s office phone, chat answers and the emergency line that ends chat
-  and feedback replies use the new text immediately.
+  dragging the pin keeps them in sync. Hours are a 24/7 checkbox, an
+  opening and closing time per weekday, and an optional note; at least one of
+  24/7 or a day is required. Phone numbers (1–4) must be Philippine mobiles or
+  landlines with an area code and are saved in one written form
+  (`formatPhPhone`: "0966 243 0331", "(033) 337-6249"); the first is the one
+  the emergency line and the map name. The Facebook page is optional and must
+  be a `facebook.com`, `fb.com` or `m.me` link. Staff (1–20) are rows of a
+  role and an optional name that admins add, remove and move up. Saving
+  replaces every field; `/info`, the responders' map pin, `/about`'s office
+  phone, chat answers and the emergency line that ends chat and feedback
+  replies use the new details immediately.
 
 ## Chat answers
 
@@ -86,8 +106,10 @@ knowledge:
 ## API
 
 `GET /info/office` (public, no session) returns the office details as
-`{ name, address, location: { lng, lat }, hours, phone, facebook, staff }`. `PUT /info/office` (admin)
-replaces every field and records the admin as `updated_by`.
+`{ name, address, location: { lng, lat }, hours: { alwaysOpen, schedule: [{ day, opens, closes }], note }, phones: string[], facebook: string | null, staff: [{ role, name }] }`,
+with `day` as `mon`–`sun` and times as 24-hour `HH:MM`. `PUT /info/office`
+(admin) replaces every field, validated by `officeInfoUpdateSchema`, and
+records the admin as `updated_by`.
 
 `GET /info/faq` (public, no session) lists every active knowledge-base entry as
 `{ id, title, body, language }`, by title, for `/faq`.

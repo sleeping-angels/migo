@@ -25,14 +25,22 @@ describe('OfficeInfoPage', () => {
     respondWith(200, {
       ...defaultOfficeInfo,
       address: 'New Municipal Hall, Miagao, Iloilo',
-      staff: 'Head · Operations · Volunteers',
+      phones: ['(033) 337-6249', '0966 243 0331'],
+      facebook: 'https://www.facebook.com/MDRRMOMiagao/',
+      staff: [{ role: 'Volunteers', name: null }],
     });
     renderWithProviders(<OfficeInfoPage />);
 
     expect(
       await screen.findByText('New Municipal Hall, Miagao, Iloilo'),
     ).toBeDefined();
-    expect(screen.getByText('Head · Operations · Volunteers')).toBeDefined();
+    expect(
+      screen.getByRole('link', { name: '0966 243 0331' }).getAttribute('href'),
+    ).toBe('tel:09662430331');
+    expect(
+      screen.getByRole('link', { name: 'facebook.com/MDRRMOMiagao' }),
+    ).toBeDefined();
+    expect(screen.getByText('Volunteers')).toBeDefined();
   });
 
   it('pins the office where its info says', async () => {

@@ -2,6 +2,7 @@ import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import {
   defaultOfficeInfo,
   type FaqEntry,
+  formatOfficeHours,
   type Hotline,
   type KnowledgeEntry,
   type KnowledgeEntryCreate,
@@ -19,8 +20,15 @@ export const NATIONAL_HOTLINE: Hotline = {
 };
 
 /** Ends every feedback message and the first chat reply, so help is a call away (NFR5). */
-export function emergencyLine(office: Pick<OfficeInfo, 'name' | 'phone'>) {
-  return `For emergencies, call ${NATIONAL_HOTLINE.contactNumber} or ${office.name} at ${office.phone}.`;
+export function emergencyLine(office: Pick<OfficeInfo, 'name' | 'phones'>) {
+  return `For emergencies, call ${NATIONAL_HOTLINE.contactNumber} or ${office.name} at ${office.phones[0]}.`;
+}
+
+/** Lines joined into sentences, each ending in a period. */
+function sentences(lines: string[]) {
+  return lines
+    .map((line) => (/[.!?]$/.test(line) ? line : `${line}.`))
+    .join(' ');
 }
 
 /** Words that ask for a number to call. */
@@ -406,7 +414,7 @@ export class InfoService {
     const emergency = NATIONAL_HOTLINE.contactNumber;
     const officeAnswer = async () => {
       const office = await this.office();
-      return `${office.name} is at ${office.address}. ${office.hours} For emergencies, call ${emergency}.`;
+      return `${office.name} is at ${office.address}. ${sentences(formatOfficeHours(office.hours))} For emergencies, call ${emergency}.`;
     };
     if (mentions(text, CONTACT_WORDS)) {
       const office = await this.office();
@@ -420,7 +428,10 @@ export class InfoService {
     // so an older entry about either can't contradict the saved details.
     if (mentions(text, STAFF_WORDS)) {
       const office = await this.office();
-      return `${office.name}'s staff, by role — ${office.staff}. Office phone: ${office.phone}.`;
+      const staff = office.staff
+        .map(({ role, name }) => (name ? `${role} (${name})` : role))
+        .join(', ');
+      return `${office.name}'s staff, by role: ${staff}. Office phone: ${office.phones.join(' / ')}.`;
     }
     if (mentions(text, OFFICE_WORDS)) return officeAnswer();
     const grounded = await this.answerFromKnowledge(text);

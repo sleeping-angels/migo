@@ -348,7 +348,7 @@ describe('ChatIntakeService', () => {
     expect(classifier.classify).not.toHaveBeenCalled();
     expect(intake.receiveMessage).not.toHaveBeenCalled();
     expect(sent()).toEqual([GREETING_REPLY]);
-    expect(sent()[0]).toContain(office.phone);
+    expect(sent()[0]).toContain(office.phones[0]);
   });
 
   it('answers the Check status tap without classifying or touching a report', async () => {

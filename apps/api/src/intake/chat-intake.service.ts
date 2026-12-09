@@ -99,7 +99,7 @@ export const CHECK_STATUS_CHOICE = 'Check status';
 export const GET_STARTED_PAYLOAD = 'Get started';
 
 /** The reply to Messenger's Get Started, with the saved office name and phone. */
-export function greetingReply(office: Pick<OfficeInfo, 'name' | 'phone'>) {
+export function greetingReply(office: Pick<OfficeInfo, 'name' | 'phones'>) {
   return `Hi! This is ${APP_NAME}, ${office.name}'s incident line. Tell us what happened and where, or tap a button below.\n${emergencyLine(office)}`;
 }
 
