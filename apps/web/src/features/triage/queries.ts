@@ -13,11 +13,16 @@ import {
 import { keepPreviousData, queryOptions } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 
-/** The search, filters and sort as the API reads them from the URL; unset ones are left out. */
+/**
+ * The search, filters and sort as the API reads them from the URL: a list
+ * repeats its param once per value, and unset ones are left out.
+ */
 function feedParams(query: Partial<ReportPageQuery>) {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(query)) {
-    if (value !== undefined && value !== '') params.set(key, String(value));
+    for (const item of [value].flat()) {
+      if (item !== undefined && item !== '') params.append(key, String(item));
+    }
   }
   return params.toString();
 }

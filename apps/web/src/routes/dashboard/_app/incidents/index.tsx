@@ -6,16 +6,16 @@ import { noindexHead } from '@/lib/seo';
 // /dashboard/incidents: the reports as a feed, a table or a board, with the selected report's quick view.
 export const Route = createFileRoute('/dashboard/_app/incidents/')({
   head: () => noindexHead('Incidents · MIGO'),
-  // ?view, ?sort, ?dir and ?page pick the view, order and page; ?report picks the quick view's report; the rest are filters.
+  // ?view, ?search, ?sort and ?page pick the view, search, order and page; ?report picks the quick view's report; the rest are filters.
   validateSearch: parseIncidentsSearch,
   component: function IncidentsPage() {
-    const { report, view, sort, dir, page, ...filters } = Route.useSearch();
+    const { report, view, search, sort, page, ...filters } = Route.useSearch();
     return (
       <IncidentsWorkspace
         selectedId={report}
         view={view}
+        search={search}
         sort={sort}
-        dir={dir}
         filters={filters}
         page={page}
       />

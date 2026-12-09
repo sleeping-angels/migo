@@ -109,7 +109,7 @@ describe('ReportsService', () => {
   });
 
   describe('findFeedPage', () => {
-    const list = { search: 'baha', sort: 'severity', dir: 'asc' } as const;
+    const list = { search: 'baha', sort: ['severity.asc' as const] };
     const query = { page: 2, ...list };
     // 09:00 on Dec 7 in the Philippines.
     const now = new Date('2026-12-07T01:00:00.000Z');
@@ -131,7 +131,10 @@ describe('ReportsService', () => {
       expect(repository.findFeedPage).toHaveBeenCalledWith({
         ...query,
         pageSize: 25,
+        types: undefined,
+        severities: undefined,
         statuses: undefined,
+        barangays: undefined,
         receivedSince: undefined,
       });
     });
@@ -139,24 +142,48 @@ describe('ReportsService', () => {
     it('filters the unpaged list by the same rules', async () => {
       repository.findFeedMatching.mockResolvedValue([feedItem]);
       await expect(
-        service.findFeed({ ...list, status: 'open', received: 'today' }, now),
+        service.findFeed(
+          {
+            ...list,
+            type: ['fire', 'flood'],
+            severity: ['high', 'critical'],
+            status: ['open'],
+            barangay: ['Tacas'],
+            received: 'today',
+          },
+          now,
+        ),
       ).resolves.toEqual([feedItem]);
       expect(repository.findFeedMatching).toHaveBeenCalledWith({
         ...list,
+        types: ['fire', 'flood'],
+        severities: ['high', 'critical'],
         statuses: ['pending', 'validated', 'dispatched'],
+        barangays: ['Tacas'],
         receivedSince: new Date('2026-12-06T16:00:00.000Z'),
       });
     });
 
-    it('reads open as the three open statuses and one status as itself', async () => {
-      await service.findFeedPage({ ...query, status: 'open' }, now);
+    it('reads open as the three open statuses and other statuses as themselves', async () => {
+      await service.findFeedPage({ ...query, status: ['open'] }, now);
       expect(repository.findFeedPage.mock.lastCall![0].statuses).toEqual([
         'pending',
         'validated',
         'dispatched',
       ]);
-      await service.findFeedPage({ ...query, status: 'closed' }, now);
+      await service.findFeedPage({ ...query, status: ['closed'] }, now);
       expect(repository.findFeedPage.mock.lastCall![0].statuses).toEqual([
+        'closed',
+      ]);
+      // Open with one of its own statuses, or a closed one, names each status once.
+      await service.findFeedPage(
+        { ...query, status: ['pending', 'open', 'closed'] },
+        now,
+      );
+      expect(repository.findFeedPage.mock.lastCall![0].statuses).toEqual([
+        'pending',
+        'validated',
+        'dispatched',
         'closed',
       ]);
     });

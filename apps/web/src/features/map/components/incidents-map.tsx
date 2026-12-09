@@ -102,7 +102,7 @@ export function IncidentsMap({ focusId }: { focusId?: string }) {
     filters.statuses.length > 0 &&
     filters.statuses.every((status) => OPEN.includes(status));
   const openReports = useQuery({
-    ...reportQueries.list({ status: 'open' }),
+    ...reportQueries.list({ status: ['open'] }),
     enabled: openOnly,
   });
   const focusClosed =

@@ -1,10 +1,10 @@
 import { REPORT_PAGE_SIZE, type ReportFeedItem } from '@repo/shared';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { ArrowDownUp, SearchIcon } from 'lucide-react';
+import { SearchIcon } from 'lucide-react';
 import { cn } from 'cn';
-import { useState, type ReactNode } from 'react';
-import { useDebounce } from 'use-debounce';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useDebouncedCallback } from 'use-debounce';
 import { IncidentTypeLabel } from '@/components/incident-type-label';
 import { LoadError } from '@/components/load-error';
 import { ResidentLabel } from '@/components/resident-label';
@@ -15,16 +15,10 @@ import { QuickViewSheet } from './quick-view-sheet';
 import { ReportDetails, SelectReportPrompt } from './report-details';
 import { ReportBoard } from './report-board';
 import { ReportFilters as ReportFiltersMenu } from './report-filters';
+import { ReportSortMenu } from './report-sort';
 import { ReportTable } from './report-table';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import {
   InputGroup,
   InputGroupAddon,
@@ -42,29 +36,20 @@ import { formatLocation, formatTimeAgo, label } from '@/lib/format';
 import { useNow } from '@/hooks/use-now';
 import {
   countFilters,
+  DEFAULT_REPORT_SORT,
   type IncidentsSearch,
   type IncidentView,
+  isDefaultSort,
   NO_FILTERS,
   type ReportFilters,
   type ReportSort,
-  type SortDir,
 } from '../lib/incidents-search';
 import { isNewReport } from '../lib/is-new-report';
 import { reportQueries } from '../queries';
 
-/** Sort menu choices: a field and a direction, as `?sort=` and `?dir=` hold them. */
-const SORT_OPTIONS: { label: string; sort: ReportSort; dir: SortDir }[] = [
-  { label: 'Newest', sort: 'received', dir: 'desc' },
-  { label: 'Oldest', sort: 'received', dir: 'asc' },
-  { label: 'Most severe', sort: 'severity', dir: 'desc' },
-  { label: 'Least severe', sort: 'severity', dir: 'asc' },
-  { label: 'Type A–Z', sort: 'type', dir: 'asc' },
-  { label: 'Type Z–A', sort: 'type', dir: 'desc' },
-];
-
 /**
  * `/dashboard/incidents`: the reports as a feed, a table or a board (`?view=`).
- * The API searches, filters and sorts them (`filters`, `?sort=`, `?dir=`); the
+ * The API searches, filters and sorts them (`?search=`, `filters`, `?sort=`); the
  * feed and table show one `page` at a time and the board every match. The
  * quick view of `selectedId` (from `?report=`) always sits beside the feed,
  * and opens in a sheet over the table or board once a report is picked.
@@ -72,43 +57,62 @@ const SORT_OPTIONS: { label: string; sort: ReportSort; dir: SortDir }[] = [
 export function IncidentsWorkspace({
   selectedId,
   view = 'feed',
-  sort = 'received',
-  dir = 'desc',
+  search = '',
+  sort = DEFAULT_REPORT_SORT,
   filters = NO_FILTERS,
   page = 1,
 }: {
   selectedId?: string;
   view?: IncidentView;
-  sort?: ReportSort;
-  dir?: SortDir;
+  search?: string;
+  sort?: ReportSort[];
   filters?: ReportFilters;
   page?: number;
 }) {
-  const [search, setSearch] = useState('');
-  // The box shows each keystroke; the request follows once typing pauses.
-  const [searched] = useDebounce(search.trim(), 300);
   const isMobile = useIsMobile();
   const navigate = useNavigate();
-  const sortLabel = SORT_OPTIONS.find(
-    (option) => option.sort === sort && option.dir === dir,
-  )?.label;
 
   // Changes some search params and keeps the rest.
-  function setSearchParams(params: IncidentsSearch) {
+  function setSearchParams(params: IncidentsSearch, replace = false) {
     void navigate({
       to: '.',
       search: (prev: Record<string, unknown>) => ({ ...prev, ...params }),
+      replace,
     });
   }
+
+  // The box shows each keystroke; `?search=` follows once typing pauses, and
+  // replaces the history entry so Back doesn't step through every word.
+  const [text, setText] = useState(search);
+  const written = useRef(search);
+  const writeSearch = useDebouncedCallback((next: string) => {
+    written.current = next;
+    setSearchParams({ search: next || undefined, page: undefined }, true);
+  }, 300);
+  // A search set from outside the box, such as Back or a link, shows in it.
+  useEffect(() => {
+    if (search !== written.current) {
+      written.current = search;
+      writeSearch.cancel();
+      setText(search);
+    }
+  }, [search, writeSearch]);
 
   // A new view, sort or filter changes which reports match, so it starts at the first page.
   function setListParams(params: IncidentsSearch) {
     setSearchParams({ page: undefined, ...params });
   }
 
+  // The default order stays out of the URL.
+  function setSort(next: ReportSort[]) {
+    setListParams({
+      sort: next.length && !isDefaultSort(next) ? next : undefined,
+    });
+  }
+
   // What every view's list asks the API for.
   const listProps = {
-    query: { search: searched, sort, dir, ...filters },
+    query: { search, sort, ...filters },
     onClearFilters: () => setListParams(NO_FILTERS),
   };
   const pageProps = {
@@ -132,7 +136,7 @@ export function IncidentsWorkspace({
           <ReportTable
             reports={reports}
             sort={sort}
-            dir={dir}
+            onSortChange={setSort}
             selectedId={selectedId}
           />
         )}
@@ -175,40 +179,16 @@ export function IncidentsWorkspace({
           <InputGroupInput
             aria-label="Search incidents"
             placeholder="Search incidents"
-            value={search}
+            value={text}
             onChange={(event) => {
-              setSearch(event.target.value);
-              // Different text matches different reports: back to the first page.
-              if (page > 1) setSearchParams({ page: undefined });
+              setText(event.target.value);
+              // Different text matches different reports, so the write goes back to the first page.
+              writeSearch(event.target.value.trim());
             }}
           />
         </InputGroup>
         <ReportFiltersMenu filters={filters} onChange={setListParams} />
-        <DropdownMenu>
-          <DropdownMenuTrigger render={<Button variant="outline" />}>
-            <ArrowDownUp /> Sort: {sortLabel}
-          </DropdownMenuTrigger>
-          {/* Sized to its longest choice instead of the trigger, and never wraps one. */}
-          <DropdownMenuContent
-            align="start"
-            className="w-auto whitespace-nowrap"
-          >
-            <DropdownMenuRadioGroup
-              value={sortLabel}
-              onValueChange={(value) => {
-                const option = SORT_OPTIONS.find((o) => o.label === value);
-                if (option)
-                  setListParams({ sort: option.sort, dir: option.dir });
-              }}
-            >
-              {SORT_OPTIONS.map((option) => (
-                <DropdownMenuRadioItem key={option.label} value={option.label}>
-                  {option.label}
-                </DropdownMenuRadioItem>
-              ))}
-            </DropdownMenuRadioGroup>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <ReportSortMenu sort={sort} onChange={setSort} />
         <LiveStatus className="ml-auto" />
       </div>
       <div className="min-h-0 flex-1 overflow-hidden rounded-xl border bg-card">
@@ -247,8 +227,7 @@ export function IncidentsWorkspace({
 /** The search, filters and sort every view sends to the API. */
 type ListQuery = ReportFilters & {
   search: string;
-  sort: ReportSort;
-  dir: SortDir;
+  sort: ReportSort[];
 };
 
 /**
@@ -445,7 +424,7 @@ function ReportItem({
   return (
     <Link
       to="/dashboard/incidents"
-      // Keeps ?view and ?sort; only the report changes.
+      // Keeps ?view, ?sort and the filters; only the report changes.
       search={(prev: Record<string, unknown>) => ({
         ...prev,
         report: report.id,
