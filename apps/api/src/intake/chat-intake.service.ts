@@ -475,7 +475,7 @@ export class ChatIntakeService implements OnModuleInit {
     }
 
     if (missing.includes('barangay')) {
-      Object.assign(answers, await this.resolvePlace(text, parsed));
+      Object.assign(answers, await this.resolvePlace(turn, text, parsed));
     }
 
     // Saved even when set: it's never asked, and saving can only raise it.
@@ -508,18 +508,32 @@ export class ChatIntakeService implements OnModuleInit {
    * read at any confidence for its barangay, since the classifier may be
    * unsure only where it starts and ends, but saved and geocoded only when
    * it's sure. The place is kept even if it doesn't geocode; responders can
-   * still read it.
+   * still read it. A place the classifier is sure is the resident's home
+   * ("sa balay namon") takes their profile's address, unless the message
+   * names a barangay; with no address on the profile, it's asked as usual.
    */
   private async resolvePlace(
+    turn: Turn,
     text: string,
     parsed: ParsedReport,
   ): Promise<Place> {
-    const place = sureOf(parsed)('locationText');
+    const sure = sureOf(parsed);
+    const place = sure('locationText');
     const resolved = await resolvePlace(
       text,
       { written: parsed.locationText.value, place },
       this.deps,
     );
+    if (sure('atHome') && !resolved.named) {
+      const home = await this.deps.residents.details(turn.residentId);
+      if (home?.barangayId) {
+        return {
+          barangayId: home.barangayId,
+          ...(home.locationText && { locationText: home.locationText }),
+          ...(home.location && { location: home.location }),
+        };
+      }
+    }
     return {
       barangayId: resolved.barangayId ?? undefined,
       ...(place && { locationText: place }),
