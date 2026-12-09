@@ -12,6 +12,7 @@ import {
 import { eq, inArray } from 'drizzle-orm';
 import { emergencyLine } from '../../info/info.service.js';
 import { IntakeRepository } from '../../intake/intake.repository.js';
+import { CANCEL_REPORT_CHOICE } from '../../intake/review.js';
 import { db } from '../client.js';
 import {
   agencyReferral,
@@ -45,9 +46,6 @@ const BOT = {
   condition: 'How are they hurt? Tap one, or describe it.',
   another: 'Thank you. Is anyone else hurt?',
 };
-
-/** What a resident sends to take back a pending report. */
-const CANCEL = 'Cancel';
 
 interface ReportSeed {
   key: string;
@@ -709,7 +707,8 @@ function conversation(
 
   turns.push({ from: 'bot', body: BOT.done });
   for (const body of r.followUps ?? []) turns.push({ from: 'resident', body });
-  if (r.cancelledByResident) turns.push({ from: 'resident', body: CANCEL });
+  if (r.cancelledByResident)
+    turns.push({ from: 'resident', body: CANCEL_REPORT_CHOICE });
   if (r.reply) turns.push({ from: 'responder', body: r.reply });
   return turns;
 }
