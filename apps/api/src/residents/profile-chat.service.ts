@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import {
-  contactNumberSchema,
+  findContactNumber,
   matchChoice,
   OPEN_REPORT_MINUTES,
   parseSex,
@@ -118,8 +118,8 @@ const QUESTIONS: Record<ProfileField, ProfileQuestion> = {
     ask: 'What number can responders call you on?',
     retry: 'Please send a mobile number like 09171234567.',
     async parse(text) {
-      const parsed = contactNumberSchema.safeParse(text);
-      return parsed.success ? { contactNumber: parsed.data } : null;
+      const contactNumber = findContactNumber(text);
+      return contactNumber ? { contactNumber } : null;
     },
   },
   name: {

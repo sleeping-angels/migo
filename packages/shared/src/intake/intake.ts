@@ -173,3 +173,19 @@ export const contactNumberSchema = z
   .pipe(
     z.string().regex(/^09\d{9}$/, 'Enter a mobile number like 09171234567'),
   );
+
+/**
+ * The first Philippine mobile number in `text`, normalized like
+ * {@link contactNumberSchema}, or null. Takes one with words around it
+ * ("0917 123 4567 po") or without its leading 0 ("9171234567").
+ */
+export function findContactNumber(text: string): string | null {
+  const match = /(?:\+?63|0)?[\s-]*9\d{2}[\s-]*\d{3}[\s-]*\d{4}(?!\d)/.exec(
+    text,
+  );
+  if (!match) return null;
+  const digits = match[0].replace(/\D/g, '');
+  const local = digits.startsWith('63') ? `0${digits.slice(2)}` : digits;
+  const number = local.startsWith('9') ? `0${local}` : local;
+  return /^09\d{9}$/.test(number) ? number : null;
+}

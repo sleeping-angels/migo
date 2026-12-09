@@ -1,7 +1,7 @@
 import {
   ANYONE_HURT_LABELS,
   type GeoPoint,
-  contactNumberSchema,
+  findContactNumber,
   DONT_KNOW,
   type IntakeField,
   isDontKnow,
@@ -85,6 +85,12 @@ export interface Question {
   /** Answers the resident can tap. */
   choices?(deps: QuestionDeps): Promise<string[]> | string[];
   /**
+   * A way past a question a resident may be unable to answer, offered with
+   * its retry. Taken, the field stays empty and isn't asked again on this
+   * report.
+   */
+  skip?: { label: string; words: string[] };
+  /**
    * Saves the answer; false if it doesn't fit the question. `again` when it
    * replaces an earlier answer, from the review card's Edit.
    */
@@ -149,6 +155,9 @@ export async function homePlace(
   };
 }
 
+/** Offered with the contact number's retry, for a resident who has none. */
+export const NO_NUMBER = 'No number';
+
 /**
  * What chat asks for each intake field, and how it reads the answer.
  * `victims` is asked person by person through {@link VICTIM_STEPS}.
@@ -174,6 +183,17 @@ export const QUESTIONS: Record<Exclude<IntakeField, 'victims'>, Question> = {
     ask: 'Where is it? Send the barangay, or a street or landmark.',
     retry: "We couldn't find that place in Miagao. Please send the barangay.",
     retryFor: (text) => (isHome(text) ? NO_HOME_RETRY : null),
+    skip: {
+      label: DONT_KNOW,
+      words: [
+        DONT_KNOW,
+        'dont know',
+        'unknown',
+        'not sure',
+        'ambot',
+        'hindi ko alam',
+      ],
+    },
     // Home, then a barangay name, then resolvePlace (docs/geo.md).
     async answer(text, turn, deps, again) {
       const { intake, barangays, geocoding } = deps;
@@ -235,12 +255,14 @@ export const QUESTIONS: Record<Exclude<IntakeField, 'victims'>, Question> = {
   contactNumber: {
     ask: 'What number can responders call you on?',
     retry: 'Please send a mobile number like 09171234567.',
+    skip: {
+      label: NO_NUMBER,
+      words: [NO_NUMBER, 'none', 'wala', 'walang number', 'wala number'],
+    },
     async answer(text, turn, { residents }) {
-      const parsed = contactNumberSchema.safeParse(text);
-      if (!parsed.success) return false;
-      await residents.saveDetails(turn.residentId, {
-        contactNumber: parsed.data,
-      });
+      const contactNumber = findContactNumber(text);
+      if (!contactNumber) return false;
+      await residents.saveDetails(turn.residentId, { contactNumber });
       return true;
     },
   },
