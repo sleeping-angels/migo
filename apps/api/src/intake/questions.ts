@@ -76,6 +76,12 @@ export interface Question {
   ask: string;
   /** Sent before `ask` when an answer doesn't fit. */
   retry: string;
+  /**
+   * A retry for an answer that is meant for this question but can't be
+   * used, sent in place of `retry` without reading the answer as a
+   * description or correction. Null for any other answer.
+   */
+  retryFor?(text: string): string | null;
   /** Answers the resident can tap. */
   choices?(deps: QuestionDeps): Promise<string[]> | string[];
   /**
@@ -112,6 +118,38 @@ export async function keepLandmark(
 }
 
 /**
+ * Whether a reply to Where only says the resident's home ("sa bahay ko",
+ * "di sa balay", "my house"). A short reply, so words do it without the
+ * classifier.
+ */
+export function isHome(text: string): boolean {
+  return /^(?:(?:dito|diri|di|dinhi|at|in)\s+)?(?:(?:sa\s+)?(?:bahay|balay)(?:\s+(?:ko|namin|natin|namon|naton|mo))?|sa\s+(?:amin|amon)|samin|(?:my|our|the)\s+(?:house|home)|home)$/i.test(
+    text
+      .trim()
+      .replace(/[.!]+$/, '')
+      .replace(/\s+/g, ' '),
+  );
+}
+
+/** Sent when the resident says home but their profile has no address. */
+export const NO_HOME_RETRY =
+  "We don't have your home address yet. Please send the barangay.";
+
+/** The profile's address as a report's place, or null when it has none. */
+export async function homePlace(
+  residentId: string,
+  { residents }: Pick<QuestionDeps, 'residents'>,
+): Promise<CorrectedPlace | null> {
+  const home = await residents.details(residentId);
+  if (!home?.barangayId) return null;
+  return {
+    barangayId: home.barangayId,
+    locationText: home.locationText,
+    location: home.location,
+  };
+}
+
+/**
  * What chat asks for each intake field, and how it reads the answer.
  * `victims` is asked person by person through {@link VICTIM_STEPS}.
  */
@@ -135,9 +173,17 @@ export const QUESTIONS: Record<Exclude<IntakeField, 'victims'>, Question> = {
   barangay: {
     ask: 'Where is it? Send the barangay, or a street or landmark.',
     retry: "We couldn't find that place in Miagao. Please send the barangay.",
-    // A barangay name first, then resolvePlace (docs/geo.md).
-    async answer(text, turn, { intake, barangays, geocoding }, again) {
+    retryFor: (text) => (isHome(text) ? NO_HOME_RETRY : null),
+    // Home, then a barangay name, then resolvePlace (docs/geo.md).
+    async answer(text, turn, deps, again) {
+      const { intake, barangays, geocoding } = deps;
       if (!text) return false;
+      if (isHome(text)) {
+        const home = await homePlace(turn.residentId, deps);
+        if (!home) return false;
+        await intake.answer(turn.reportId, home);
+        return true;
+      }
       const barangay = await barangays.findByName(text);
       if (barangay) {
         // A new barangay replaces the old place, which may lie outside it.

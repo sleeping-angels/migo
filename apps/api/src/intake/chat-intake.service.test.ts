@@ -35,6 +35,7 @@ import type { IntakeService, ReviewSummary } from './intake.service.js';
 import {
   COMMON_CONDITIONS,
   firstVictimDraft,
+  NO_HOME_RETRY,
   QUESTIONS,
   VICTIM_STEPS,
   type VictimDraft,
@@ -918,6 +919,40 @@ describe('ChatIntakeService', () => {
     expect(sent()).toEqual([
       `${QUESTIONS.barangay.retry} ${QUESTIONS.barangay.ask}`,
     ]);
+  });
+
+  describe('home as the answer to Where', () => {
+    const home = {
+      barangayId: 'brgy-sapa',
+      locationText: 'Purok 2, Sapa',
+      location: { lng: 122.23, lat: 10.64 },
+    };
+
+    it("takes the profile's address", async () => {
+      followUp(['barangay', 'anyoneHurt']);
+      residents.details.mockResolvedValue(home);
+      await service.handle('messenger', recorded, 'sa bahay ko', thread);
+      expect(intake.answer).toHaveBeenCalledWith('report-1', home);
+      expect(sent()).toEqual([QUESTIONS.anyoneHurt.ask]);
+    });
+
+    it('asks for the barangay, without classifying, when the profile has no address', async () => {
+      followUp(['barangay', 'anyoneHurt'], ['barangay', 'anyoneHurt']);
+      residents.details.mockResolvedValue({ barangayId: null });
+      await service.handle('messenger', recorded, 'di sa balay', thread);
+      expect(intake.answer).not.toHaveBeenCalled();
+      expect(classifier.classify).not.toHaveBeenCalled();
+      expect(sent()).toEqual([`${NO_HOME_RETRY} ${QUESTIONS.barangay.ask}`]);
+    });
+
+    it("takes the profile's address as an edit on the review card", async () => {
+      reviewing({ step: 'edit', field: 'barangay' });
+      intake.missingFields.mockResolvedValue([]);
+      residents.details.mockResolvedValue(home);
+      await service.handle('messenger', recorded, 'my house', thread);
+      expect(intake.answer).toHaveBeenCalledExactlyOnceWith('report-1', home);
+      expect(classifier.classify).not.toHaveBeenCalled();
+    });
   });
 
   it('asks again when the answer does not fit', async () => {

@@ -72,14 +72,16 @@ flowchart TD
     NI2 -->|No| FU["FOLLOW_UP_REPLY + FINISH_CHOICES"]
 ```
 
-| Field           | Asked as                                                       | Answer                                                     |
-| --------------- | -------------------------------------------------------------- | ---------------------------------------------------------- |
-| `incidentType`  | What happened?                                                 | Tap or type an active incident type's name or code         |
-| `barangay`      | Where is it?                                                   | A barangay name (`findByName`), else geocoded (below)      |
-| `contactNumber` | What number can responders call you on?                        | PH mobile (`contactNumberSchema`); saved on the resident   |
-| `anyoneHurt`    | Is anyone hurt?                                                | Yes, No or Don't know (`parseAnyoneHurt`)                  |
-| `victims`       | Per person, see below                                          | Tap or type each detail, or "Don't know"                   |
-| `isProxy`       | Did this happen to you, or are you reporting for someone else? | "It happened to me" or "For someone else" (`parseIsProxy`) |
+| Field           | Asked as                                                       | Answer                                                                 |
+| --------------- | -------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `incidentType`  | What happened?                                                 | Tap or type an active incident type's name or code                     |
+| `barangay`      | Where is it?                                                   | Home (`isHome`), a barangay name (`findByName`), else geocoded (below) |
+| `contactNumber` | What number can responders call you on?                        | PH mobile (`contactNumberSchema`); saved on the resident               |
+| `anyoneHurt`    | Is anyone hurt?                                                | Yes, No or Don't know (`parseAnyoneHurt`)                              |
+| `victims`       | Per person, see below                                          | Tap or type each detail, or "Don't know"                               |
+| `isProxy`       | Did this happen to you, or are you reporting for someone else? | "It happened to me" or "For someone else" (`parseIsProxy`)             |
+
+A reply to Where that only says the resident's home ("sa bahay ko", "di sa balay", "my house") takes the profile's address, barangay and point, there and as an edit on the review card. `isHome` matches it by words, since the reply is short. With no address on the profile, chat sends `NO_HOME_RETRY` and asks for the barangay, without reading the reply as a description or correction.
 
 Severity is never asked: a resident in an emergency shouldn't have to judge it, and many are obvious from the type. It's derived instead ([Severity](#severity)).
 

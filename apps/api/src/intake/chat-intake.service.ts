@@ -63,6 +63,7 @@ import {
   correctPlace,
   keepLandmark,
   firstVictimDraft,
+  homePlace,
   QUESTIONS,
   type QuestionDeps,
   type Turn,
@@ -328,6 +329,8 @@ export class ChatIntakeService implements OnModuleInit {
     if (field === 'victims') return this.askNext(turn, thread);
 
     if (!(await QUESTIONS[field].answer(text, turn, this.deps))) {
+      const retry = QUESTIONS[field].retryFor?.(text);
+      if (retry) return this.ask(turn, field, retry);
       // Not an answer, but maybe a description ("may sunog sa simbahan"),
       // another incident, or a profile change ("bago na number ko"). The
       // report stays open, and its questions resume after the profile's Done.
@@ -525,14 +528,8 @@ export class ChatIntakeService implements OnModuleInit {
       this.deps,
     );
     if (sure('atHome') && !resolved.named) {
-      const home = await this.deps.residents.details(turn.residentId);
-      if (home?.barangayId) {
-        return {
-          barangayId: home.barangayId,
-          ...(home.locationText && { locationText: home.locationText }),
-          ...(home.location && { location: home.location }),
-        };
-      }
+      const home = await homePlace(turn.residentId, this.deps);
+      if (home) return home;
     }
     return {
       barangayId: resolved.barangayId ?? undefined,
@@ -714,6 +711,8 @@ export class ChatIntakeService implements OnModuleInit {
       case 'edit': {
         const { field } = review;
         if (!(await QUESTIONS[field].answer(text, turn, this.deps, true))) {
+          const retry = QUESTIONS[field].retryFor?.(text);
+          if (retry) return this.ask(turn, field, retry);
           // Corrections never change the contact number, so a malformed one
           // gets its retry without waiting on the classifier.
           if (
