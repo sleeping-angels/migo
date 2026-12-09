@@ -10,6 +10,8 @@ import {
 } from '@/components/ui/combobox';
 import { geoQueries } from '@/features/geo';
 import { cn } from '@/lib/utils';
+import { SearchIcon } from 'lucide-react';
+import { InputGroupAddon } from '@/components/ui/input-group';
 
 /** What a search landed on: a barangay to frame or a place to pin. */
 export type SearchResult =
@@ -166,7 +168,11 @@ export function MapSearch({
             event.preventDefault();
             void search();
           }}
-        />
+        >
+          <InputGroupAddon>
+            <SearchIcon />
+          </InputGroupAddon>
+        </ComboboxInput>
         <ComboboxContent>
           <ComboboxList>
             {(result: SearchResult) => (

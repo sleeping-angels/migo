@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { Megaphone } from 'lucide-react';
 import { LoadError } from '@/components/load-error';
-import { Button } from '@/components/ui/button';
+import { Pager } from '@/components/pager';
 import {
   Empty,
   EmptyDescription,
@@ -44,16 +44,11 @@ export function AdvisoriesPage() {
       <div className="flex flex-col gap-2">
         <h1 className="text-2xl font-semibold tracking-tight">Advisories</h1>
         <p className="text-muted-foreground">
-          Warnings and updates from MDRRMO Miagao, newest first.
+          Warnings and updates from MDRRMO Miagao.
         </p>
       </div>
 
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-sm text-muted-foreground">
-          {barangayId
-            ? 'Showing advisories for the selected barangay.'
-            : 'Showing advisories for every barangay.'}
-        </p>
+      <div className="flex">
         <Select
           items={[
             { value: 'all', label: 'All barangays' },
@@ -121,25 +116,24 @@ export function AdvisoriesPage() {
           {data.items.map((advisory) => (
             <article
               key={advisory.id}
-              className="rounded-xl border bg-card p-4 transition-colors hover:bg-muted/50"
+              className="relative flex flex-col gap-2 rounded-xl border bg-card p-4 transition-colors hover:bg-muted/50"
             >
-              <div className="flex flex-col gap-1">
-                <p className="text-xs text-muted-foreground">
-                  {formatTime(advisory.sentAt)} · {targetLabel(advisory)}
-                </p>
-                <h2 className="font-semibold">
-                  <Link
-                    to="/advisories/$advisoryId"
-                    params={{ advisoryId: advisory.id }}
-                    className="underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-                  >
-                    {advisory.title ?? 'MDRRMO Miagao advisory'}
-                  </Link>
+              <p className="truncate text-xs text-muted-foreground">
+                {formatTime(advisory.sentAt)} · {targetLabel(advisory)}
+              </p>
+              {/* The link's ::after stretches over the card, so the whole card opens it. */}
+              <Link
+                to="/advisories/$advisoryId"
+                params={{ advisoryId: advisory.id }}
+                className="text-sm whitespace-pre-wrap after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none focus-visible:after:ring-3 focus-visible:after:ring-ring/50"
+              >
+                <h2 className="font-medium">
+                  {advisory.title ?? 'MDRRMO Miagao advisory'}
                 </h2>
-                <p className="text-sm whitespace-pre-wrap text-muted-foreground">
+                <span className="line-clamp-3 text-muted-foreground">
                   {advisory.messageBody}
-                </p>
-              </div>
+                </span>
+              </Link>
             </article>
           ))}
         </div>
@@ -152,27 +146,7 @@ export function AdvisoriesPage() {
             {Math.min(data.page * data.pageSize, data.total)} of {data.total}{' '}
             advisories
           </p>
-          <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={page === 1}
-              onClick={() => setPage((current) => current - 1)}
-            >
-              Previous
-            </Button>
-            <span className="text-sm text-muted-foreground">
-              Page {page} of {pageCount}
-            </span>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={page >= pageCount}
-              onClick={() => setPage((current) => current + 1)}
-            >
-              Next
-            </Button>
-          </div>
+          <Pager page={page} pageCount={pageCount} onPageChange={setPage} />
         </div>
       )}
     </div>

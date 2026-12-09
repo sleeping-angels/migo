@@ -1,4 +1,3 @@
-import type { FaqEntry, Language } from '@repo/shared';
 import { useQuery } from '@tanstack/react-query';
 import { LoadError } from '@/components/load-error';
 import {
@@ -14,26 +13,7 @@ import {
   EmptyTitle,
 } from '@/components/ui/empty';
 import { Skeleton } from '@/components/ui/skeleton';
-import { LANGUAGE_LABELS } from '@/lib/format';
 import { infoQueries } from '../queries';
-
-/** The site's own copy is English, so its answers come first. */
-const LANGUAGE_ORDER: Language[] = ['eng', 'tgl', 'hil', 'krj'];
-
-/** Entries grouped by language, in reading order for this site. */
-function byLanguage(entries: FaqEntry[]) {
-  const groups = new Map<Language, FaqEntry[]>();
-  for (const entry of entries) {
-    const group = groups.get(entry.language) ?? [];
-    group.push(entry);
-    groups.set(entry.language, group);
-  }
-  const rank = (language: Language) => {
-    const index = LANGUAGE_ORDER.indexOf(language);
-    return index === -1 ? LANGUAGE_ORDER.length : index;
-  };
-  return [...groups].sort(([a], [b]) => rank(a) - rank(b));
-}
 
 /** Knowledge-base answers MDRRMO maintains, the same entries chat answers from. */
 export function FaqPage() {
@@ -60,25 +40,16 @@ export function FaqPage() {
         </Empty>
       )}
 
-      {byLanguage(data ?? []).map(([language, answers]) => (
-        <section
-          key={language}
-          aria-labelledby={`faq-${language}`}
-          className="flex flex-col gap-2"
-        >
-          <h2 id={`faq-${language}`} className="text-lg font-semibold">
-            {LANGUAGE_LABELS[language]}
-          </h2>
-          <Accordion multiple className="rounded-xl border bg-card px-4">
-            {answers.map((entry) => (
-              <AccordionItem key={entry.id} value={entry.id}>
-                <AccordionTrigger>{entry.title}</AccordionTrigger>
-                <AccordionContent>{entry.body}</AccordionContent>
-              </AccordionItem>
-            ))}
-          </Accordion>
-        </section>
-      ))}
+      {!!data?.length && (
+        <Accordion multiple className="rounded-xl border bg-card px-4">
+          {data.map((entry) => (
+            <AccordionItem key={entry.id} value={entry.id}>
+              <AccordionTrigger>{entry.title}</AccordionTrigger>
+              <AccordionContent>{entry.body}</AccordionContent>
+            </AccordionItem>
+          ))}
+        </Accordion>
+      )}
     </div>
   );
 }

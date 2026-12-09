@@ -387,15 +387,17 @@ describe('IncidentsWorkspace', () => {
       { path: '/dashboard/incidents' },
     );
     expect(await screen.findByText('Showing 1–2 of 60 reports')).toBeDefined();
-    expect(screen.getByText('Page 1 of 3')).toBeDefined();
+    expect(screen.getByText('1 of 3')).toBeDefined();
     expect(
-      screen.getByRole('button', { name: 'Previous' }).hasAttribute('disabled'),
+      screen
+        .getByRole('button', { name: 'Previous page' })
+        .hasAttribute('disabled'),
     ).toBe(true);
-    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
     await waitFor(() =>
       expect(screen.getByLabelText('URL search').textContent).toBe('?page=2'),
     );
-    expect(await screen.findByText('Page 2 of 3')).toBeDefined();
+    expect(await screen.findByText('2 of 3')).toBeDefined();
 
     // A filter changes what matches, so it starts over at the first page.
     await pickFilter('Status', 'Open');
@@ -412,7 +414,7 @@ describe('IncidentsWorkspace', () => {
       path: '/dashboard/incidents',
     });
     expect(await screen.findByText('Showing 1–1 of 1 reports')).toBeDefined();
-    expect(screen.queryByRole('button', { name: 'Next' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Next page' })).toBeNull();
   });
 
   it('opens the quick view when a table row is clicked', async () => {

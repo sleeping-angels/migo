@@ -17,7 +17,11 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { features, type DataTableFeatures } from '@/lib/data-table-features';
+import {
+  features,
+  initialPagination,
+  type DataTableFeatures,
+} from '@/lib/data-table-features';
 import { COLUMN_LABELS, columns } from './agencies-columns';
 
 export function AgenciesTable({ data }: { data: Agency[] }) {
@@ -32,6 +36,7 @@ export function AgenciesTable({ data }: { data: Agency[] }) {
     columns,
     data,
     features,
+    initialState: { pagination: initialPagination },
     getRowId: (row) => row.id,
     onSortingChange: setSorting,
     onColumnFiltersChange: setColumnFilters,

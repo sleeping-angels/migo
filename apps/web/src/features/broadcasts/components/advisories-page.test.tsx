@@ -78,7 +78,7 @@ describe('AdvisoriesPage', () => {
     expect(screen.getByText(/All of Miagao/)).toBeDefined();
     expect(screen.getByText(/Mat-y/)).toBeDefined();
     expect(
-      screen.getByRole('link', { name: 'Gale warning' }).getAttribute('href'),
+      screen.getByRole('link', { name: /Gale warning/ }).getAttribute('href'),
     ).toBe(`/advisories/${allMiagao.id}`);
   });
 
@@ -99,9 +99,6 @@ describe('AdvisoriesPage', () => {
     expect(await screen.findByText('Flood watch')).toBeDefined();
     expect(screen.queryByText('Gale warning')).toBeNull();
     expect(filter.textContent).toContain('Mat-y');
-    expect(
-      screen.getByText('Showing advisories for the selected barangay.'),
-    ).toBeDefined();
   });
 
   it('pages through the advisories', async () => {
@@ -131,11 +128,11 @@ describe('AdvisoriesPage', () => {
     queryClient.setQueryData(geoQueries.barangays().queryKey, barangays);
     renderWithProviders(<AdvisoriesPage />, { queryClient });
 
-    expect(await screen.findByText('Page 1 of 2')).toBeDefined();
-    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(await screen.findByText('1 of 2')).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
 
     expect(await screen.findByText('Road closure')).toBeDefined();
-    expect(screen.getByText('Page 2 of 2')).toBeDefined();
+    expect(screen.getByText('2 of 2')).toBeDefined();
   });
 
   it('says when there are no advisories', async () => {

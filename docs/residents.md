@@ -11,10 +11,10 @@ Lets responders browse residents and view a resident's profile.
 All need a signed-in responder or admin (`@Roles` on the controller); any other role gets 403.
 
 - `GET /residents`: every resident as a `residentListItemSchema`, ordered by name. Carries the barangay name, report count and last messaged time.
-- `GET /residents/:id`: one resident as `residentProfileSchema`, the list item plus `age`, `sex` and `locationText`. 400 for a malformed ID, 404 when no resident has it. Keep it off public pages as it carries the contact number.
+- `GET /residents/:id`: one resident as `residentProfileSchema`, the list item plus `age`, `sex`, `locationText`, `barangayId` and `location` (the pinned home). 400 for a malformed ID, 404 when no resident has it. Keep it off public pages as it carries the contact number.
 - `PUT /residents/:id`: replaces a resident's editable details and returns the saved profile as `residentProfileSchema`. 400 for a malformed ID or invalid body, 404 when no resident has that ID. Any signed-in responder or admin can edit (`@Roles` on the controller).
 - `GET /residents/:id/edits`: every edit on the profile as `residentEditSchema` with new field value and old field value, user that did the edit (null when the resident made it from chat), and date of editing, sorted by newest edit. 400 for a malformed ID, 404 when no resident has that ID.
-- `GET /residents/:id/reports`: the resident's reports as `residentReportSchema` rows (`id`, `status`, `severity`, `createdAt`), newest first, invalid ones included. 400 for a malformed ID; 404 for an unknown resident.
+- `GET /residents/:id/reports`: the resident's reports as `residentReportSchema` rows (`id`, `incidentType`, `firstMessage`, `barangay`, `status`, `severity`, `createdAt`), newest first, invalid ones included. 400 for a malformed ID; 404 for an unknown resident.
 
 `ResidentsService` keeps the shared columns in `listColumns` so the list and the profile don't drift.
 
@@ -58,7 +58,7 @@ The web app reads the list with `residentQueries.list()` and each profile with `
 
 ## Editing a profile
 
-The profile page's **Edit profile** button opens a dialog (`apps/web/src/features/residents/components/edit-resident-dialog.tsx`). It edits name, contact number, age, sex, home address, preferred language and the advisory opt-in. Barangay is read-only for now: the profile returns its name, not its ID.
+The profile page's **Edit profile** button opens a dialog (`apps/web/src/features/residents/components/edit-resident-dialog.tsx`). It edits name, contact number, age, sex, home (address, barangay and pin, through `LocationPicker`), preferred language and the advisory opt-in. The point isn't recorded in `ResidentEdit`, since it only follows the address and barangay; moving only the pin still saves.
 
 - The form holds text. On submit, blanks become `null` and age becomes a number, then `residentUpdateSchema` validates the result. Errors show under the field they belong to.
 - Every field is sent on each save, so the endpoint is a `PUT` and there is no partial update.

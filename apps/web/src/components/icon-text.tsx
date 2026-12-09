@@ -12,11 +12,13 @@ export function IconText({
   children: React.ReactNode;
 }) {
   return (
-    <span className={cn('inline-flex items-start gap-1', className)}>
+    <span className={cn('inline-flex max-w-full items-start gap-1', className)}>
       <span aria-hidden className="flex h-lh shrink-0 items-center">
         <Icon className="size-[1em]" />
       </span>
-      <span>{children}</span>
+      <span className="min-w-0 [overflow:inherit] [text-overflow:inherit]">
+        {children}
+      </span>
     </span>
   );
 }

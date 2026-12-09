@@ -1,4 +1,4 @@
-import type { FacilityKind } from '@/lib/facility-kinds';
+import { FACILITY_KINDS, type FacilityKind } from '@/lib/facility-kinds';
 
 /**
  * Emergency facilities shown on the responders' map. Edit by hand; each entry
@@ -19,8 +19,10 @@ import type { FacilityKind } from '@/lib/facility-kinds';
  * boundary; confirm locally.
  */
 
-/** Kinds shown when the map opens. */
-export const DEFAULT_FACILITY_KINDS: FacilityKind[] = ['barangay-hall'];
+/** Kinds shown when the map opens: all of them. */
+export const DEFAULT_FACILITY_KINDS = Object.keys(
+  FACILITY_KINDS,
+) as FacilityKind[];
 
 export type Facility = {
   kind: FacilityKind;

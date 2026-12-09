@@ -5,12 +5,13 @@ import { LoadError } from '@/components/load-error';
 import { Skeleton } from '@/components/ui/skeleton';
 import { BarangayMap, geoQueries } from '@/features/geo';
 import { BarangaysTable } from './barangays-data-table';
+import { OVERLAY_COLORS } from '@/lib/map-palette';
 
 const TERRAIN = {
-  coastal: { label: 'Coastal', color: '#3b82f6' },
-  upland: { label: 'Upland', color: '#16a34a' },
-  both: { label: 'Both', color: '#9333ea' },
-  neither: { label: 'Neither', color: '#a3a3a3' },
+  coastal: { label: 'Coastal', color: OVERLAY_COLORS.navyTint },
+  upland: { label: 'Upland', color: OVERLAY_COLORS.green },
+  both: { label: 'Both', color: OVERLAY_COLORS.navy },
+  neither: { label: 'Neither', color: OVERLAY_COLORS.neutral },
 };
 
 function terrainColor({ isCoastal, isUpland }: Barangay) {

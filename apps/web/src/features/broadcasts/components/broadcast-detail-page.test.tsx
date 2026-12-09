@@ -118,7 +118,7 @@ describe('BroadcastDetailPage', () => {
     expect(screen.getByText('2')).toBeDefined();
     expect(screen.getByText('Juan Dela Cruz')).toBeDefined();
     expect(screen.getByText('Maria Reyes')).toBeDefined();
-    expect(screen.getByText('Outside messaging window')).toBeDefined();
+    expect(screen.getByText('Outside window')).toBeDefined();
   });
 
   it('shows the response count for each survey answer option', async () => {
@@ -280,7 +280,7 @@ describe('BroadcastDetailPage', () => {
     expect(screen.queryByText('Resident 11')).toBeNull();
     expect(screen.getByText('Showing 1–10 of 11 residents')).toBeDefined();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
     expect(screen.getByText('Resident 11')).toBeDefined();
     expect(screen.queryByText('Resident 1')).toBeNull();
 
@@ -290,7 +290,7 @@ describe('BroadcastDetailPage', () => {
     );
 
     expect(screen.getByText('Resident 11')).toBeDefined();
-    expect(screen.queryByRole('button', { name: 'Previous' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Previous page' })).toBeNull();
   });
 
   it('filters deliveries by status', async () => {
@@ -363,13 +363,9 @@ describe('BroadcastDetailPage', () => {
 
     await screen.findByRole('heading', { name: 'Gale warning' });
     expect(screen.getByText('Published')).toBeDefined();
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Unpublish from public site' }),
-    );
+    fireEvent.click(screen.getByRole('button', { name: 'Unpublish' }));
 
     expect(await screen.findByText('Not published')).toBeDefined();
-    expect(
-      screen.getByRole('button', { name: 'Publish on public site' }),
-    ).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Publish' })).toBeDefined();
   });
 });

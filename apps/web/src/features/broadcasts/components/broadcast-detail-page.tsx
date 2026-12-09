@@ -5,15 +5,9 @@ import { getRouteApi, Link } from '@tanstack/react-router';
 import { ArrowLeft, FileQuestionMark } from 'lucide-react';
 import { LoadError } from '@/components/load-error';
 import { Badge } from '@/components/ui/badge';
+import { Pager } from '@/components/pager';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -47,6 +41,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { formatTime, label } from '@/lib/format';
+import { ResidentLabel } from '@/components/resident-label';
 import { NewReportDialog } from '@/features/intake';
 import {
   broadcastQueries,
@@ -70,7 +65,7 @@ const deliveryStatusDetails = {
   queued: { label: 'Queued', variant: 'secondary' },
   failed: { label: 'Failed', variant: 'destructive' },
   outside_window: {
-    label: 'Outside messaging window',
+    label: 'Outside window',
     variant: 'outline',
   },
 } satisfies Record<
@@ -185,7 +180,7 @@ export function BroadcastDetailContent({
             </BreadcrumbItem>
             <BreadcrumbSeparator />
             <BreadcrumbItem>
-              <BreadcrumbPage>Broadcast details</BreadcrumbPage>
+              <BreadcrumbPage>{data.title ?? label(data.kind)}</BreadcrumbPage>
             </BreadcrumbItem>
           </BreadcrumbList>
         </Breadcrumb>
@@ -199,32 +194,30 @@ export function BroadcastDetailContent({
             </p>
           </div>
           <div className="flex flex-col items-end gap-2">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center justify-end gap-2">
               <Badge variant="secondary">{label(data.kind)}</Badge>
               {data.kind === 'advisory' && (
                 <Badge variant={data.isPublished ? 'default' : 'outline'}>
                   {data.isPublished ? 'Published' : 'Not published'}
                 </Badge>
               )}
+              {data.kind === 'advisory' && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  type="button"
+                  disabled={setPublished.isPending}
+                  onClick={() =>
+                    setPublished.mutate({
+                      id: data.id,
+                      isPublished: !data.isPublished,
+                    })
+                  }
+                >
+                  {data.isPublished ? 'Unpublish' : 'Publish'}
+                </Button>
+              )}
             </div>
-            {data.kind === 'advisory' && (
-              <Button
-                variant="outline"
-                size="sm"
-                type="button"
-                disabled={setPublished.isPending}
-                onClick={() =>
-                  setPublished.mutate({
-                    id: data.id,
-                    isPublished: !data.isPublished,
-                  })
-                }
-              >
-                {data.isPublished
-                  ? 'Unpublish from public site'
-                  : 'Publish on public site'}
-              </Button>
-            )}
             {data.kind === 'advisory' && setPublished.error && (
               <p role="alert" className="text-sm text-destructive">
                 Could not update publication: {setPublished.error.message}
@@ -234,34 +227,27 @@ export function BroadcastDetailContent({
         </div>
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Message</CardTitle>
-          <CardDescription>
-            The broadcast sent to residents through Messenger.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <p className="whitespace-pre-wrap text-sm leading-relaxed">
-            {data.messageBody}
-          </p>
-        </CardContent>
-      </Card>
+      <section aria-label="Message" className="flex flex-col gap-2">
+        <h2 className="font-semibold">Message</h2>
+        <p className="max-w-prose rounded-xl border bg-card p-4 text-sm leading-relaxed whitespace-pre-wrap">
+          {data.messageBody}
+        </p>
+      </section>
 
       {data.kind === 'survey' && (
         <>
-          <Card>
-            <CardHeader>
-              <CardTitle>Survey responses</CardTitle>
-              <CardDescription>
+          <section className="flex flex-col gap-3">
+            <div className="flex flex-col gap-1">
+              <h2 className="font-semibold">Survey responses</h2>
+              <p className="text-sm text-muted-foreground">
                 {data.responses.length}{' '}
                 {data.responses.length === 1 ? 'response' : 'responses'}
                 {data.respondBy
                   ? ` · Respond by ${formatTime(data.respondBy)}`
                   : ''}
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              </p>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {data.options.map((option) => (
                 <div
                   key={option.id}
@@ -273,18 +259,18 @@ export function BroadcastDetailContent({
                   </span>
                 </div>
               ))}
-            </CardContent>
-          </Card>
+            </div>
+          </section>
 
-          <Card>
-            <CardHeader>
-              <CardTitle>Residents without a response</CardTitle>
-              <CardDescription>
+          <section className="flex flex-col gap-3">
+            <div className="flex flex-col gap-1">
+              <h2 className="font-semibold">Residents without a response</h2>
+              <p className="text-sm text-muted-foreground">
                 Residents with a successful delivery and no recorded answer
                 {data.respondBy ? ` by ${formatTime(data.respondBy)}` : ''}.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
+              </p>
+            </div>
+            <div>
               {residentsWithoutResponse.length ? (
                 <div className="overflow-hidden rounded-md border">
                   <Table>
@@ -297,8 +283,11 @@ export function BroadcastDetailContent({
                     <TableBody>
                       {residentsWithoutResponse.map((delivery) => (
                         <TableRow key={delivery.id}>
-                          <TableCell className="font-medium">
-                            {delivery.resident.name ?? 'Unnamed resident'}
+                          <TableCell>
+                            <ResidentLabel
+                              resident={delivery.resident}
+                              className="font-medium"
+                            />
                           </TableCell>
                           <TableCell>
                             {delivery.barangay?.name ?? 'Unknown barangay'}
@@ -313,17 +302,17 @@ export function BroadcastDetailContent({
                   All residents with successful deliveries have responded.
                 </p>
               )}
-            </CardContent>
-          </Card>
+            </div>
+          </section>
 
-          <Card>
-            <CardHeader>
-              <CardTitle>Recorded answers</CardTitle>
-              <CardDescription>
+          <section className="flex flex-col gap-3">
+            <div className="flex flex-col gap-1">
+              <h2 className="font-semibold">Recorded answers</h2>
+              <p className="text-sm text-muted-foreground">
                 Escalate a response into a report when it needs follow-up.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
+              </p>
+            </div>
+            <div>
               {data.responses.length ? (
                 <div className="overflow-hidden rounded-md border">
                   <Table>
@@ -338,8 +327,11 @@ export function BroadcastDetailContent({
                     <TableBody>
                       {data.responses.map((response) => (
                         <TableRow key={response.id}>
-                          <TableCell className="font-medium">
-                            {response.resident.name ?? 'Unnamed resident'}
+                          <TableCell>
+                            <ResidentLabel
+                              resident={response.resident}
+                              className="font-medium"
+                            />
                           </TableCell>
                           <TableCell>
                             {optionLabels.get(response.selectedOptionId) ??
@@ -391,20 +383,20 @@ export function BroadcastDetailContent({
                   No residents have answered yet.
                 </p>
               )}
-            </CardContent>
-          </Card>
+            </div>
+          </section>
         </>
       )}
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Delivery outcomes</CardTitle>
-          <CardDescription>
+      <section className="flex flex-col gap-3">
+        <div className="flex flex-col gap-1">
+          <h2 className="font-semibold">Delivery outcomes</h2>
+          <p className="text-sm text-muted-foreground">
             Counts reflect recorded deliveries, not the size of the selected
             target audience.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          </p>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           <DeliveryCount label="Total deliveries" count={deliveryCount} />
           {deliveryStatuses.map((status) => (
             <DeliveryCount
@@ -414,17 +406,17 @@ export function BroadcastDetailContent({
               variant={deliveryStatusDetails[status].variant}
             />
           ))}
-        </CardContent>
-      </Card>
+        </div>
+      </section>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Target audience</CardTitle>
-          <CardDescription>
+      <section className="flex flex-col gap-3">
+        <div className="flex flex-col gap-1">
+          <h2 className="font-semibold">Target audience</h2>
+          <p className="text-sm text-muted-foreground">
             The barangays and classifications selected for this broadcast.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="grid gap-4 sm:grid-cols-3">
+          </p>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-3">
           <TargetValues
             title="Barangays"
             values={data.target.barangays.map(
@@ -442,17 +434,17 @@ export function BroadcastDetailContent({
             values={data.target.landTypes.map(label)}
             empty="No land-type filter"
           />
-        </CardContent>
-      </Card>
+        </div>
+      </section>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Deliveries</CardTitle>
-          <CardDescription>
+      <section className="flex flex-col gap-3">
+        <div className="flex flex-col gap-1">
+          <h2 className="font-semibold">Deliveries</h2>
+          <p className="text-sm text-muted-foreground">
             Search by resident and filter by delivery status.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-4">
+          </p>
+        </div>
+        <div className="flex flex-col gap-4">
           <div className="flex flex-col gap-2 sm:flex-row">
             <Input
               aria-label="Search deliveries by resident"
@@ -504,8 +496,11 @@ export function BroadcastDetailContent({
                 {pageDeliveries.length ? (
                   pageDeliveries.map((delivery) => (
                     <TableRow key={delivery.id}>
-                      <TableCell className="font-medium">
-                        {delivery.resident.name ?? 'Unnamed resident'}
+                      <TableCell>
+                        <ResidentLabel
+                          resident={delivery.resident}
+                          className="font-medium"
+                        />
                       </TableCell>
                       <TableCell>
                         {delivery.barangay?.name ?? 'Unknown barangay'}
@@ -545,29 +540,15 @@ export function BroadcastDetailContent({
                 )}{' '}
                 of {visibleDeliveries.length} residents
               </p>
-              <div className="flex items-center gap-2">
-                <Button
-                  disabled={currentPageIndex === 0}
-                  onClick={() => setPageIndex(currentPageIndex - 1)}
-                  variant="outline"
-                >
-                  Previous
-                </Button>
-                <span className="text-sm text-muted-foreground">
-                  Page {currentPageIndex + 1} of {pageCount}
-                </span>
-                <Button
-                  disabled={currentPageIndex >= pageCount - 1}
-                  onClick={() => setPageIndex(currentPageIndex + 1)}
-                  variant="outline"
-                >
-                  Next
-                </Button>
-              </div>
+              <Pager
+                page={currentPageIndex + 1}
+                pageCount={pageCount}
+                onPageChange={(next) => setPageIndex(next - 1)}
+              />
             </div>
           )}
-        </CardContent>
-      </Card>
+        </div>
+      </section>
       {responseToEscalate && (
         <NewReportDialog
           key={responseToEscalate.id}

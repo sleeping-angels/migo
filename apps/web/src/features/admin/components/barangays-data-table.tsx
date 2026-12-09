@@ -19,7 +19,11 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { useDebouncedCallback } from 'use-debounce';
-import { features, type DataTableFeatures } from '@/lib/data-table-features';
+import {
+  features,
+  initialPagination,
+  type DataTableFeatures,
+} from '@/lib/data-table-features';
 import { COLUMN_LABELS, columns } from './barangays-columns';
 
 /** The barangays table; the page owns the name filter so the map can set it. */
@@ -59,6 +63,7 @@ export function BarangaysTable({
     columns,
     data,
     features,
+    initialState: { pagination: initialPagination },
     getRowId: (row) => row.id,
     onSortingChange: setSorting,
     onColumnFiltersChange: setColumnFilters,

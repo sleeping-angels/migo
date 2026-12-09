@@ -79,6 +79,7 @@ export function LocationPicker({
   label?: string;
 }) {
   const queryClient = useQueryClient();
+  const [initialPoint] = useState(value.point);
   const barangays = useQuery({
     ...geoQueries.barangays(),
     enabled: withBarangay,
@@ -235,7 +236,14 @@ export function LocationPicker({
           </InputGroupAddon>
         </InputGroup>
         <div className="h-48 overflow-hidden rounded-lg border">
-          <AppMap className="size-full">
+          {/* A saved pin opens in view at street level; `center` only applies on mount. */}
+          <AppMap
+            className="size-full"
+            {...(initialPoint && {
+              center: [initialPoint.lng, initialPoint.lat] as [number, number],
+              zoom: PLACE_ZOOM,
+            })}
+          >
             <ClickToPick onPick={pin} />
             <FlyTo target={flyTarget} />
             {value.point && (

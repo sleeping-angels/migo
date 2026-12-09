@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Map as AppMap } from '@/components/map';
 import { MapControls, MapGeoJSON, useMap } from '@/components/ui/map';
 import { cn } from '@/lib/utils';
+import { OVERLAY_COLORS } from '@/lib/map-palette';
 
 type Properties = { id: string; name: string; color: string };
 type Feature = GeoJSON.Feature<GeoJSON.MultiPolygon, Properties>;
@@ -17,6 +18,8 @@ export type BarangayMapProps = {
   onBarangayClick?: (barangay: Barangay) => void;
   /** Swatches shown in the corner. */
   legend?: { label: string; color: string }[];
+  /** Starting zoom, for a map smaller or larger than usual. */
+  zoom?: number;
   className?: string;
 };
 
@@ -27,6 +30,7 @@ export function BarangayMap({
   outlinedIds = [],
   onBarangayClick,
   legend,
+  zoom,
   className,
 }: BarangayMapProps) {
   const [hovered, setHovered] = useState<string | null>(null);
@@ -59,7 +63,11 @@ export function BarangayMap({
       className={cn('relative overflow-hidden rounded-md border', className)}
     >
       {/* No bounds, so a wide map can still frame outlined barangays far apart. */}
-      <AppMap className="size-full" maxBounds={undefined}>
+      <AppMap
+        className="size-full"
+        maxBounds={undefined}
+        {...(zoom !== undefined && { zoom })}
+      >
         <MapGeoJSON
           id="barangays"
           data={{ type: 'FeatureCollection', features }}
@@ -67,7 +75,10 @@ export function BarangayMap({
           interactive
           fillPaint={{ 'fill-color': ['get', 'color'], 'fill-opacity': 0.35 }}
           fillHoverPaint={{ 'fill-opacity': 0.6 }}
-          linePaint={{ 'line-color': '#525252', 'line-width': 0.75 }}
+          linePaint={{
+            'line-color': OVERLAY_COLORS.border,
+            'line-width': 0.75,
+          }}
           onHover={(event) =>
             setHovered(event?.feature.properties.name ?? null)
           }
@@ -82,9 +93,13 @@ export function BarangayMap({
           id="barangays-outlined"
           data={{ type: 'FeatureCollection', features: outlined }}
           fillPaint={false}
-          linePaint={{ 'line-color': '#f59e0b', 'line-width': 3 }}
+          linePaint={{
+            'line-color': OVERLAY_COLORS.highlight,
+            'line-width': 3,
+          }}
         />
-        <FitBounds features={outlined} />
+        {/* Frames the outlined barangays, or all of Miagao when none are. */}
+        <FitBounds features={outlined.length ? outlined : features} />
         <MapControls showFullscreen />
       </AppMap>
       {(hovered || legend) && (

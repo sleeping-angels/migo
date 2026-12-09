@@ -1,7 +1,6 @@
 import {
   type KnowledgeEntryCreate,
   knowledgeEntryCreateSchema,
-  languageSchema,
 } from '@repo/shared';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
@@ -21,12 +20,8 @@ import {
   FieldLabel,
 } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import {
-  NativeSelect,
-  NativeSelectOption,
-} from '@/components/ui/native-select';
+import { LanguageSelect } from '@/components/language-select';
 import { Textarea } from '@/components/ui/textarea';
-import { LANGUAGE_LABELS } from '@/lib/format';
 
 type Errors = Partial<Record<keyof KnowledgeEntryCreate | 'form', string>>;
 
@@ -127,23 +122,12 @@ export function KnowledgeEntryDialog({
             </Field>
             <Field data-invalid={errors.language ? true : undefined}>
               <FieldLabel htmlFor="knowledge-language">Language</FieldLabel>
-              <NativeSelect
+              <LanguageSelect
                 id="knowledge-language"
                 value={values.language}
-                aria-invalid={errors.language ? true : undefined}
-                onChange={(event) =>
-                  set({
-                    language: event.target
-                      .value as KnowledgeEntryCreate['language'],
-                  })
-                }
-              >
-                {languageSchema.options.map((language) => (
-                  <NativeSelectOption key={language} value={language}>
-                    {LANGUAGE_LABELS[language]}
-                  </NativeSelectOption>
-                ))}
-              </NativeSelect>
+                invalid={errors.language ? true : undefined}
+                onChange={(language) => set({ language })}
+              />
               {errors.language && <FieldError>{errors.language}</FieldError>}
             </Field>
           </FieldGroup>

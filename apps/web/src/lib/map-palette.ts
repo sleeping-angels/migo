@@ -161,3 +161,21 @@ export function paintStyle(
     }),
   };
 }
+
+/**
+ * MIGO's colors for fills and lines drawn over the base map (index.css; MapLibre
+ * paint can't read CSS variables): navy tints and the life-ring orange, with a
+ * green muted like the base map's greenery.
+ */
+export const OVERLAY_COLORS = {
+  /* --primary, Polo navy. */
+  navy: '#233052',
+  navyTint: '#4a6296',
+  green: '#5f8a63',
+  /* Between --secondary and --muted-foreground: present but quiet. */
+  neutral: '#b6bdcc',
+  /* --muted-foreground, for boundaries. */
+  border: '#5a6378',
+  /* --highlight, the life-ring orange. */
+  highlight: '#f4511e',
+} as const;

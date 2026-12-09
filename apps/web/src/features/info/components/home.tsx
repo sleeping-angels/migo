@@ -5,10 +5,9 @@ import {
   ChevronRight,
   CircleHelp,
   Info,
-  Megaphone,
   MessageCircle,
   NotebookPen,
-  PhoneCall,
+  Phone,
   type LucideIcon,
 } from 'lucide-react';
 import { buttonVariants } from '@/components/ui/button';
@@ -20,8 +19,7 @@ import { MESSENGER_URL } from '@/lib/env';
 const touchTarget = 'h-11 px-4 text-base';
 
 const pages: { to: LinkProps['to']; icon: LucideIcon; title: string }[] = [
-  { to: '/advisories', icon: Megaphone, title: 'Advisories' },
-  { to: '/info/hotlines', icon: PhoneCall, title: 'Emergency hotlines' },
+  { to: '/info/hotlines', icon: Phone, title: 'Emergency hotlines' },
   { to: '/info', icon: Building2, title: 'About MDRRMO Miagao' },
   { to: '/faq', icon: CircleHelp, title: 'FAQ' },
   { to: '/about', icon: Info, title: 'About MIGO' },

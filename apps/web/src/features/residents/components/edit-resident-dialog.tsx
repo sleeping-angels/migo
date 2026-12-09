@@ -12,11 +12,10 @@ import {
 } from '@/components/ui/dialog';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import {
-  NativeSelect,
-  NativeSelectOption,
-} from '@/components/ui/native-select';
+import { LanguageSelect } from '@/components/language-select';
+import { SexToggle } from '@/components/sex-toggle';
 import { Switch } from '@/components/ui/switch';
+import { LocationPicker, type LocationValue } from '@/features/geo';
 import { useUpdateResident } from '../mutations';
 
 const blankToNull = (s: string) => s.trim() || null;
@@ -26,8 +25,12 @@ function toFormValues(r: ResidentProfile) {
     name: r.name ?? '',
     contactNumber: r.contactNumber ?? '',
     age: r.age?.toString() ?? '',
-    sex: (r.sex ?? '') as '' | 'male' | 'female',
-    locationText: r.locationText ?? '',
+    sex: r.sex,
+    home: {
+      text: r.locationText ?? '',
+      point: r.location,
+      barangayId: r.barangayId,
+    } as LocationValue,
     languagePreference: r.languagePreference,
     broadcastsOptIn: r.broadcastsOptIn,
   };
@@ -39,8 +42,10 @@ function toPayload(v: FormValues) {
     name: blankToNull(v.name),
     contactNumber: blankToNull(v.contactNumber),
     age: v.age.trim() === '' ? null : Number(v.age),
-    sex: v.sex === '' ? null : v.sex,
-    locationText: blankToNull(v.locationText),
+    sex: v.sex,
+    locationText: blankToNull(v.home.text),
+    barangayId: v.home.barangayId,
+    location: v.home.point,
     languagePreference: v.languagePreference,
     broadcastsOptIn: v.broadcastsOptIn,
   };
@@ -57,7 +62,7 @@ export function EditResidentDialog({
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent className="max-h-[calc(100svh-2rem)] overflow-y-auto sm:max-w-lg">
         {open && (
           <EditForm resident={resident} onDone={() => onOpenChange(false)} />
         )}
@@ -98,7 +103,7 @@ function EditForm({
     },
   });
 
-  type TextName = 'name' | 'contactNumber' | 'age' | 'locationText';
+  type TextName = 'name' | 'contactNumber' | 'age';
   const text = (
     name: TextName,
     label: string,
@@ -138,24 +143,31 @@ function EditForm({
       {text('name', 'Name')}
       {text('contactNumber', 'Contact number', 'tel')}
       {text('age', 'Age', 'numeric')}
-      {text('locationText', 'Home address')}
 
       <form.Field name="sex">
         {(f) => (
           <Field>
-            <FieldLabel htmlFor="sex">Sex</FieldLabel>
-            <NativeSelect
-              id="sex"
+            <FieldLabel>Sex</FieldLabel>
+            <SexToggle
+              label="Sex"
               value={f.state.value}
-              onChange={(e) =>
-                f.handleChange(e.target.value as FormValues['sex'])
-              }
-            >
-              <NativeSelectOption value="">Not set</NativeSelectOption>
-              <NativeSelectOption value="male">Male</NativeSelectOption>
-              <NativeSelectOption value="female">Female</NativeSelectOption>
-            </NativeSelect>
+              onChange={f.handleChange}
+            />
           </Field>
+        )}
+      </form.Field>
+
+      <form.Field name="home">
+        {(f) => (
+          <>
+            <LocationPicker
+              label="Home address"
+              withBarangay
+              value={f.state.value}
+              onChange={f.handleChange}
+            />
+            <FieldError>{f.state.meta.errors[0]}</FieldError>
+          </>
         )}
       </form.Field>
 
@@ -163,20 +175,11 @@ function EditForm({
         {(f) => (
           <Field>
             <FieldLabel htmlFor="language">Preferred language</FieldLabel>
-            <NativeSelect
+            <LanguageSelect
               id="language"
               value={f.state.value}
-              onChange={(e) =>
-                f.handleChange(
-                  e.target.value as FormValues['languagePreference'],
-                )
-              }
-            >
-              <NativeSelectOption value="tgl">Tagalog</NativeSelectOption>
-              <NativeSelectOption value="hil">Hiligaynon</NativeSelectOption>
-              <NativeSelectOption value="krj">Kinaray-a</NativeSelectOption>
-              <NativeSelectOption value="eng">English</NativeSelectOption>
-            </NativeSelect>
+              onChange={f.handleChange}
+            />
           </Field>
         )}
       </form.Field>

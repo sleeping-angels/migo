@@ -35,3 +35,6 @@ globalThis.ResizeObserver ??= class {
   unobserve() {}
   disconnect() {}
 };
+
+// Nor Web Animations: scroll areas wait on their scrollbars' animations.
+Element.prototype.getAnimations ??= () => [];

@@ -18,13 +18,13 @@ const office = {
 };
 
 describe('FaqPage', () => {
-  it('lists the entries by language and opens an answer', async () => {
+  it('lists every entry in one list and opens an answer', async () => {
     respondWith(200, [goBag, office]);
     renderWithProviders(<FaqPage />);
 
     const trigger = await screen.findByRole('button', { name: goBag.title });
-    expect(screen.getByRole('heading', { name: 'English' })).toBeDefined();
-    expect(screen.getByRole('heading', { name: 'Hiligaynon' })).toBeDefined();
+    expect(screen.queryByRole('heading', { name: 'English' })).toBeNull();
+    expect(screen.getByRole('button', { name: office.title })).toBeDefined();
 
     fireEvent.click(trigger);
 

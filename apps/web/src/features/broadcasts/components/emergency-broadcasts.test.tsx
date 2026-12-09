@@ -193,7 +193,7 @@ describe('EmergencyBroadcasts', () => {
       await screen.findByText(/Road monitoring in progress/),
     ).toBeDefined();
     expect(screen.getAllByText('Advisory').length).toBeGreaterThan(0);
-    expect(screen.getByText('Target: Mat-y · Flood · Coastal')).toBeDefined();
+    expect(screen.getByText(/^Mat-y · Flood · Coastal · by /)).toBeDefined();
     expect(screen.getByText('12 sent · 2 failed')).toBeDefined();
   });
 
@@ -315,14 +315,14 @@ describe('EmergencyBroadcasts', () => {
   it('shows five broadcasts per page and navigates to the remaining broadcasts', async () => {
     renderWorkspace();
 
-    expect(await screen.findByText('Page 1 of 2')).toBeDefined();
+    expect(await screen.findByText('1 of 2')).toBeDefined();
     expect(screen.queryByText('Broadcast 6')).toBeNull();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
 
     expect(await screen.findByText('Broadcast 6')).toBeDefined();
     expect(screen.getByLabelText('URL search').textContent).toBe('?page=2');
-    expect(screen.getByText('Page 2 of 2')).toBeDefined();
+    expect(screen.getByText('2 of 2')).toBeDefined();
     expect(screen.queryByText(/Residents in high-risk zones/)).toBeNull();
   });
   it('fills the title and message from a quick template', async () => {
@@ -535,11 +535,9 @@ describe('EmergencyBroadcasts', () => {
     expect(
       screen.getByRole('button', { name: 'Respond by date' }),
     ).toBeDefined();
-    expect(screen.getByLabelText('Respond by time')).toHaveProperty(
-      'type',
-      'time',
-    );
-    expect(screen.queryByLabelText('Title')).toBeNull();
+    expect(screen.getByLabelText('Respond by time').tagName).toBe('BUTTON');
+    // The advisory panel unmounts once its exit animation ends.
+    await waitFor(() => expect(screen.queryByLabelText('Title')).toBeNull());
     fireEvent.change(screen.getByLabelText('Question'), {
       target: { value: 'Are you safe?' },
     });

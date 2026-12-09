@@ -16,7 +16,7 @@ import { ReportBoard } from './report-board';
 import { ReportFilters as ReportFiltersMenu } from './report-filters';
 import { ReportSortMenu } from './report-sort';
 import { ReportTable } from './report-table';
-import { Badge } from '@/components/ui/badge';
+import { Pager } from '@/components/pager';
 import { Button } from '@/components/ui/button';
 import {
   InputGroup,
@@ -45,7 +45,9 @@ import {
   type ReportSort,
 } from '../lib/incidents-search';
 import { isNewReport } from '../lib/is-new-report';
+import { NewDot } from './new-dot';
 import { reportQueries } from '../queries';
+import { ScrollArea } from '@/components/ui/scroll-area';
 
 /**
  * `/dashboard/incidents`: the reports as a feed, a table or a board (`?view=`).
@@ -112,23 +114,20 @@ export function IncidentsWorkspace({
   };
 
   const list = (
-    <section aria-label="Reports" className="h-full overflow-y-auto">
-      <Reports {...pageProps}>
-        {(reports) => <ReportList reports={reports} selectedId={selectedId} />}
-      </Reports>
-    </section>
+    <ScrollArea className="h-full">
+      <section aria-label="Reports">
+        <Reports {...pageProps}>
+          {(reports) => (
+            <ReportList reports={reports} selectedId={selectedId} />
+          )}
+        </Reports>
+      </section>
+    </ScrollArea>
   );
   const table = (
     <section aria-label="Reports" className="h-full overflow-auto">
       <Reports {...pageProps}>
-        {(reports) => (
-          <ReportTable
-            reports={reports}
-            sort={sort}
-            onSortChange={setSort}
-            selectedId={selectedId}
-          />
-        )}
+        {(reports) => <ReportTable reports={reports} selectedId={selectedId} />}
       </Reports>
     </section>
   );
@@ -195,7 +194,11 @@ export function IncidentsWorkspace({
           </div>
         ) : (
           <ResizablePanelGroup key="feed" orientation="horizontal">
-            <ResizablePanel defaultSize="30" minSize="20">
+            <ResizablePanel
+              defaultSize="30"
+              minSize="20"
+              style={{ overflow: 'hidden' }}
+            >
               {list}
             </ResizablePanel>
             <ResizableHandle withHandle />
@@ -303,7 +306,7 @@ function Reports({
           </Button>
         </div>
       )}
-      <Pager
+      <ReportPager
         page={page}
         shown={reports.length}
         total={total}
@@ -314,7 +317,7 @@ function Reports({
 }
 
 /** "Showing 26–50 of 120 reports", with Previous and Next once there is more than one page. */
-function Pager({
+function ReportPager({
   page,
   shown,
   total,
@@ -336,27 +339,7 @@ function Pager({
           : `${total} reports`}
       </p>
       {pageCount > 1 && (
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={page <= 1}
-            onClick={() => onPageChange(Math.min(page, pageCount + 1) - 1)}
-          >
-            Previous
-          </Button>
-          <span className="text-sm text-muted-foreground">
-            Page {page} of {pageCount}
-          </span>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={page >= pageCount}
-            onClick={() => onPageChange(page + 1)}
-          >
-            Next
-          </Button>
-        </div>
+        <Pager page={page} pageCount={pageCount} onPageChange={onPageChange} />
       )}
     </div>
   );
@@ -376,7 +359,10 @@ function ReportList({
   return (
     <ul className="divide-y">
       {reports.map((report) => (
-        <li key={report.id}>
+        <li
+          key={report.id}
+          className="animate-in fade-in slide-in-from-top-1 duration-300 motion-reduce:animate-none"
+        >
           <ReportItem
             report={report}
             now={now}
@@ -422,11 +408,11 @@ function ReportItem({
     >
       {/* Badges wrap under the type when the list is narrow, instead of overflowing. */}
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <h3 className="min-w-0 font-semibold">
+        <h3 className="flex min-w-0 items-center gap-2 font-semibold">
+          {isNewReport(report.createdAt, now) && <NewDot />}
           <IncidentTypeLabel type={report.incidentType} />
         </h3>
         <div className="flex flex-wrap gap-1">
-          {isNewReport(report.createdAt, now) && <Badge>New</Badge>}
           {report.severity && (
             <SeverityBadge
               severity={report.severity}

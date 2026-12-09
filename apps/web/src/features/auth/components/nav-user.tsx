@@ -3,7 +3,6 @@ import { Link, useNavigate } from '@tanstack/react-router';
 import {
   ActivityIcon,
   ChevronsUpDownIcon,
-  CircleHelpIcon,
   LogOutIcon,
   SettingsIcon,
 } from 'lucide-react';
@@ -105,10 +104,6 @@ export function NavUser({ user }: { user: User }) {
             <DropdownMenuItem render={<Link to="/dashboard/health" />}>
               <ActivityIcon />
               System status
-            </DropdownMenuItem>
-            <DropdownMenuItem render={<Link to="/dashboard/help" />}>
-              <CircleHelpIcon />
-              Help &amp; Docs
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={logOut}>

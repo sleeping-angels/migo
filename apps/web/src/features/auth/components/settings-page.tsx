@@ -1,4 +1,4 @@
-import { useForm } from '@tanstack/react-form';
+import { useForm, useStore } from '@tanstack/react-form';
 import { useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { z } from 'zod';
@@ -21,6 +21,7 @@ import { useChangePasswordMutation, useUpdateNameMutation } from '../mutations';
 import { authQueries } from '../queries';
 import { SoundField } from './sound-field';
 import { ThemeField } from './theme-field';
+import { showsError } from '@/lib/form';
 
 /** Better Auth's default password length limits. */
 const MIN_PASSWORD = 8;
@@ -70,6 +71,8 @@ function ProfileForm({ name }: { name: string }) {
     },
   });
 
+  const submitted = useStore(form.store, (state) => state.submissionAttempts);
+
   return (
     <form
       noValidate
@@ -81,8 +84,7 @@ function ProfileForm({ name }: { name: string }) {
       <FieldGroup>
         <form.Field name="name" validators={{ onChange: nameSchema }}>
           {(field) => {
-            const isInvalid =
-              field.state.meta.isTouched && !field.state.meta.isValid;
+            const isInvalid = showsError(field.state.meta, submitted);
             return (
               <Field data-invalid={isInvalid}>
                 <FieldLabel htmlFor="name">Name</FieldLabel>
@@ -169,6 +171,8 @@ function PasswordForm() {
     },
   });
 
+  const submitted = useStore(form.store, (state) => state.submissionAttempts);
+
   return (
     <form
       noValidate
@@ -199,8 +203,7 @@ function PasswordForm() {
               }}
             >
               {(field) => {
-                const isInvalid =
-                  field.state.meta.isTouched && !field.state.meta.isValid;
+                const isInvalid = showsError(field.state.meta, submitted);
                 return (
                   <Field data-invalid={isInvalid}>
                     <FieldLabel htmlFor={name}>{label}</FieldLabel>

@@ -44,6 +44,8 @@ const profile = {
   age: 34,
   sex: 'male',
   locationText: 'Near the plaza',
+  barangayId: '1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed',
+  location: { lng: 122.23, lat: 10.64 },
 };
 const update = {
   name: 'John Doe',
@@ -51,6 +53,8 @@ const update = {
   age: 34,
   sex: 'male',
   locationText: 'Near the plaza',
+  barangayId: '1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed',
+  location: { lng: 122.23, lat: 10.64 },
   languagePreference: 'hil',
   broadcastsOptIn: true,
 };
@@ -168,6 +172,8 @@ describe('/residents', () => {
         age: null,
         sex: null,
         locationText: null,
+        barangayId: null,
+        location: null,
       });
       const body = {
         ...update,
@@ -176,6 +182,8 @@ describe('/residents', () => {
         age: null,
         sex: null,
         locationText: null,
+        barangayId: null,
+        location: null,
       };
       const res = await put(`/residents/${id}`, body);
       expect(res.status).toBe(200);
@@ -265,13 +273,24 @@ describe('/residents', () => {
       const at = new Date('2026-11-20T08:00:00.000Z');
       repository.findProfile.mockResolvedValue(profile);
       repository.findReports.mockResolvedValue([
-        { id, status: 'pending', severity: null, createdAt: at },
+        {
+          id,
+          incidentType: null,
+          firstMessage: 'May baha',
+          barangay: null,
+          status: 'pending',
+          severity: null,
+          createdAt: at,
+        },
       ]);
       const res = await get(`/residents/${id}/reports`);
       expect(res.status).toBe(200);
       expect(res.body).toEqual([
         {
           id,
+          incidentType: null,
+          firstMessage: 'May baha',
+          barangay: null,
           status: 'pending',
           severity: null,
           createdAt: at.toISOString(),

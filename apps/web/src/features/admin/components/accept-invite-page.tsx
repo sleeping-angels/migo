@@ -1,5 +1,5 @@
 import { inviteAcceptSchema } from '@repo/shared';
-import { useForm } from '@tanstack/react-form';
+import { useForm, useStore } from '@tanstack/react-form';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
@@ -26,6 +26,7 @@ import { ApiError } from '@/lib/api';
 import { label } from '@/lib/format';
 import { useAcceptInviteMutation } from '../mutations';
 import { adminQueries } from '../queries';
+import { showsError } from '@/lib/form';
 
 const formSchema = inviteAcceptSchema
   .extend({ confirm: z.string() })
@@ -143,8 +144,7 @@ export function AcceptInvitePage({ token }: { token: string }) {
               {fields.map(({ name, label: text, type, autoComplete }) => (
                 <form.Field key={name} name={name}>
                   {(field) => {
-                    const isInvalid =
-                      field.state.meta.isTouched && !field.state.meta.isValid;
+                    const isInvalid = showsError(field.state.meta, submitted);
                     return (
                       <Field data-invalid={isInvalid}>
                         <FieldLabel htmlFor={field.name}>{text}</FieldLabel>
@@ -184,6 +184,8 @@ export function AcceptInvitePage({ token }: { token: string }) {
       </Card>
     );
   }
+
+  const submitted = useStore(form.store, (state) => state.submissionAttempts);
 
   return (
     <main className="flex min-h-svh flex-col items-center justify-center gap-6 p-6">

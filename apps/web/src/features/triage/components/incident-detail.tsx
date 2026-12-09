@@ -54,6 +54,7 @@ import { formatLocation, formatTime, label } from '@/lib/format';
 import { MessageComposer, MessageThread } from '@/features/messaging';
 import { reportQueries } from '../queries';
 import { reportTitle } from '../lib/report-title';
+import { ScrollArea } from '@/components/ui/scroll-area';
 
 /** `/dashboard/incidents/:reportId`: one report on its own page, where responders review and correct it (#39). */
 export function IncidentDetail({ reportId }: { reportId: string }) {
@@ -88,30 +89,32 @@ export function IncidentDetail({ reportId }: { reportId: string }) {
       <PageHeader report={data} />
       {/* Wide left column for the report, narrower right column for activity; stacked on narrow screens. */}
       <div className="grid gap-4 lg:min-h-0 lg:flex-1 lg:grid-cols-[3fr_2fr]">
-        <div className="flex flex-col gap-4 *:shrink-0 lg:min-h-0 lg:overflow-y-auto lg:p-px">
-          <DetailsCard report={data} />
-          <VictimsCard victims={data.victims} />
-          <Card>
-            <CardHeader>
-              <CardTitle>Referrals</CardTitle>
-            </CardHeader>
-            {/* TODO(#63): pick a partner agency and log the referral. */}
-            <CardContent className="flex items-center justify-between gap-2 text-sm text-muted-foreground">
-              No referrals logged
-              <Button variant="outline" size="sm" disabled>
-                Log referral
-              </Button>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader>
-              <CardTitle>Location</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <ReportMap report={data} className="h-80" />
-            </CardContent>
-          </Card>
-        </div>
+        <ScrollArea className="lg:min-h-0">
+          <div className="flex flex-col gap-4 lg:p-px">
+            <DetailsCard report={data} />
+            <VictimsCard victims={data.victims} />
+            <Card>
+              <CardHeader>
+                <CardTitle>Referrals</CardTitle>
+              </CardHeader>
+              {/* TODO(#63): pick a partner agency and log the referral. */}
+              <CardContent className="flex items-center justify-between gap-2 text-sm text-muted-foreground">
+                No referrals logged
+                <Button variant="outline" size="sm" disabled>
+                  Log referral
+                </Button>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader>
+                <CardTitle>Location</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <ReportMap report={data} className="h-80" />
+              </CardContent>
+            </Card>
+          </div>
+        </ScrollArea>
         <div className="flex flex-col gap-4 lg:min-h-0">
           <MessagesCard messages={data.messages} />
         </div>

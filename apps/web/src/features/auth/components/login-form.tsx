@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { getRouteApi, Link, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
-import { useForm } from '@tanstack/react-form';
+import { useForm, useStore } from '@tanstack/react-form';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -21,6 +21,7 @@ import { Wordmark } from '@/components/wordmark';
 import { authClient } from '../auth-client';
 import { authQueries } from '../queries';
 import { z } from 'zod';
+import { showsError } from '@/lib/form';
 
 const route = getRouteApi('/login');
 
@@ -59,6 +60,8 @@ export function LoginForm() {
     },
   });
 
+  const submitted = useStore(form.store, (state) => state.submissionAttempts);
+
   return (
     <main className="flex min-h-svh flex-col items-center justify-center gap-6 p-6">
       <Link to="/">
@@ -82,8 +85,7 @@ export function LoginForm() {
             <FieldGroup>
               <form.Field name="email">
                 {(field) => {
-                  const isInvalid =
-                    field.state.meta.isTouched && !field.state.meta.isValid;
+                  const isInvalid = showsError(field.state.meta, submitted);
                   return (
                     <Field data-invalid={isInvalid}>
                       <FieldLabel htmlFor={field.name}>Email</FieldLabel>
@@ -108,8 +110,7 @@ export function LoginForm() {
               </form.Field>
               <form.Field name="password">
                 {(field) => {
-                  const isInvalid =
-                    field.state.meta.isTouched && !field.state.meta.isValid;
+                  const isInvalid = showsError(field.state.meta, submitted);
                   return (
                     <Field data-invalid={isInvalid}>
                       <FieldLabel htmlFor={field.name}>Password</FieldLabel>
