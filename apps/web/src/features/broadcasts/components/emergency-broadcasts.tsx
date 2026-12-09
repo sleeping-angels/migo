@@ -64,7 +64,7 @@ import {
 } from '../queries';
 
 /** Starting points that fill both the title and the message. */
-const quickTemplates = [
+const advisoryTemplates = [
   {
     title: 'Aftershock Safety Reminder',
     message:
@@ -84,6 +84,44 @@ const quickTemplates = [
     title: 'Road Closure Notice',
     message:
       'The road is closed until further notice. Use alternate routes and follow directions from responders on site.',
+  },
+  {
+    title: 'Gale Warning',
+    message:
+      'A gale warning is in effect. Fishing boats and small sea vessels should not go out to sea, and those at sea should return to shore.',
+  },
+  {
+    title: 'Storm Surge Warning',
+    message:
+      'A storm surge is expected along the coast. Move to higher ground or the nearest evacuation center now, and stay away from the shoreline.',
+  },
+];
+
+/** Starting points that fill the question, answer options and response window. */
+const surveyTemplates = [
+  {
+    name: 'Household safety check',
+    question: 'Are you and your household safe?',
+    options: ['Safe', 'Need help'],
+    respondWithinHours: 1,
+  },
+  {
+    name: 'Evacuation status',
+    question: 'Where is your household staying right now?',
+    options: ['At home', 'Evacuation center', 'With relatives', 'Need help'],
+    respondWithinHours: 2,
+  },
+  {
+    name: 'Damage check',
+    question: 'Was your house damaged?',
+    options: ['No damage', 'Partly damaged', 'Totally damaged'],
+    respondWithinHours: 24,
+  },
+  {
+    name: 'Power and water check',
+    question: 'Do you have electricity and clean water?',
+    options: ['Both', 'Power only', 'Water only', 'Neither'],
+    respondWithinHours: 12,
   },
 ];
 
@@ -388,7 +426,7 @@ function ComposeCard() {
                   <Field>
                     <FieldLabel>Templates</FieldLabel>
                     <div className="flex flex-wrap gap-1.5">
-                      {quickTemplates.map((template) => (
+                      {advisoryTemplates.map((template) => (
                         <Button
                           key={template.title}
                           type="button"
@@ -498,6 +536,34 @@ function ComposeCard() {
                       }}
                     />
                   </Field>
+                  <Field>
+                    <FieldLabel>Templates</FieldLabel>
+                    <div className="flex flex-wrap gap-1.5">
+                      {surveyTemplates.map((template) => (
+                        <Button
+                          key={template.name}
+                          type="button"
+                          variant="outline"
+                          size="xs"
+                          onClick={() => {
+                            resetMutations();
+                            setMessage(template.question);
+                            setOptions(template.options);
+                            setRespondBy(
+                              toLocalDateTime(
+                                new Date(
+                                  Date.now() +
+                                    template.respondWithinHours * 3_600_000,
+                                ),
+                              ),
+                            );
+                          }}
+                        >
+                          {template.name}
+                        </Button>
+                      ))}
+                    </div>
+                  </Field>
                 </FieldGroup>
               </TabsContent>
             </Tabs>
@@ -516,9 +582,6 @@ function ComposeCard() {
         </p>
       )}
       <CardFooter className="justify-end gap-2">
-        <Button variant="outline" type="button">
-          Save as template
-        </Button>
         <Button
           type="button"
           disabled={
