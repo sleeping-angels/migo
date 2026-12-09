@@ -7,7 +7,7 @@ Incident map pins and, later, the heatmap (EP7).
 
 ## Dashboard
 
-- `/dashboard/map`: pins filtered by type, severity, status and date. Loaded lazily (NFR9). Every status is on by default, so it fetches every report with `reportQueries.feed()`; narrowed to open statuses only, it fetches open reports only (`reportQueries.list({ status: ['open'] })`), unless a linked report isn't open. It opens tilted 30° and `MapControls`' 3D button (`show3d`) switches between flat and that tilt.
+- `/dashboard/map`: pins filtered by type, severity, status and date. Loaded lazily (NFR9). Every status is on by default, so it fetches every report with `reportQueries.feed()`; narrowed to open statuses only, it fetches open reports only (`reportQueries.list({ status: ['open'] })`), unless a linked report isn't open. `?lng=&lat=&place=` pins a place, such as a resident's home from their profile. It opens tilted 30° and `MapControls`' 3D button (`show3d`) switches between flat and that tilt.
 - `/dashboard` (home): `OpenReportsMinimap` pins open reports (`reportQueries.list({ status: ['open'] })`) and links to the full map. It frames every pin, keeps scroll zoom off so the page scrolls past it, and shows the map credits under the map so they never cover pins.
 
 Both maps draw pins with `ReportPins` and the colors with `SeverityLegend`.

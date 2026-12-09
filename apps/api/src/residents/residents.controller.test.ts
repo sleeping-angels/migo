@@ -273,13 +273,24 @@ describe('/residents', () => {
       const at = new Date('2026-11-20T08:00:00.000Z');
       repository.findProfile.mockResolvedValue(profile);
       repository.findReports.mockResolvedValue([
-        { id, status: 'pending', severity: null, createdAt: at },
+        {
+          id,
+          incidentType: null,
+          firstMessage: 'May baha',
+          barangay: null,
+          status: 'pending',
+          severity: null,
+          createdAt: at,
+        },
       ]);
       const res = await get(`/residents/${id}/reports`);
       expect(res.status).toBe(200);
       expect(res.body).toEqual([
         {
           id,
+          incidentType: null,
+          firstMessage: 'May baha',
+          barangay: null,
           status: 'pending',
           severity: null,
           createdAt: at.toISOString(),

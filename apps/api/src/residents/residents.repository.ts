@@ -272,16 +272,24 @@ export class ResidentsRepository {
       newValue: display(row.field, row.newValue),
     }));
   }
-  findReports(residentId: string) {
-    return this.db
-      .select({
-        id: report.id,
-        status: report.status,
-        severity: report.severity,
-        createdAt: report.createdAt,
-      })
-      .from(report)
-      .where(eq(report.residentId, residentId))
-      .orderBy(desc(report.createdAt));
+  async findReports(residentId: string) {
+    const rows = await this.db.query.report.findMany({
+      where: eq(report.residentId, residentId),
+      orderBy: desc(report.createdAt),
+      columns: { id: true, status: true, severity: true, createdAt: true },
+      with: {
+        incidentType: { columns: { id: true, code: true, name: true } },
+        barangay: { columns: { id: true, name: true } },
+        messages: {
+          columns: { body: true },
+          orderBy: (m, { asc }) => asc(m.createdAt),
+          limit: 1,
+        },
+      },
+    });
+    return rows.map(({ messages, ...row }) => ({
+      ...row,
+      firstMessage: messages[0]?.body ?? null,
+    }));
   }
 }

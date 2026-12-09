@@ -64,6 +64,12 @@ export const residentEditSchema = z.object({
 /** One report a resident sent, as their profile lists it. */
 export const residentReportSchema = z.object({
   id: z.uuid(),
+  incidentType: z
+    .object({ id: z.uuid(), code: z.string(), name: z.string() })
+    .nullable(),
+  /** The message the report came from, if it came from chat. */
+  firstMessage: z.string().nullable(),
+  barangay: z.object({ id: z.uuid(), name: z.string() }).nullable(),
   status: reportStatusSchema,
   /** Null until a responder or the classifier rates it. */
   severity: severityLevelSchema.nullable(),

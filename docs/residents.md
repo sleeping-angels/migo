@@ -14,7 +14,7 @@ All need a signed-in responder or admin (`@Roles` on the controller); any other 
 - `GET /residents/:id`: one resident as `residentProfileSchema`, the list item plus `age`, `sex`, `locationText`, `barangayId` and `location` (the pinned home). 400 for a malformed ID, 404 when no resident has it. Keep it off public pages as it carries the contact number.
 - `PUT /residents/:id`: replaces a resident's editable details and returns the saved profile as `residentProfileSchema`. 400 for a malformed ID or invalid body, 404 when no resident has that ID. Any signed-in responder or admin can edit (`@Roles` on the controller).
 - `GET /residents/:id/edits`: every edit on the profile as `residentEditSchema` with new field value and old field value, user that did the edit (null when the resident made it from chat), and date of editing, sorted by newest edit. 400 for a malformed ID, 404 when no resident has that ID.
-- `GET /residents/:id/reports`: the resident's reports as `residentReportSchema` rows (`id`, `status`, `severity`, `createdAt`), newest first, invalid ones included. 400 for a malformed ID; 404 for an unknown resident.
+- `GET /residents/:id/reports`: the resident's reports as `residentReportSchema` rows (`id`, `incidentType`, `firstMessage`, `barangay`, `status`, `severity`, `createdAt`), newest first, invalid ones included. 400 for a malformed ID; 404 for an unknown resident.
 
 `ResidentsService` keeps the shared columns in `listColumns` so the list and the profile don't drift.
 
