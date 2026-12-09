@@ -51,7 +51,7 @@ Each type carries `inUse`: true when a report has it or a `report_edit` names it
 
 Retiring sets `is_active` to false: intake's `GET /intake/incident-types`, chat's "What happened?" choices and the report form list only active types, while past reports keep theirs. Types added here get the fallback icon unless their code is in `lib/incident-types.ts`.
 
-`default_severity` is the least severity a resident report of the type gets, since residents aren't asked ([intake.md](intake.md#severity)). The migration seeds fire as critical; flood, medical, landslide and earthquake as high; accident and evacuation as moderate; other with none. The page sets it per type from a picker.
+`default_severity` is the least severity a resident report of the type gets, since residents aren't asked ([intake.md](intake.md#severity)). The migrations seed fire as critical; flood, medical, landslide and earthquake as high; accident, evacuation and road obstruction as moderate; other with none. The page sets it per type from a picker.
 
 ## Agencies
 
