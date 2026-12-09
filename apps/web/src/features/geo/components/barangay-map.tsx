@@ -17,6 +17,8 @@ export type BarangayMapProps = {
   onBarangayClick?: (barangay: Barangay) => void;
   /** Swatches shown in the corner. */
   legend?: { label: string; color: string }[];
+  /** Starting zoom, for a map smaller or larger than usual. */
+  zoom?: number;
   className?: string;
 };
 
@@ -27,6 +29,7 @@ export function BarangayMap({
   outlinedIds = [],
   onBarangayClick,
   legend,
+  zoom,
   className,
 }: BarangayMapProps) {
   const [hovered, setHovered] = useState<string | null>(null);
@@ -59,7 +62,11 @@ export function BarangayMap({
       className={cn('relative overflow-hidden rounded-md border', className)}
     >
       {/* No bounds, so a wide map can still frame outlined barangays far apart. */}
-      <AppMap className="size-full" maxBounds={undefined}>
+      <AppMap
+        className="size-full"
+        maxBounds={undefined}
+        {...(zoom !== undefined && { zoom })}
+      >
         <MapGeoJSON
           id="barangays"
           data={{ type: 'FeatureCollection', features }}
@@ -84,7 +91,8 @@ export function BarangayMap({
           fillPaint={false}
           linePaint={{ 'line-color': '#f59e0b', 'line-width': 3 }}
         />
-        <FitBounds features={outlined} />
+        {/* Frames the outlined barangays, or all of Miagao when none are. */}
+        <FitBounds features={outlined.length ? outlined : features} />
         <MapControls showFullscreen />
       </AppMap>
       {(hovered || legend) && (

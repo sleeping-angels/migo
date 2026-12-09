@@ -88,22 +88,23 @@ export function SentBroadcasts({
       aria-labelledby="sent-broadcasts"
       className="flex flex-col gap-3 md:h-full md:min-h-0"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="sent-broadcasts" className="font-medium">
-          Broadcasts
-        </h2>
-        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-          <InputGroup className="w-full sm:w-64">
-            <InputGroupAddon>
-              <SearchIcon />
-            </InputGroupAddon>
-            <InputGroupInput
-              aria-label="Search broadcasts"
-              value={text}
-              onChange={(event) => setText(event.target.value)}
-              placeholder="Search broadcasts"
-            />
-          </InputGroup>
+      <h2 id="sent-broadcasts" className="font-medium">
+        Broadcasts
+      </h2>
+      {/* The search grows; filter and sort stay right and wrap together. */}
+      <div className="flex flex-wrap items-center gap-2">
+        <InputGroup className="w-auto min-w-40 flex-1">
+          <InputGroupAddon>
+            <SearchIcon />
+          </InputGroupAddon>
+          <InputGroupInput
+            aria-label="Search broadcasts"
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+            placeholder="Search broadcasts"
+          />
+        </InputGroup>
+        <div className="ml-auto flex items-center gap-2">
           <BroadcastFilters filters={filters} onChange={setListParams} />
           <Select
             items={broadcastSortSchema.options.map((value) => ({

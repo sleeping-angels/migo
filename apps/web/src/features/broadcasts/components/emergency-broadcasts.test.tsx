@@ -193,7 +193,7 @@ describe('EmergencyBroadcasts', () => {
       await screen.findByText(/Road monitoring in progress/),
     ).toBeDefined();
     expect(screen.getAllByText('Advisory').length).toBeGreaterThan(0);
-    expect(screen.getByText('Target: Mat-y · Flood · Coastal')).toBeDefined();
+    expect(screen.getByText(/^Mat-y · Flood · Coastal · by /)).toBeDefined();
     expect(screen.getByText('12 sent · 2 failed')).toBeDefined();
   });
 
