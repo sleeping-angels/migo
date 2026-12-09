@@ -29,6 +29,7 @@ import {
 } from 'drizzle-orm';
 import type { Database } from '../database/client.js';
 import { DB } from '../database/database.module.js';
+import { containsPattern } from '../database/search.js';
 import { advisoryLock, type Executor } from '../database/transaction.js';
 import {
   barangay,
@@ -681,8 +682,8 @@ export class BroadcastsRepository {
       isNotNull(broadcast.sentAt),
       search
         ? or(
-            ilike(broadcast.title, `%${search}%`),
-            ilike(broadcast.messageBody, `%${search}%`),
+            ilike(broadcast.title, containsPattern(search)),
+            ilike(broadcast.messageBody, containsPattern(search)),
           )
         : undefined,
     );
