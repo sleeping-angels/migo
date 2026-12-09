@@ -25,7 +25,7 @@ import {
   residentEdit,
   user,
 } from '../database/schema/index.js';
-import { changedFields } from './resident-edits.js';
+import { changedFields, locationChanged } from './resident-edits.js';
 
 /** Columns the directory and the profile share, so they don't drift. */
 const listColumns = {
@@ -92,6 +92,8 @@ export class ResidentsRepository {
         age: resident.age,
         sex: resident.sex,
         locationText: resident.locationText,
+        barangayId: resident.barangayId,
+        location: resident.location,
       })
       .from(resident)
       .leftJoin(barangay, eq(resident.barangayId, barangay.id))
@@ -115,6 +117,8 @@ export class ResidentsRepository {
           age: resident.age,
           sex: resident.sex,
           locationText: resident.locationText,
+          barangayId: resident.barangayId,
+          location: resident.location,
           languagePreference: resident.languagePreference,
           broadcastsOptIn: resident.broadcastsOptIn,
         })
@@ -124,8 +128,13 @@ export class ResidentsRepository {
       if (!current) return null;
 
       const changed = changedFields(current, values);
-      if (changed.length) {
+      if (
+        changed.length ||
+        locationChanged(current.location, values.location)
+      ) {
         await tx.update(resident).set(values).where(eq(resident.id, id));
+      }
+      if (changed.length) {
         await tx.insert(residentEdit).values(
           changed.map((field) => ({
             residentId: id,

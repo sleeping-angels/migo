@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { stringToDate } from '../codecs.js';
+import { geoPoint, stringToDate } from '../codecs.js';
 import {
   languageSchema,
   sexSchema,
@@ -27,6 +27,9 @@ export const residentProfileSchema = residentListItemSchema.extend({
   age: z.number().int().nonnegative().nullable(),
   sex: sexSchema.nullable(),
   locationText: z.string().nullable(),
+  barangayId: z.uuid().nullable(),
+  /** The pinned home address. */
+  location: geoPoint.nullable(),
 });
 
 export const residentIdParamsSchema = z.object({ id: z.uuid() });
@@ -37,6 +40,9 @@ export const residentUpdateSchema = z.object({
   age: z.number().int().min(0).max(120).nullable(),
   sex: sexSchema.nullable(),
   locationText: z.string().trim().max(200).nullable(),
+  barangayId: z.uuid().nullable(),
+  /** Follows the address and barangay, so it isn't recorded in `ResidentEdit`. */
+  location: geoPoint.nullable(),
   languagePreference: languageSchema,
   broadcastsOptIn: z.boolean(),
 });
