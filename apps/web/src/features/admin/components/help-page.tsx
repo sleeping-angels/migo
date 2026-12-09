@@ -379,7 +379,7 @@ export function HelpPage() {
               <>Pick the barangays, the same way as an advisory.</>,
               <>
                 Under <Ui>Check-in survey</Ui>, write the question and answer
-                options.
+                options, or start from a template.
               </>,
               <>
                 Set <Ui>Respond by</Ui>, then press <Ui>Send survey</Ui>.

@@ -224,6 +224,25 @@ describe('EmergencyBroadcasts', () => {
     expect(messageInput.value).toMatch(/^Evacuate now/);
   });
 
+  it('fills the question, options and respond-by time from a survey template', async () => {
+    renderWorkspace();
+    await screen.findByText(/Residents in high-risk zones/);
+    fireEvent.click(screen.getByRole('tab', { name: 'Check-in survey' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Evacuation status' }));
+
+    const question = screen.getByLabelText('Question') as HTMLTextAreaElement;
+    expect(question.value).toBe('Where is your household staying right now?');
+    expect(
+      (screen.getByLabelText('Answer option 2') as HTMLInputElement).value,
+    ).toBe('Evacuation center');
+    expect(screen.getByLabelText('Answer option 4')).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Send survey' })).toHaveProperty(
+      'disabled',
+      false,
+    );
+  });
+
   it('selects all barangays by default and lets responders target individual barangays', async () => {
     renderWorkspace();
     await screen.findByText(/Residents in high-risk zones/);
