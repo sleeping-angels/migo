@@ -85,6 +85,11 @@ export class ExtractionSpecService {
           instructions:
             'Where it happened, as written: the barangay, sitio, street or landmark, keeping the barangay if the message names one.',
         },
+        atHome: {
+          type: 'boolean',
+          instructions:
+            'True when it happened at the sender\'s own home, where they live ("sa balay namon", "sa bahay ko", "in my house"); false when it happened anywhere else, including someone else\'s house; null when the message doesn\'t say where.',
+        },
         incidentAt: {
           type: 'datetime',
           // Clairic takes no context, so the time to count back from is here.
@@ -154,6 +159,7 @@ export function toClassified(answers: Answers): ClassifiedMessage {
       incidentType: field('incidentType', z.string()),
       severity: field('severity', severityLevelSchema),
       locationText: field('locationText', z.string().trim().min(1)),
+      atHome: field('atHome', z.boolean()),
       incidentAt: field('incidentAt', manilaDateTimeSchema),
       isProxy: field('isProxy', z.boolean()),
       anyoneHurt: {
