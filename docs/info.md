@@ -13,18 +13,23 @@ dashboard without a deploy.
 - `/`: resident home. Offers reporting on Messenger (`VITE_MESSENGER_URL`) or
   through `/report`, a tracking-code box for `/status/:token`, and links to the
   pages below.
-- `/info`: the office's address, hours, phone numbers (each a tap-to-call
-  link) and Facebook page (a link, hidden when none is saved), a map with the
-  office pinned at its saved location, the staff list, and a link to the
-  hotlines page. Hours read as lines from `formatOfficeHours`: "Open 24/7 for
-  emergencies", then days sharing hours grouped ("Mon–Fri, 8:00 AM–5:00 PM"),
-  then the note. Staff are listed by role, with a name only where the office
-  publishes one. Reads `GET /info/office`; while it loads or when the API
-  fails, the page shows the seeded defaults from
-  `packages/shared/src/info/office.ts`.
-  The seeded numbers come from the municipality's emergency contacts page
-  (miagao.gov.ph), the staff roles from the MDRRMO's composition under RA
-  10121 Section 12, and no Facebook page is seeded until MDRRMO confirms one.
+- `/info`: the office name, then four sections, each a card:
+  - **Address**: the address and a map with the office pinned at its saved
+    location.
+  - **Hours**: lines from `formatOfficeHours`: "Open 24/7 for emergencies",
+    then days sharing hours grouped ("Mon–Fri, 8:00 AM–5:00 PM"), then the
+    note.
+  - **Contact**: the phone numbers, each a tap-to-call link, and the Facebook
+    page as a link, hidden when none is saved.
+  - **Staff**: by role, with a name only where the office publishes one.
+
+  Then a link to the hotlines page. Reads `GET /info/office`; while it loads
+  or when the API fails, the page shows the seeded defaults from
+  `packages/shared/src/info/office.ts`. The seeded numbers come from the
+  municipality's emergency contacts page (miagao.gov.ph), the staff roles from
+  the MDRRMO's composition under RA 10121 Section 12, and no Facebook page is
+  seeded until MDRRMO confirms one.
+
 - `/info/hotlines`: emergency numbers, each a tap-to-call link: 911, then the
   public agencies from `GET /info/hotlines`. 911 stays on the page even when
   the agency list fails to load.
@@ -48,8 +53,8 @@ Info owns the content editors. They sit under the admin-only dashboard routes:
   included. Admins add an answer, edit its title, answer and language, and
   retire or restore it from the table. Retiring hides it from `/faq` and chat
   at once.
-- `/dashboard/admin/office`: the office's name, address, location, hours,
-  phone numbers, Facebook page and staff. The address and its pin are one
+- `/dashboard/admin/office`: the office name, then the same four sections as
+  `/info` (Address, Hours, Contact, Staff). The address and its pin are one
   `LocationPicker`, as on the report forms: searching, clicking the map or
   dragging the pin keeps them in sync. Hours are a 24/7 checkbox, an
   opening and closing time per weekday, and an optional note; at least one of

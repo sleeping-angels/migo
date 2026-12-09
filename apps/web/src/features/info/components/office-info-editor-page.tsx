@@ -18,9 +18,9 @@ import {
   Field,
   FieldDescription,
   FieldError,
-  FieldGroup,
   FieldLabel,
   FieldLegend,
+  FieldSeparator,
   FieldSet,
 } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
@@ -128,17 +128,21 @@ function OfficeInfoForm({ info }: { info: OfficeInfo }) {
 
   return (
     <form onSubmit={submit} className="flex max-w-2xl flex-col gap-6">
-      <FieldGroup>
-        <Field data-invalid={invalid('name')}>
-          <FieldLabel htmlFor="office-name">Office name</FieldLabel>
-          <Input
-            id="office-name"
-            value={values.name}
-            aria-invalid={invalid('name')}
-            onChange={(event) => set({ name: event.target.value })}
-          />
-          {errors.name && <FieldError>{errors.name}</FieldError>}
-        </Field>
+      <Field data-invalid={invalid('name')}>
+        <FieldLabel htmlFor="office-name">Office name</FieldLabel>
+        <Input
+          id="office-name"
+          value={values.name}
+          aria-invalid={invalid('name')}
+          onChange={(event) => set({ name: event.target.value })}
+        />
+        {errors.name && <FieldError>{errors.name}</FieldError>}
+      </Field>
+
+      <FieldSeparator />
+
+      <FieldSet>
+        <FieldLegend>Address</FieldLegend>
         <LocationPicker
           label="Address"
           value={{
@@ -153,7 +157,9 @@ function OfficeInfoForm({ info }: { info: OfficeInfo }) {
         {(errors.address || errors.location) && (
           <FieldError>{errors.address ?? errors.location}</FieldError>
         )}
-      </FieldGroup>
+      </FieldSet>
+
+      <FieldSeparator />
 
       <FieldSet>
         <FieldLegend>Hours</FieldLegend>
@@ -241,70 +247,79 @@ function OfficeInfoForm({ info }: { info: OfficeInfo }) {
         )}
       </FieldSet>
 
+      <FieldSeparator />
+
       <FieldSet>
-        <FieldLegend>Phone numbers</FieldLegend>
-        <FieldDescription>
-          The first one is the number chat replies give for emergencies.
-        </FieldDescription>
-        {values.phones.map((phone, index) => (
-          <Field key={index} data-invalid={invalid(`phones.${index}`)}>
-            <div className="flex gap-2">
-              <Input
-                type="tel"
-                aria-label={`Phone ${index + 1}`}
-                placeholder="(033) 337-6249"
-                value={phone}
-                aria-invalid={invalid(`phones.${index}`)}
-                onChange={(event) => setPhone(index, event.target.value)}
-              />
-              {values.phones.length > 1 && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  aria-label={`Remove phone ${index + 1}`}
-                  onClick={() =>
-                    set({ phones: values.phones.filter((_, i) => i !== index) })
-                  }
-                >
-                  <XIcon />
-                </Button>
+        <FieldLegend>Contact</FieldLegend>
+        <FieldSet>
+          <FieldLegend variant="label">Phone numbers</FieldLegend>
+          <FieldDescription>
+            The first one is the number chat replies give for emergencies.
+          </FieldDescription>
+          {values.phones.map((phone, index) => (
+            <Field key={index} data-invalid={invalid(`phones.${index}`)}>
+              <div className="flex gap-2">
+                <Input
+                  type="tel"
+                  aria-label={`Phone ${index + 1}`}
+                  placeholder="(033) 337-6249"
+                  value={phone}
+                  aria-invalid={invalid(`phones.${index}`)}
+                  onChange={(event) => setPhone(index, event.target.value)}
+                />
+                {values.phones.length > 1 && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label={`Remove phone ${index + 1}`}
+                    onClick={() =>
+                      set({
+                        phones: values.phones.filter((_, i) => i !== index),
+                      })
+                    }
+                  >
+                    <XIcon />
+                  </Button>
+                )}
+              </div>
+              {errors[`phones.${index}`] && (
+                <FieldError>{errors[`phones.${index}`]}</FieldError>
               )}
+            </Field>
+          ))}
+          {errors.phones && <FieldError>{errors.phones}</FieldError>}
+          {values.phones.length < MAX_PHONES && (
+            <div>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => set({ phones: [...values.phones, ''] })}
+              >
+                <PlusIcon data-icon="inline-start" />
+                Add number
+              </Button>
             </div>
-            {errors[`phones.${index}`] && (
-              <FieldError>{errors[`phones.${index}`]}</FieldError>
-            )}
-          </Field>
-        ))}
-        {errors.phones && <FieldError>{errors.phones}</FieldError>}
-        {values.phones.length < MAX_PHONES && (
-          <div>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => set({ phones: [...values.phones, ''] })}
-            >
-              <PlusIcon data-icon="inline-start" />
-              Add number
-            </Button>
-          </div>
-        )}
+          )}
+        </FieldSet>
+
+        <Field data-invalid={invalid('facebook')}>
+          <FieldLabel htmlFor="office-facebook">
+            Facebook page (optional)
+          </FieldLabel>
+          <Input
+            id="office-facebook"
+            type="url"
+            placeholder="https://www.facebook.com/…"
+            value={values.facebook}
+            aria-invalid={invalid('facebook')}
+            onChange={(event) => set({ facebook: event.target.value })}
+          />
+          {errors.facebook && <FieldError>{errors.facebook}</FieldError>}
+        </Field>
       </FieldSet>
 
-      <Field data-invalid={invalid('facebook')}>
-        <FieldLabel htmlFor="office-facebook">
-          Facebook page (optional)
-        </FieldLabel>
-        <Input
-          id="office-facebook"
-          type="url"
-          placeholder="https://www.facebook.com/…"
-          value={values.facebook}
-          aria-invalid={invalid('facebook')}
-          onChange={(event) => set({ facebook: event.target.value })}
-        />
-        {errors.facebook && <FieldError>{errors.facebook}</FieldError>}
-      </Field>
+      <FieldSeparator />
 
       <FieldSet>
         <FieldLegend>Staff</FieldLegend>

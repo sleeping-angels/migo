@@ -19,6 +19,29 @@ function displayUrl(url: string) {
   return `${hostname.replace(/^www\./, '')}${pathname.replace(/\/$/, '')}`;
 }
 
+/** A titled card on the page. */
+function Section({
+  id,
+  title,
+  children,
+}: {
+  id: string;
+  title: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section
+      aria-labelledby={id}
+      className="flex flex-col gap-3 rounded-xl border bg-card p-4"
+    >
+      <h2 id={id} className="text-lg font-semibold">
+        {title}
+      </h2>
+      {children}
+    </section>
+  );
+}
+
 /** Office contact details, location and staff roles (FR18). */
 export function OfficeInfoPage() {
   const { data } = useQuery(infoQueries.office());
@@ -30,24 +53,36 @@ export function OfficeInfoPage() {
     <div className="flex flex-col gap-4">
       <h1 className="text-2xl font-semibold">{info.name}</h1>
 
-      <section
-        aria-labelledby="office-details"
-        className="flex flex-col gap-4 rounded-xl border bg-card p-4"
-      >
-        <h2 id="office-details" className="text-lg font-semibold">
-          Office
-        </h2>
+      <Section id="office-address" title="Address">
+        <p>{info.address}</p>
+        <div className="h-56 overflow-hidden rounded-lg border">
+          {/* `center` only applies on mount, so a moved office gets a new map. */}
+          <AppMap
+            key={`${lng},${lat}`}
+            className="size-full"
+            center={[lng, lat]}
+            zoom={OFFICE_ZOOM}
+          >
+            <MapMarker longitude={lng} latitude={lat}>
+              <MarkerContent>
+                <FacilityPin kind="mdrrmo" name={info.name} />
+              </MarkerContent>
+            </MapMarker>
+            <MapControls />
+          </AppMap>
+        </div>
+      </Section>
+
+      <Section id="office-hours" title="Hours">
+        <ul className="flex flex-col gap-1">
+          {formatOfficeHours(info.hours).map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
+      </Section>
+
+      <Section id="office-contact" title="Contact">
         <dl className="flex flex-col gap-3">
-          <div>
-            <dt className="text-sm text-muted-foreground">Address</dt>
-            <dd>{info.address}</dd>
-          </div>
-          <div>
-            <dt className="text-sm text-muted-foreground">Hours</dt>
-            {formatOfficeHours(info.hours).map((line) => (
-              <dd key={line}>{line}</dd>
-            ))}
-          </div>
           <div>
             <dt className="text-sm text-muted-foreground">Phone</dt>
             {info.phones.map((phone) => (
@@ -74,32 +109,9 @@ export function OfficeInfoPage() {
             </div>
           )}
         </dl>
-      </section>
+      </Section>
 
-      <div className="h-56 overflow-hidden rounded-xl border">
-        {/* `center` only applies on mount, so a moved office gets a new map. */}
-        <AppMap
-          key={`${lng},${lat}`}
-          className="size-full"
-          center={[lng, lat]}
-          zoom={OFFICE_ZOOM}
-        >
-          <MapMarker longitude={lng} latitude={lat}>
-            <MarkerContent>
-              <FacilityPin kind="mdrrmo" name={info.name} />
-            </MarkerContent>
-          </MapMarker>
-          <MapControls />
-        </AppMap>
-      </div>
-
-      <section
-        aria-labelledby="office-staff"
-        className="flex flex-col gap-1 rounded-xl border bg-card p-4"
-      >
-        <h2 id="office-staff" className="text-lg font-semibold">
-          Staff
-        </h2>
+      <Section id="office-staff" title="Staff">
         <ul className="flex flex-col gap-1">
           {info.staff.map(({ role, name }, index) => (
             <li key={`${index}-${role}`}>
@@ -108,7 +120,7 @@ export function OfficeInfoPage() {
             </li>
           ))}
         </ul>
-      </section>
+      </Section>
 
       <Link
         to="/info/hotlines"
