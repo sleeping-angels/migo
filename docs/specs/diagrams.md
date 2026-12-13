@@ -2,7 +2,7 @@
 
 Use case and sequence diagrams for MIGO's core features, based on the module docs and user flows. Where the two differ, the module docs win.
 
-Mermaid has no native use case diagram, so these use flowcharts: 👤 marks an actor, rounded nodes are use cases, the box is the system boundary and dotted arrows are «include» or «extend».
+Use case diagrams use Mermaid's `usecase-beta` syntax (needs Mermaid 12.0.0 or later; beta, so the syntax may change). 👤 markers are replaced by stick-figure actors, the box is the system boundary and dashed arrows are «include» or «extend».
 
 | #   | Feature                           | Diagrams   |
 | --- | --------------------------------- | ---------- |
@@ -20,25 +20,26 @@ Mermaid has no native use case diagram, so these use flowcharts: 👤 marks an a
 ### Figure 1A: Use case, incident intake
 
 ```mermaid
-flowchart LR
-    R(["👤 Resident"])
-    RS(["👤 Responder"])
-    subgraph SYS["MIGO: Incident intake"]
-        U1(["Report through Messenger"])
-        U2(["Report through /report form"])
-        U3(["Log a phone or radio report"])
-        U4(["Answer follow-up questions"])
-        U5(["Review, edit or cancel report"])
-        U6(["Create pending report"])
-    end
-    R --- U1
-    R --- U2
-    RS --- U3
-    U1 -.->|"«include»"| U6
-    U2 -.->|"«include»"| U6
-    U3 -.->|"«include»"| U6
-    U4 -.->|"«extend»"| U1
-    U5 -.->|"«extend»"| U1
+usecase-beta
+direction LR
+actor R("Resident")
+actor RS("Responder")
+systemBoundary SYS["MIGO: Incident intake"]
+    U1("Report through Messenger")
+    U2("Report through /report form")
+    U3("Log a phone or radio report")
+    U4("Answer follow-up questions")
+    U5("Review, edit or cancel report")
+    U6("Create pending report")
+end
+R -- U1
+R -- U2
+RS -- U3
+U1 ..> : include U6
+U2 ..> : include U6
+U3 ..> : include U6
+U4 ..> : extend U1
+U1 ..> : include U5
 ```
 
 ### Figure 1B: Sequence, report through Messenger
@@ -120,20 +121,21 @@ sequenceDiagram
 ### Figure 2A: Use case, status and feedback
 
 ```mermaid
-flowchart LR
-    R(["👤 Resident"])
-    RS(["👤 Responder"])
-    subgraph SYS["MIGO: Feedback"]
-        U1(["Check status in chat"])
-        U2(["Open status page by token"])
-        U3(["Change report status"])
-        U4(["Notify resident of new status"])
-    end
-    R --- U1
-    R --- U2
-    RS --- U3
-    U4 -.->|"«extend»"| U3
-    U4 --- R
+usecase-beta
+direction LR
+actor R("Resident")
+actor RS("Responder")
+systemBoundary SYS["MIGO: Feedback"]
+    U1("Check status in chat")
+    U2("Open status page by token")
+    U3("Change report status")
+    U4("Notify resident of new status")
+end
+R -- U1
+R -- U2
+RS -- U3
+U4 ..> : extend U3
+U4 -- R
 ```
 
 ### Figure 2B: Sequence, status updates and checks
@@ -176,22 +178,23 @@ sequenceDiagram
 ### Figure 3A: Use case, resident profiles
 
 ```mermaid
-flowchart LR
-    R(["👤 Resident"])
-    RS(["👤 Responder"])
-    subgraph SYS["MIGO: Residents"]
-        U1(["Set up or edit profile in chat"])
-        U2(["Browse resident directory"])
-        U3(["View profile and report history"])
-        U4(["Correct resident details"])
-        U5(["Record the change in edit history"])
-    end
-    R --- U1
-    RS --- U2
-    RS --- U3
-    RS --- U4
-    U1 -.->|"«include»"| U5
-    U4 -.->|"«include»"| U5
+usecase-beta
+direction LR
+actor R("Resident")
+actor RS("Responder")
+systemBoundary SYS["MIGO: Residents"]
+    U1("Set up or edit profile in chat")
+    U2("Browse resident directory")
+    U3("View profile and report history")
+    U4("Correct resident details")
+    U5("Record the change in edit history")
+end
+R -- U1
+RS -- U2
+RS -- U3
+RS -- U4
+U1 ..> : include U5
+U4 ..> : include U5
 ```
 
 ### Figure 3B: Sequence, profile updates
@@ -231,21 +234,22 @@ sequenceDiagram
 ### Figure 4A: Use case, public information
 
 ```mermaid
-flowchart LR
-    R(["👤 Resident"])
-    A(["👤 Admin"])
-    subgraph SYS["MIGO: Info"]
-        U1(["Ask a question in chat"])
-        U2(["View office info and hotlines"])
-        U3(["Read FAQ"])
-        U4(["Manage knowledge entries"])
-        U5(["Manage office info"])
-    end
-    R --- U1
-    R --- U2
-    R --- U3
-    A --- U4
-    A --- U5
+usecase-beta
+direction LR
+actor R("Resident")
+actor A("Admin")
+systemBoundary SYS["MIGO: Info"]
+    U1("Ask a question in chat")
+    U2("View office info and hotlines")
+    U3("Read FAQ")
+    U4("Manage knowledge entries")
+    U5("Manage office info")
+end
+R -- U1
+R -- U2
+R -- U3
+A -- U4
+A -- U5
 ```
 
 ### Figure 4B: Sequence, question in chat
@@ -277,25 +281,26 @@ sequenceDiagram
 ### Figure 5A: Use case, triage
 
 ```mermaid
-flowchart LR
-    RS(["👤 Responder"])
-    subgraph SYS["MIGO: Triage"]
-        U1(["Monitor live feed"])
-        U2(["Search, filter and sort"])
-        U3(["View report details"])
-        U4(["Correct fields and victims"])
-        U5(["Change status"])
-        U6(["Undo status change"])
-        U7(["Record edit history"])
-    end
-    RS --- U1
-    RS --- U3
-    RS --- U4
-    RS --- U5
-    U2 -.->|"«extend»"| U1
-    U6 -.->|"«extend»"| U5
-    U4 -.->|"«include»"| U7
-    U5 -.->|"«include»"| U7
+usecase-beta
+direction LR
+actor RS("Responder")
+systemBoundary SYS["MIGO: Triage"]
+    U1("Monitor live feed")
+    U2("Search, filter and sort")
+    U3("View report details")
+    U4("Correct fields and victims")
+    U5("Change status")
+    U6("Undo status change")
+    U7("Record edit history")
+end
+RS -- U1
+RS -- U3
+RS -- U4
+RS -- U5
+U2 ..> : extend U1
+U6 ..> : extend U5
+U4 ..> : include U7
+U5 ..> : include U7
 ```
 
 ### Figure 5B: Sequence, validate and correct a report
@@ -341,27 +346,28 @@ sequenceDiagram
 ### Figure 6A: Use case, broadcasts
 
 ```mermaid
-flowchart LR
-    RS(["👤 Responder"])
-    R(["👤 Resident"])
-    subgraph SYS["MIGO: Broadcasts"]
-        U1(["Send advisory"])
-        U2(["Send check-in survey"])
-        U3(["Select target and preview reach"])
-        U4(["Track delivery"])
-        U5(["Answer survey"])
-        U6(["Escalate response to report"])
-        U7(["Read published advisories"])
-    end
-    RS --- U1
-    RS --- U2
-    RS --- U4
-    RS --- U6
-    R --- U5
-    R --- U7
-    U1 -.->|"«include»"| U3
-    U2 -.->|"«include»"| U3
-    U6 -.->|"«extend»"| U5
+usecase-beta
+direction LR
+actor RS("Responder")
+actor R("Resident")
+systemBoundary SYS["MIGO: Broadcasts"]
+    U1("Send advisory")
+    U2("Send check-in survey")
+    U3("Select target and preview reach")
+    U4("Track delivery")
+    U5("Answer survey")
+    U6("Escalate response to report")
+    U7("Read published advisories")
+end
+RS -- U1
+RS -- U2
+RS -- U4
+RS -- U6
+R -- U5
+R -- U7
+U1 ..> : include U3
+U2 ..> : include U3
+U6 ..> : extend U5
 ```
 
 ### Figure 6B: Sequence, send an advisory
@@ -433,18 +439,19 @@ sequenceDiagram
 ### Figure 7A: Use case, incident map
 
 ```mermaid
-flowchart LR
-    RS(["👤 Responder"])
-    subgraph SYS["MIGO: Map"]
-        U1(["View incident pins"])
-        U2(["Filter pins"])
-        U3(["Show emergency facilities"])
-        U4(["Search barangay or place"])
-    end
-    RS --- U1
-    RS --- U3
-    RS --- U4
-    U2 -.->|"«extend»"| U1
+usecase-beta
+direction LR
+actor RS("Responder")
+systemBoundary SYS["MIGO: Map"]
+    U1("View incident pins")
+    U2("Filter pins")
+    U3("Show emergency facilities")
+    U4("Search barangay or place")
+end
+RS -- U1
+RS -- U3
+RS -- U4
+U2 ..> : extend U1
 ```
 
 ### Figure 7B: Sequence, view and search the map
@@ -484,25 +491,26 @@ sequenceDiagram
 ### Figure 8A: Use case, access and administration
 
 ```mermaid
-flowchart LR
-    RS(["👤 Responder"])
-    A(["👤 Admin"])
-    I(["👤 Invitee"])
-    subgraph SYS["MIGO: Auth and admin"]
-        U1(["Sign in"])
-        U2(["Manage own settings"])
-        U3(["Invite user"])
-        U4(["Accept invite"])
-        U5(["Manage accounts and roles"])
-        U6(["Manage incident types, agencies, barangays"])
-    end
-    RS --- U1
-    RS --- U2
-    A --- U1
-    A --- U3
-    A --- U5
-    A --- U6
-    I --- U4
+usecase-beta
+direction LR
+actor RS("Responder")
+actor A("Admin")
+actor I("Invitee")
+systemBoundary SYS["MIGO: Auth and admin"]
+    U1("Sign in")
+    U2("Manage own settings")
+    U3("Invite user")
+    U4("Accept invite")
+    U5("Manage accounts and roles")
+    U6("Manage incident types, agencies, barangays")
+end
+RS -- U1
+RS -- U2
+A -- U1
+A -- U3
+A -- U5
+A -- U6
+I -- U4
 ```
 
 ### Figure 8B: Sequence, sign in
