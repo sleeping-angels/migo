@@ -38,7 +38,7 @@ flowchart LR
     U2 -.->|"«include»"| U6
     U3 -.->|"«include»"| U6
     U4 -.->|"«extend»"| U1
-    U1 -.->|"«include»"| U5
+    U5 -.->|"«extend»"| U1
 ```
 
 ### Figure 1B: Sequence, report through Messenger
