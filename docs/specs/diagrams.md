@@ -39,7 +39,7 @@ U1 ..> : include U6
 U2 ..> : include U6
 U3 ..> : include U6
 U4 ..> : extend U1
-U1 ..> : include U5
+U5 ..> : extend U1
 ```
 
 ### Figure 1B: Sequence, report through Messenger
@@ -358,16 +358,18 @@ systemBoundary SYS["MIGO: Broadcasts"]
     U5("Answer survey")
     U6("Escalate response to report")
     U7("Read published advisories")
+    U8("View survey results")
 end
 RS -- U1
 RS -- U2
 RS -- U4
 RS -- U6
+RS -- U8
 R -- U5
 R -- U7
 U1 ..> : include U3
 U2 ..> : include U3
-U6 ..> : extend U5
+U6 ..> : extend U8
 ```
 
 ### Figure 6B: Sequence, send an advisory
@@ -507,6 +509,7 @@ end
 RS -- U1
 RS -- U2
 A -- U1
+A -- U2
 A -- U3
 A -- U5
 A -- U6
